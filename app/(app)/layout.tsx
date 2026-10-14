@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ClipboardPen, LogOut, Users } from "lucide-react";
+import { ClipboardPen, LogOut, Users, UsersRound } from "lucide-react";
 import { NavLink } from "./nav-link";
 import { sair } from "@/app/auth/actions";
 import { getPerfil } from "@/lib/perfil";
+import { getAcessos } from "@/lib/permissoes";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -30,23 +31,30 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
 async function MenuUsuario() {
   const { perfil } = await getPerfil();
-  const secretario = perfil?.papel === "secretario";
+  const { secretario, superintendente } = await getAcessos();
 
   return (
     <nav className="flex items-center gap-1 text-sm sm:gap-2">
+      {(secretario || superintendente) && (
+        <NavLink href="/publicador">
+          <ClipboardPen className="size-4" />
+          <span className="hidden sm:inline">Meu Relatório</span>
+          <span className="sm:hidden">Meu</span>
+        </NavLink>
+      )}
+      {superintendente && (
+        <NavLink href="/grupo">
+          <UsersRound className="size-4" />
+          <span className="hidden sm:inline">Meu Grupo</span>
+          <span className="sm:hidden">Grupo</span>
+        </NavLink>
+      )}
       {secretario && (
-        <>
-          <NavLink href="/publicador">
-            <ClipboardPen className="size-4" />
-            <span className="hidden sm:inline">Meu Relatório</span>
-            <span className="sm:hidden">Meu</span>
-          </NavLink>
-          <NavLink href="/secretario">
-            <Users className="size-4" />
-            <span className="hidden sm:inline">Visão Congregacional</span>
-            <span className="sm:hidden">Geral</span>
-          </NavLink>
-        </>
+        <NavLink href="/secretario">
+          <Users className="size-4" />
+          <span className="hidden sm:inline">Visão Congregacional</span>
+          <span className="sm:hidden">Geral</span>
+        </NavLink>
       )}
       <span className="hidden max-w-40 truncate px-2 text-slate-500 md:inline">
         {perfil?.nome ?? (

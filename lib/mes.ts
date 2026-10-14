@@ -39,6 +39,12 @@ export function deslocarMes(mes: string, delta: number): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
+/** Meses que o publicador ainda pode enviar/editar: [anterior, atual]. */
+export function mesesAbertos(): [string, string] {
+  const atual = mesAtual();
+  return [deslocarMes(atual, -1), atual];
+}
+
 export function formatarDataHora(iso: string): string {
   return new Intl.DateTimeFormat("pt-BR", {
     dateStyle: "short",

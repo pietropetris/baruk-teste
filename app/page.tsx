@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { getPerfil } from "@/lib/perfil";
+import { paginaInicial } from "@/lib/permissoes";
 
 // Página inicial: encaminha cada usuário para o seu painel.
 export default function Home() {
@@ -12,6 +12,5 @@ export default function Home() {
 }
 
 async function Redirecionar(): Promise<never> {
-  const { perfil } = await getPerfil();
-  redirect(perfil?.papel === "secretario" ? "/secretario" : "/publicador");
+  redirect(await paginaInicial());
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import {
   BookOpen,
   Check,
@@ -16,8 +16,12 @@ import { enviarRelatorio, type RelatorioState } from "./actions";
 const initialState: RelatorioState = { status: "idle" };
 
 type Props = {
+  /** Mês do relatório, "YYYY-MM". */
+  mes: string;
   /** Pioneiros relatam horas; os demais marcam "Participei no ministério". */
-  pioneiro: boolean;
+  pioneiroRegular: boolean;
+  /** O relatório já enviado foi como pioneiro auxiliar. */
+  auxiliar: boolean;
   horas?: number;
   estudos?: number;
   participou?: boolean;
@@ -26,7 +30,9 @@ type Props = {
 };
 
 export function RelatorioForm({
-  pioneiro,
+  mes,
+  pioneiroRegular,
+  auxiliar: auxiliarInicial,
   horas,
   estudos,
   participou,
@@ -34,9 +40,29 @@ export function RelatorioForm({
   jaEnviado,
 }: Props) {
   const [state, formAction, pending] = useActionState(enviarRelatorio, initialState);
+  const [auxiliar, setAuxiliar] = useState(auxiliarInicial);
+  const pioneiro = pioneiroRegular || auxiliar;
 
   return (
     <form action={formAction} className="space-y-5">
+      <input type="hidden" name="mes" value={mes} />
+
+      {!pioneiroRegular && (
+        <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 text-sm transition select-none hover:bg-slate-50 has-checked:border-indigo-300 has-checked:bg-indigo-50/60">
+          <input
+            type="checkbox"
+            name="auxiliar"
+            checked={auxiliar}
+            onChange={(e) => setAuxiliar(e.target.checked)}
+            className="size-4 accent-indigo-600"
+          />
+          <span>
+            <span className="font-medium text-slate-900">Fui pioneiro auxiliar neste mês</span>
+            <span className="block text-xs text-slate-500">Marque para relatar horas</span>
+          </span>
+        </label>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2">
         {pioneiro ? (
           <Campo

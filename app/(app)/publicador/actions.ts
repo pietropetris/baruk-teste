@@ -2,8 +2,8 @@
 
 import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { mesAtual, paraData } from "@/lib/mes";
-import { ehPioneiro, type Papel } from "@/lib/types";
+import { mesesAbertos, paraData, rotuloMes } from "@/lib/mes";
+import { ehPioneiro, type TipoServico } from "@/lib/types";
 
 export type RelatorioState = {
   status: "idle" | "sucesso" | "erro";
@@ -22,9 +22,14 @@ export async function enviarRelatorio(
   _prev: RelatorioState,
   formData: FormData,
 ): Promise<RelatorioState> {
+  const mes = String(formData.get("mes") ?? "");
   const estudos = inteiro(formData.get("estudos"), 999);
   const observacoes = String(formData.get("observacoes") ?? "").trim() || null;
 
+  // Só o mês atual e o anterior podem ser enviados (o RLS garante o mesmo).
+  if (!mesesAbertos().includes(mes)) {
+    return { status: "erro", mensagem: "Este mês não está mais aberto para envio." };
+  }
   if (estudos === null) {
     return { status: "erro", mensagem: "Estudos bíblicos devem ser um número inteiro." };
   }
@@ -36,17 +41,28 @@ export async function enviarRelatorio(
     return { status: "erro", mensagem: "Sessão expirada. Entre novamente." };
   }
 
-  // O tipo de relatório vem do papel gravado no banco, nunca do formulário.
-  const { data: perfil } = await supabase
+  // Pioneiro regular vem do perfil gravado no banco, nunca do formulário.
+  const { data: perfil, error: erroPerfil } = await supabase
     .from("perfis")
-    .select("papel")
+    .select("pioneiro_regular")
     .eq("id", userId)
-    .single<{ papel: Papel }>();
+    .maybeSingle<{ pioneiro_regular: boolean }>();
+
+  if (erroPerfil || !perfil) {
+    console.error("Erro ao carregar perfil para o relatório:", erroPerfil);
+    return { status: "erro", mensagem: "Seu perfil não foi encontrado. Fale com o secretário." };
+  }
+
+  const tipo: TipoServico = perfil.pioneiro_regular
+    ? "pioneiro_regular"
+    : formData.get("auxiliar") === "on"
+      ? "pioneiro_auxiliar"
+      : "publicador";
 
   let horas = 0;
   let participou: boolean;
 
-  if (ehPioneiro(perfil?.papel)) {
+  if (ehPioneiro(tipo)) {
     const valor = inteiro(formData.get("horas"), 744);
     if (valor === null) {
       return { status: "erro", mensagem: "Horas devem ser um número inteiro entre 0 e 744." };
@@ -57,11 +73,11 @@ export async function enviarRelatorio(
     participou = formData.get("participou") === "on";
   }
 
-  // O mês é sempre definido no servidor: só é possível enviar o mês atual.
   const { error } = await supabase.from("relatorios").upsert(
     {
       publicador_id: userId,
-      mes: paraData(mesAtual()),
+      mes: paraData(mes),
+      tipo_servico: tipo,
       horas,
       estudos,
       participou_ministerio: participou,
@@ -77,5 +93,5 @@ export async function enviarRelatorio(
   }
 
   refresh();
-  return { status: "sucesso", mensagem: "Relatório enviado com sucesso!" };
+  return { status: "sucesso", mensagem: `Relatório de ${rotuloMes(mes)} enviado com sucesso!` };
 }

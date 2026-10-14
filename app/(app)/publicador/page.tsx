@@ -1,38 +1,58 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { CalendarDays, CircleCheck, CircleDashed } from "lucide-react";
 import { getPerfil } from "@/lib/perfil";
-import { deslocarMes, formatarDataHora, mesAtual, paraData, rotuloMes } from "@/lib/mes";
-import { ehPioneiro, type Relatorio } from "@/lib/types";
+import { deslocarMes, formatarDataHora, mesesAbertos, paraData, rotuloMes } from "@/lib/mes";
+import type { Relatorio } from "@/lib/types";
 import { RelatorioForm } from "./relatorio-form";
 
 export const metadata: Metadata = { title: "Meu relatório" };
 
-export default function PublicadorPage() {
+export default function PublicadorPage({ searchParams }: PageProps<"/publicador">) {
   return (
     <Suspense fallback={<Carregando />}>
-      <PainelPublicador />
+      <PainelPublicador searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function PainelPublicador() {
+const SIGLA_PIONEIRO = { pioneiro_regular: "PR", pioneiro_auxiliar: "PA" } as const;
+
+async function PainelPublicador({
+  searchParams,
+}: {
+  searchParams: PageProps<"/publicador">["searchParams"];
+}) {
   const { supabase, userId, perfil } = await getPerfil();
-  const mes = mesAtual();
+  const abertos = mesesAbertos();
+  const [anterior, mesAtual] = abertos;
 
   const { data } = await supabase
     .from("relatorios")
-    .select("id, publicador_id, mes, horas, estudos, participou_ministerio, observacoes, enviado_em")
+    .select(
+      "id, publicador_id, mes, tipo_servico, horas, estudos, participou_ministerio, observacoes, enviado_em",
+    )
     .eq("publicador_id", userId)
-    .gte("mes", paraData(deslocarMes(mes, -5)))
+    .gte("mes", paraData(deslocarMes(mesAtual, -5)))
     .order("mes", { ascending: false })
     .overrideTypes<Relatorio[], { merge: false }>();
 
   const relatorios = data ?? [];
-  const atual = relatorios.find((r) => r.mes === paraData(mes));
-  const anteriores = relatorios.filter((r) => r.mes !== paraData(mes));
+  const doMes = (m: string) => relatorios.find((r) => r.mes === paraData(m));
+
+  // Sem escolha explícita: abre o mês anterior enquanto ele estiver pendente.
+  const { mes: mesParam } = await searchParams;
+  const mes =
+    typeof mesParam === "string" && abertos.includes(mesParam)
+      ? mesParam
+      : doMes(anterior)
+        ? mesAtual
+        : anterior;
+
+  const atual = doMes(mes);
+  const historico = relatorios.filter((r) => !abertos.includes(r.mes.slice(0, 7)));
   const primeiroNome = perfil?.nome.split(" ")[0];
-  const pioneiro = ehPioneiro(perfil?.papel);
 
   return (
     <div className="space-y-6">
@@ -43,6 +63,8 @@ async function PainelPublicador() {
         </h1>
       </div>
 
+      <SeletorMes abertos={abertos} selecionado={mes} enviados={abertos.filter(doMes)} />
+
       <section className="card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-4 sm:px-6">
           <div className="flex items-center gap-3">
@@ -51,7 +73,7 @@ async function PainelPublicador() {
             </span>
             <div>
               <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-                Mês atual
+                {mes === mesAtual ? "Mês atual" : "Mês anterior"}
               </p>
               <p className="text-lg font-semibold capitalize">{rotuloMes(mes)}</p>
             </div>
@@ -71,7 +93,10 @@ async function PainelPublicador() {
 
         <div className="p-5 sm:p-6">
           <RelatorioForm
-            pioneiro={pioneiro}
+            key={mes}
+            mes={mes}
+            pioneiroRegular={perfil?.pioneiro_regular ?? false}
+            auxiliar={atual?.tipo_servico === "pioneiro_auxiliar"}
             horas={atual?.horas}
             estudos={atual?.estudos}
             participou={atual?.participou_ministerio}
@@ -81,20 +106,27 @@ async function PainelPublicador() {
         </div>
       </section>
 
-      {anteriores.length > 0 && (
+      {historico.length > 0 && (
         <section className="card">
           <h2 className="border-b border-slate-100 px-5 py-4 text-sm font-semibold sm:px-6">
             Relatórios anteriores
           </h2>
           <ul className="divide-y divide-slate-100">
-            {anteriores.map((r) => (
+            {historico.map((r) => (
               <li
                 key={r.id}
                 className="flex items-center justify-between gap-4 px-5 py-3 text-sm sm:px-6"
               >
-                <span className="capitalize">{rotuloMes(r.mes.slice(0, 7))}</span>
+                <span className="flex items-center gap-2">
+                  <span className="capitalize">{rotuloMes(r.mes.slice(0, 7))}</span>
+                  {r.tipo_servico !== "publicador" && (
+                    <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">
+                      {SIGLA_PIONEIRO[r.tipo_servico]}
+                    </span>
+                  )}
+                </span>
                 <span className="text-slate-500 tabular-nums">
-                  {r.horas > 0 ? (
+                  {r.tipo_servico !== "publicador" ? (
                     <>
                       <strong className="font-semibold text-slate-900">{r.horas}</strong> h
                     </>
@@ -114,6 +146,44 @@ async function PainelPublicador() {
   );
 }
 
+function SeletorMes({
+  abertos,
+  selecionado,
+  enviados,
+}: {
+  abertos: string[];
+  selecionado: string;
+  enviados: string[];
+}) {
+  return (
+    <nav aria-label="Mês do relatório" className="card grid grid-cols-2 gap-1 p-1">
+      {abertos.map((m) => {
+        const ativo = m === selecionado;
+        const enviado = enviados.includes(m);
+        return (
+          <Link
+            key={m}
+            href={`/publicador?mes=${m}`}
+            aria-current={ativo ? "page" : undefined}
+            className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium capitalize transition ${
+              ativo
+                ? "bg-indigo-600 text-white shadow-sm"
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            }`}
+          >
+            {enviado ? (
+              <CircleCheck className={`size-4 ${ativo ? "" : "text-emerald-600"}`} />
+            ) : (
+              <CircleDashed className={`size-4 ${ativo ? "" : "text-amber-600"}`} />
+            )}
+            {rotuloMes(m)}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
 function Carregando() {
   return (
     <div className="space-y-6">
@@ -121,6 +191,7 @@ function Carregando() {
         <div className="skeleton h-4 w-24" />
         <div className="skeleton h-8 w-72 max-w-full" />
       </div>
+      <div className="skeleton h-12 rounded-2xl" />
       <div className="card space-y-5 p-6">
         <div className="skeleton h-10 w-48" />
         <div className="grid gap-4 sm:grid-cols-2">

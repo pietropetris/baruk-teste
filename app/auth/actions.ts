@@ -23,22 +23,15 @@ export async function entrar(
   });
 
   if (error) {
-    // DEBUG: log detalhado do erro do Supabase Auth (remover em produção).
-    console.log("[login] signInWithPassword falhou:", {
-      email,
-      name: error.name,
-      status: error.status,
-      code: error.code,
-      message: error.message,
-      supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
-      error,
-    });
-
-    // DEBUG: exibe a mensagem exata do Supabase na tela.
-    return {
-      erro: `${error.message} (status: ${error.status ?? "?"}, code: ${error.code ?? "?"})`,
-      email,
-    };
+    // Credenciais erradas são esperadas; o resto vai para o log do servidor.
+    if (error.code === "invalid_credentials") {
+      return { erro: "E-mail ou senha incorretos.", email };
+    }
+    if (error.code === "email_not_confirmed") {
+      return { erro: "Confirme seu e-mail antes de entrar.", email };
+    }
+    console.error("Erro no login:", error.status, error.code, error.message);
+    return { erro: "Não foi possível entrar agora. Tente novamente.", email };
   }
 
   redirect("/");
