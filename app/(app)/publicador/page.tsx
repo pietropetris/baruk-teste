@@ -171,7 +171,7 @@ function SeletorMes({
             key={m}
             href={`/publicador?mes=${m}`}
             aria-current={ativo ? "page" : undefined}
-            className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
+            className={`flex items-center justify-center gap-2 rounded-2xl px-3 py-2 text-sm font-medium transition ${
               ativo
                 ? "bg-indigo-600 text-white shadow-sm"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"

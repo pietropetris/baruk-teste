@@ -4,7 +4,12 @@ import { redirect } from "next/navigation";
 import { getPessoa } from "@/lib/pessoa";
 import { ehSecretario } from "@/lib/permissoes";
 import { CadastroIndisponivel } from "../_visao/cadastro-indisponivel";
-import { CarregandoVisao, VisaoRelatorios, mesDaUrl } from "../_visao/visao-relatorios";
+import {
+  CarregandoVisao,
+  VisaoRelatorios,
+  mesDaUrl,
+  modoDaUrl,
+} from "../_visao/visao-relatorios";
 
 export const metadata: Metadata = { title: "Visão Congregacional" };
 
@@ -30,12 +35,14 @@ async function PainelSecretario({
   }
   if (!ehSecretario(pessoa)) redirect("/");
 
-  const { mes, hoje } = mesDaUrl((await searchParams).mes);
+  const params = await searchParams;
+  const { mes, hoje } = mesDaUrl(params.mes);
 
   return (
     <VisaoRelatorios
       mes={mes}
       hoje={hoje}
+      modo={modoDaUrl(params.modo)}
       base="/secretario"
       rotulo="Visão Congregacional"
       congregacaoId={pessoa.congregacao_id}

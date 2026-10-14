@@ -3,7 +3,12 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getPessoa } from "@/lib/pessoa";
 import { getGruposSupervisionados } from "@/lib/permissoes";
-import { CarregandoVisao, VisaoRelatorios, mesDaUrl } from "../_visao/visao-relatorios";
+import {
+  CarregandoVisao,
+  VisaoRelatorios,
+  mesDaUrl,
+  modoDaUrl,
+} from "../_visao/visao-relatorios";
 
 export const metadata: Metadata = { title: "Meu Grupo" };
 
@@ -24,14 +29,15 @@ async function PainelGrupo({
   const grupos = await getGruposSupervisionados();
   if (!pessoa || grupos.length === 0) redirect("/");
 
-  const { mes, hoje } = mesDaUrl((await searchParams).mes);
+  const params = await searchParams;
+  const { mes, hoje } = mesDaUrl(params.mes);
 
   return (
     <VisaoRelatorios
       mes={mes}
       hoje={hoje}
+      modo={modoDaUrl(params.modo)}
       base="/grupo"
-      rotulo={grupos.map((g) => g.nome).join(" · ")}
       congregacaoId={pessoa.congregacao_id}
       grupos={grupos}
     />
