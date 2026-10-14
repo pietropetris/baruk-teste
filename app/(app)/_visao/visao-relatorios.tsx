@@ -3,13 +3,12 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
-  CircleAlert,
   CircleCheck,
   Clock,
   Footprints,
   Users,
 } from "lucide-react";
-import { getPerfil } from "@/lib/perfil";
+import { getPessoa } from "@/lib/pessoa";
 import {
   deslocarMes,
   mesAtual,
@@ -19,7 +18,7 @@ import {
   rotuloMesTitulo,
   ultimoMesFechado,
 } from "@/lib/mes";
-import { ehPioneiro, type Grupo, type Perfil, type Relatorio, type TipoServico } from "@/lib/types";
+import { ehPioneiro, type Grupo, type Pessoa, type Relatorio, type TipoServico } from "@/lib/types";
 import { CopiarBotao } from "./copiar-botao";
 import { LinhaPublicador as Linha } from "./linha-publicador";
 import { StatusPendente } from "./status-pendente";
@@ -32,9 +31,9 @@ type RelatorioResumo = Pick<
   "publicador_id" | "tipo_servico" | "horas" | "estudos" | "participou_ministerio" | "observacoes"
 >;
 
-type PerfilResumo = Pick<Perfil, "id" | "nome" | "grupo_id" | "pioneiro_regular">;
+type PessoaResumo = Pick<Pessoa, "id" | "nome" | "grupo_id" | "pioneiro_regular">;
 
-type LinhaPublicador = PerfilResumo & { relatorio?: RelatorioResumo };
+type LinhaPublicador = PessoaResumo & { relatorio?: RelatorioResumo };
 
 type GrupoComPublicadores = {
   id: number | null;
@@ -67,6 +66,7 @@ export async function VisaoRelatorios({
   hoje,
   base,
   rotulo,
+  congregacaoId,
   grupos: gruposFiltro,
   mostrarObservacoes = false,
 }: {
@@ -75,29 +75,34 @@ export async function VisaoRelatorios({
   /** Rota da página, usada pelo seletor de mês. */
   base: string;
   rotulo: string;
+  congregacaoId: number;
   /** Restringe a estes grupos. Sem filtro: todos, incluindo "Sem grupo". */
   grupos?: Grupo[];
   /** Observações são dirigidas ao secretário; os demais não as veem. */
   mostrarObservacoes?: boolean;
 }) {
-  const { supabase } = await getPerfil();
+  const { supabase } = await getPessoa();
 
-  let perfisQuery = supabase
-    .from("perfis")
+  // O RLS já restringe à congregação do usuário; o filtro explícito documenta
+  // a intenção e protege caso uma policy seja ampliada no futuro.
+  let pessoasQuery = supabase
+    .from("pessoas")
     .select("id, nome, grupo_id, pioneiro_regular")
+    .eq("congregacao_id", congregacaoId)
     .eq("ativo", true)
     .order("nome");
-  if (gruposFiltro) perfisQuery = perfisQuery.in("grupo_id", gruposFiltro.map((g) => g.id));
+  if (gruposFiltro) pessoasQuery = pessoasQuery.in("grupo_id", gruposFiltro.map((g) => g.id));
 
-  const [gruposRes, perfisRes, relatoriosRes] = await Promise.all([
+  const [gruposRes, pessoasRes, relatoriosRes] = await Promise.all([
     gruposFiltro
       ? { data: gruposFiltro, error: null }
       : supabase
           .from("grupos")
           .select("id, nome, superintendente_id")
+          .eq("congregacao_id", congregacaoId)
           .order("nome")
           .overrideTypes<Grupo[], { merge: false }>(),
-    perfisQuery.overrideTypes<PerfilResumo[], { merge: false }>(),
+    pessoasQuery.overrideTypes<PessoaResumo[], { merge: false }>(),
     supabase
       .from("relatorios")
       .select(
@@ -105,17 +110,18 @@ export async function VisaoRelatorios({
           ? "publicador_id, tipo_servico, horas, estudos, participou_ministerio, observacoes"
           : "publicador_id, tipo_servico, horas, estudos, participou_ministerio",
       )
+      .eq("congregacao_id", congregacaoId)
       .eq("mes", paraData(mes))
       .overrideTypes<RelatorioResumo[], { merge: false }>(),
   ]);
 
-  const erro = gruposRes.error ?? perfisRes.error ?? relatoriosRes.error;
+  const erro = gruposRes.error ?? pessoasRes.error ?? relatoriosRes.error;
   if (erro) throw new Error(`Erro ao carregar dados: ${erro.message}`);
 
   const relatorioPorPublicador = new Map(
     (relatoriosRes.data ?? []).map((r) => [r.publicador_id, r]),
   );
-  const linhas: LinhaPublicador[] = (perfisRes.data ?? []).map((p) => ({
+  const linhas: LinhaPublicador[] = (pessoasRes.data ?? []).map((p) => ({
     ...p,
     relatorio: relatorioPorPublicador.get(p.id),
   }));
@@ -204,32 +210,7 @@ export async function VisaoRelatorios({
   );
 }
 
-export function PerfilIndisponivel({ userId, erro }: { userId: string; erro?: string }) {
-  return (
-    <div className="card mx-auto max-w-xl space-y-3 p-6 text-sm">
-      <h1 className="flex items-center gap-2 text-lg font-semibold text-amber-700">
-        <CircleAlert className="size-5" />
-        Não foi possível carregar seu perfil
-      </h1>
-      <p className="text-slate-600">
-        {erro
-          ? "A consulta à tabela perfis retornou um erro:"
-          : "Nenhuma linha em perfis foi retornada para o seu usuário. Verifique se o id do perfil é igual ao id em auth.users e se a política RLS permite a leitura."}
-      </p>
-      {erro && (
-        <pre className="overflow-x-auto rounded-lg bg-slate-100 p-3 text-xs text-slate-700">
-          {erro}
-        </pre>
-      )}
-      <p className="text-slate-500">
-        Seu id de usuário:{" "}
-        <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">{userId}</code>
-      </p>
-    </div>
-  );
-}
-
-/** Condição no mês: a do relatório enviado ou, se pendente, a do perfil. */
+/** Condição no mês: a do relatório enviado ou, se pendente, a do cadastro. */
 function tipoServico(linha: LinhaPublicador): TipoServico {
   return (
     linha.relatorio?.tipo_servico ?? (linha.pioneiro_regular ? "pioneiro_regular" : "publicador")

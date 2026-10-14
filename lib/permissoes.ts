@@ -1,21 +1,23 @@
 import { cache } from "react";
-import { getPerfil } from "@/lib/perfil";
-import type { Grupo, Perfil } from "@/lib/types";
+import { getPessoa } from "@/lib/pessoa";
+import type { Grupo, Pessoa } from "@/lib/types";
 
 // Regras de acesso do app em um só lugar. Espelham as policies RLS
-// (tem_funcao / supervisiona): a UI decide o que mostrar, o banco garante.
+// (secretario_da / supervisiona): a UI decide o que mostrar, o banco garante.
 
-export function ehSecretario(perfil: Perfil | null | undefined): boolean {
-  return Boolean(perfil?.ativo && perfil.funcoes.includes("secretario"));
+export function ehSecretario(pessoa: Pessoa | null | undefined): boolean {
+  return Boolean(pessoa?.ativo && pessoa.funcoes.includes("secretario"));
 }
 
-/** Grupos dos quais o usuário logado é superintendente. */
+/** Grupos dos quais a pessoa logada é superintendente. */
 export const getGruposSupervisionados = cache(async (): Promise<Grupo[]> => {
-  const { supabase, userId } = await getPerfil();
+  const { supabase, pessoa } = await getPessoa();
+  if (!pessoa) return [];
+
   const { data, error } = await supabase
     .from("grupos")
     .select("id, nome, superintendente_id")
-    .eq("superintendente_id", userId)
+    .eq("superintendente_id", pessoa.id)
     .order("nome")
     .overrideTypes<Grupo[], { merge: false }>();
 
@@ -24,10 +26,10 @@ export const getGruposSupervisionados = cache(async (): Promise<Grupo[]> => {
 });
 
 export const getAcessos = cache(async () => {
-  const { perfil } = await getPerfil();
+  const { pessoa } = await getPessoa();
   const grupos = await getGruposSupervisionados();
   return {
-    secretario: ehSecretario(perfil),
+    secretario: ehSecretario(pessoa),
     superintendente: grupos.length > 0,
   };
 });

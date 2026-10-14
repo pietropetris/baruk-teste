@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Feather } from "lucide-react";
-import { CONGREGACAO } from "@/lib/congregacao";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Entrar" };
@@ -15,7 +14,7 @@ export default function LoginPage() {
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Baruk</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Congregação {CONGREGACAO.nome} · Entre com seu e-mail e senha
+            Entre com seu e-mail e senha
           </p>
         </div>
 

@@ -11,13 +11,20 @@ export function ehPioneiro(tipo: TipoServico | null | undefined): boolean {
   return tipo === "pioneiro_auxiliar" || tipo === "pioneiro_regular";
 }
 
+export type Congregacao = {
+  /** Número oficial da congregação. */
+  id: number;
+  nome: string;
+};
+
 export type Grupo = {
   id: number;
   nome: string;
   superintendente_id: string | null;
 };
 
-export type Perfil = {
+/** Pessoa cadastrada na congregação. Pode ou não ter login (usuario_id). */
+export type Pessoa = {
   id: string;
   nome: string;
   designacao: Designacao;
@@ -25,6 +32,7 @@ export type Perfil = {
   funcoes: Funcao[];
   grupo_id: number | null;
   ativo: boolean;
+  congregacao_id: number;
 };
 
 export type Relatorio = {

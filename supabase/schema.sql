@@ -1,47 +1,64 @@
 -- =====================================================================
--- Schema do App Congregação (estado atual, equivalente às migrações 002–006)
+-- Schema do Baruk (estado atual, equivalente às migrações 002–007)
 -- Para um banco NOVO: execute este arquivo no Supabase Dashboard → SQL Editor.
 -- Para um banco existente: rode apenas as migrações que ainda faltam.
 -- =====================================================================
 
--- Grupos de campo -----------------------------------------------------
-create table if not exists public.grupos (
-  id         bigint generated always as identity primary key,
-  nome       text not null unique,
+-- Congregações --------------------------------------------------------
+create table if not exists public.congregacoes (
+  id         integer primary key check (id > 0), -- número oficial da congregação
+  nome       text not null,
   created_at timestamptz not null default now()
 );
 
--- Perfis (1:1 com auth.users) ----------------------------------------
+-- Grupos de campo -----------------------------------------------------
+create table if not exists public.grupos (
+  id             bigint generated always as identity primary key,
+  congregacao_id integer not null references public.congregacoes (id),
+  nome           text not null,
+  created_at     timestamptz not null default now(),
+  constraint grupos_congregacao_nome_key unique (congregacao_id, nome)
+);
+
+-- Pessoas -------------------------------------------------------------
+-- Toda pessoa da congregação existe aqui, com ou sem login.
+-- usuario_id: login (opcional) em auth.users; ligado por convite do secretário.
 -- designacao: publicador / servo ministerial / ancião (fixo por pessoa)
 -- pioneiro_regular: condição permanente, definida pelo secretário
 -- funcoes: privilégios administrativos no app (hoje só 'secretario')
-create table if not exists public.perfis (
-  id               uuid primary key references auth.users (id) on delete cascade,
+create table if not exists public.pessoas (
+  id               uuid primary key default gen_random_uuid(),
+  congregacao_id   integer not null references public.congregacoes (id),
+  usuario_id       uuid unique references auth.users (id) on delete set null,
   nome             text not null,
   designacao       text not null default 'publicador'
-                   constraint perfis_designacao_check
+                   constraint pessoas_designacao_check
                    check (designacao in ('publicador', 'servo_ministerial', 'anciao')),
   pioneiro_regular boolean not null default false,
   funcoes          text[] not null default '{}'
-                   constraint perfis_funcoes_check
+                   constraint pessoas_funcoes_check
                    check (funcoes <@ array['secretario']::text[]),
   grupo_id         bigint references public.grupos (id) on delete set null,
   ativo            boolean not null default true,
   created_at       timestamptz not null default now()
 );
 
--- Superintendente do grupo (depende de perfis, por isso vem depois).
+create index if not exists pessoas_congregacao_idx on public.pessoas (congregacao_id);
+
+-- Superintendente do grupo (depende de pessoas, por isso vem depois).
 alter table public.grupos
   add column if not exists superintendente_id uuid
-    references public.perfis (id) on delete set null;
+    references public.pessoas (id) on delete set null;
 
 -- Relatórios mensais --------------------------------------------------
 -- "mes" é sempre o primeiro dia do mês (ex.: 2026-10-01).
+-- congregacao_id: congregação que recebeu o relatório (preenchida pelo banco).
 -- tipo_servico guarda a condição no mês: só pioneiros relatam horas;
 -- os demais gravam horas = 0 e marcam participação.
 create table if not exists public.relatorios (
   id                    bigint generated always as identity primary key,
-  publicador_id         uuid not null references public.perfis (id) on delete cascade,
+  congregacao_id        integer not null references public.congregacoes (id),
+  publicador_id         uuid not null references public.pessoas (id) on delete cascade,
   mes                   date not null check (extract(day from mes) = 1),
   tipo_servico          text not null default 'publicador'
                         constraint relatorios_tipo_servico_check
@@ -56,9 +73,35 @@ create table if not exists public.relatorios (
 );
 
 create index if not exists relatorios_mes_idx on public.relatorios (mes);
+create index if not exists relatorios_congregacao_mes_idx
+  on public.relatorios (congregacao_id, mes);
 
 -- Funções auxiliares (usadas pelas policies) ----------------------------
--- SECURITY DEFINER evita recursão infinita nas policies de "perfis".
+-- SECURITY DEFINER evita recursão infinita nas policies de "pessoas".
+
+-- Pessoa ligada ao login atual (null se o login não tem cadastro ativo).
+create or replace function public.minha_pessoa_id()
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select id from public.pessoas
+  where usuario_id = (select auth.uid()) and ativo;
+$$;
+
+create or replace function public.minha_congregacao_id()
+returns integer
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select congregacao_id from public.pessoas
+  where usuario_id = (select auth.uid()) and ativo;
+$$;
+
 create or replace function public.tem_funcao(funcao text)
 returns boolean
 language sql
@@ -67,22 +110,29 @@ security definer
 set search_path = ''
 as $$
   select exists (
-    select 1 from public.perfis
-    where id = (select auth.uid()) and ativo and funcao = any (funcoes)
+    select 1 from public.pessoas
+    where usuario_id = (select auth.uid()) and ativo and funcao = any (funcoes)
   );
 $$;
 
-create or replace function public.is_secretario()
+-- O usuário atual é secretário DESTA congregação?
+create or replace function public.secretario_da(congregacao integer)
 returns boolean
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select public.tem_funcao('secretario');
+  select exists (
+    select 1 from public.pessoas
+    where usuario_id = (select auth.uid())
+      and ativo
+      and 'secretario' = any (funcoes)
+      and congregacao_id = congregacao
+  );
 $$;
 
--- O usuário atual é superintendente do grupo deste publicador?
+-- O usuário atual é superintendente do grupo desta pessoa?
 create or replace function public.supervisiona(publicador uuid)
 returns boolean
 language sql
@@ -92,9 +142,10 @@ set search_path = ''
 as $$
   select exists (
     select 1
-    from public.perfis p
+    from public.pessoas p
     join public.grupos g on g.id = p.grupo_id
-    where p.id = publicador and g.superintendente_id = (select auth.uid())
+    join public.pessoas s on s.id = g.superintendente_id
+    where p.id = publicador and s.usuario_id = (select auth.uid()) and s.ativo
   );
 $$;
 
@@ -112,27 +163,65 @@ as $$
 $$;
 
 -- Triggers --------------------------------------------------------------
--- Cria o perfil automaticamente quando um usuário se cadastra.
-create or replace function public.handle_new_user()
+-- pessoas: o vínculo com o login só muda pelo servidor (convite), nunca
+-- direto pela API; o grupo precisa ser da mesma congregação.
+create or replace function public.validar_pessoa()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
 begin
-  insert into public.perfis (id, nome)
-  values (new.id, coalesce(new.raw_user_meta_data ->> 'nome', new.email));
+  if coalesce((select auth.jwt()) ->> 'role', '') = 'authenticated'
+    and new.usuario_id is distinct from
+        (case when tg_op = 'UPDATE' then old.usuario_id end) then
+    raise exception 'O acesso ao app só pode ser concedido por convite.'
+      using errcode = 'insufficient_privilege';
+  end if;
+
+  if new.grupo_id is not null and not exists (
+    select 1 from public.grupos
+    where id = new.grupo_id and congregacao_id = new.congregacao_id
+  ) then
+    raise exception 'O grupo não pertence à congregação desta pessoa.'
+      using errcode = 'check_violation';
+  end if;
   return new;
 end;
 $$;
 
-drop trigger if exists on_auth_user_created on auth.users;
-create trigger on_auth_user_created
-  after insert on auth.users
-  for each row execute function public.handle_new_user();
+drop trigger if exists pessoas_validar on public.pessoas;
+create trigger pessoas_validar
+  before insert or update on public.pessoas
+  for each row execute function public.validar_pessoa();
 
--- Pioneiro regular é definido pelo perfil, nunca pelo formulário.
-create or replace function public.validar_tipo_servico()
+-- grupos: o superintendente precisa ser da mesma congregação.
+create or replace function public.validar_grupo()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.superintendente_id is not null and not exists (
+    select 1 from public.pessoas
+    where id = new.superintendente_id and congregacao_id = new.congregacao_id
+  ) then
+    raise exception 'O superintendente não pertence à congregação do grupo.'
+      using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists grupos_validar on public.grupos;
+create trigger grupos_validar
+  before insert or update on public.grupos
+  for each row execute function public.validar_grupo();
+
+-- relatorios: congregação vem da pessoa (e não muda depois);
+-- pioneiro regular é definido pelo cadastro, nunca pelo formulário.
+create or replace function public.preparar_relatorio()
 returns trigger
 language plpgsql
 security definer
@@ -140,9 +229,16 @@ set search_path = ''
 as $$
 declare
   regular boolean;
+  congregacao integer;
 begin
-  select p.pioneiro_regular into regular
-  from public.perfis p where p.id = new.publicador_id;
+  select p.pioneiro_regular, p.congregacao_id into regular, congregacao
+  from public.pessoas p where p.id = new.publicador_id;
+
+  if tg_op = 'INSERT' then
+    new.congregacao_id := congregacao;
+  else
+    new.congregacao_id := old.congregacao_id;
+  end if;
 
   if tg_op = 'INSERT' and coalesce(regular, false) then
     new.tipo_servico := 'pioneiro_regular';
@@ -156,12 +252,12 @@ begin
 end;
 $$;
 
-drop trigger if exists relatorios_validar_tipo_servico on public.relatorios;
-create trigger relatorios_validar_tipo_servico
+drop trigger if exists relatorios_preparar on public.relatorios;
+create trigger relatorios_preparar
   before insert or update on public.relatorios
-  for each row execute function public.validar_tipo_servico();
+  for each row execute function public.preparar_relatorio();
 
--- A congregação nunca fica sem secretário ativo (evita perder o acesso).
+-- Cada congregação precisa de pelo menos um secretário ativo.
 create or replace function public.proteger_ultimo_secretario()
 returns trigger
 language plpgsql
@@ -170,63 +266,89 @@ set search_path = ''
 as $$
 begin
   if 'secretario' = any (old.funcoes)
-    and not (tg_op = 'UPDATE' and 'secretario' = any (new.funcoes) and new.ativo)
+    and old.ativo
+    and not (
+      tg_op = 'UPDATE'
+      and 'secretario' = any (new.funcoes)
+      and new.ativo
+      and new.congregacao_id = old.congregacao_id
+    )
     and not exists (
-      select 1 from public.perfis
-      where id <> old.id and ativo and 'secretario' = any (funcoes)
+      select 1 from public.pessoas
+      where id <> old.id
+        and ativo
+        and 'secretario' = any (funcoes)
+        and congregacao_id = old.congregacao_id
     ) then
     raise exception 'A congregação precisa de pelo menos um secretário ativo.';
   end if;
-  return coalesce(new, old);
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  return new;
 end;
 $$;
 
-drop trigger if exists perfis_proteger_ultimo_secretario on public.perfis;
-create trigger perfis_proteger_ultimo_secretario
-  before update or delete on public.perfis
+drop trigger if exists pessoas_proteger_ultimo_secretario on public.pessoas;
+create trigger pessoas_proteger_ultimo_secretario
+  before update or delete on public.pessoas
   for each row execute function public.proteger_ultimo_secretario();
 
 -- Row Level Security --------------------------------------------------
-alter table public.grupos     enable row level security;
-alter table public.perfis     enable row level security;
-alter table public.relatorios enable row level security;
+alter table public.congregacoes enable row level security;
+alter table public.pessoas      enable row level security;
+alter table public.grupos       enable row level security;
+alter table public.relatorios   enable row level security;
 
--- grupos: qualquer usuário logado lê; só o secretário altera.
+-- congregacoes: cada um vê a sua. (Alterações só pelo Dashboard/SQL.)
+drop policy if exists "congregacoes_select" on public.congregacoes;
+create policy "congregacoes_select" on public.congregacoes
+  for select to authenticated
+  using (id = (select public.minha_congregacao_id()));
+
+-- pessoas: cada um lê a sua; superintendente lê o próprio grupo;
+-- secretário lê, cadastra e altera as da sua congregação.
+drop policy if exists "pessoas_select" on public.pessoas;
+create policy "pessoas_select" on public.pessoas
+  for select to authenticated
+  using (
+    usuario_id = (select auth.uid())
+    or public.secretario_da(congregacao_id)
+    or public.supervisiona(id)
+  );
+
+drop policy if exists "pessoas_insert" on public.pessoas;
+create policy "pessoas_insert" on public.pessoas
+  for insert to authenticated
+  with check (public.secretario_da(congregacao_id));
+
+drop policy if exists "pessoas_update" on public.pessoas;
+create policy "pessoas_update" on public.pessoas
+  for update to authenticated
+  using (public.secretario_da(congregacao_id))
+  with check (public.secretario_da(congregacao_id));
+
+-- grupos: membros da congregação leem; o secretário altera.
 drop policy if exists "grupos_select" on public.grupos;
 create policy "grupos_select" on public.grupos
-  for select to authenticated using (true);
+  for select to authenticated
+  using (congregacao_id = (select public.minha_congregacao_id()));
 
 drop policy if exists "grupos_write" on public.grupos;
 create policy "grupos_write" on public.grupos
   for all to authenticated
-  using ((select public.is_secretario()))
-  with check ((select public.is_secretario()));
-
--- perfis: cada um lê o seu; superintendente lê o próprio grupo;
--- secretário lê e altera todos. (Publicadores não alteram o próprio perfil.)
-drop policy if exists "perfis_select" on public.perfis;
-create policy "perfis_select" on public.perfis
-  for select to authenticated
-  using (
-    id = (select auth.uid())
-    or (select public.is_secretario())
-    or public.supervisiona(id)
-  );
-
-drop policy if exists "perfis_update_secretario" on public.perfis;
-create policy "perfis_update_secretario" on public.perfis
-  for update to authenticated
-  using ((select public.is_secretario()))
-  with check ((select public.is_secretario()));
+  using (public.secretario_da(congregacao_id))
+  with check (public.secretario_da(congregacao_id));
 
 -- relatorios: o publicador envia/edita os seus no mês atual ou anterior;
--- superintendente lê os do grupo; secretário lê, lança, corrige e exclui.
+-- superintendente lê os do grupo; secretário lê, lança, corrige e exclui
+-- os da sua congregação.
 drop policy if exists "relatorios_select" on public.relatorios;
 create policy "relatorios_select" on public.relatorios
   for select to authenticated
   using (
-    publicador_id = (select auth.uid())
-    or (select public.is_secretario())
+    publicador_id = (select public.minha_pessoa_id())
+    or public.secretario_da(congregacao_id)
     or public.supervisiona(publicador_id)
   );
 
@@ -234,35 +356,33 @@ drop policy if exists "relatorios_insert" on public.relatorios;
 create policy "relatorios_insert" on public.relatorios
   for insert to authenticated
   with check (
-    (publicador_id = (select auth.uid()) and public.mes_aberto(mes))
-    or (select public.is_secretario())
+    (publicador_id = (select public.minha_pessoa_id()) and public.mes_aberto(mes))
+    or public.secretario_da(congregacao_id)
   );
 
 drop policy if exists "relatorios_update" on public.relatorios;
 create policy "relatorios_update" on public.relatorios
   for update to authenticated
   using (
-    (publicador_id = (select auth.uid()) and public.mes_aberto(mes))
-    or (select public.is_secretario())
+    (publicador_id = (select public.minha_pessoa_id()) and public.mes_aberto(mes))
+    or public.secretario_da(congregacao_id)
   )
   with check (
-    (publicador_id = (select auth.uid()) and public.mes_aberto(mes))
-    or (select public.is_secretario())
+    (publicador_id = (select public.minha_pessoa_id()) and public.mes_aberto(mes))
+    or public.secretario_da(congregacao_id)
   );
 
 drop policy if exists "relatorios_delete" on public.relatorios;
 create policy "relatorios_delete" on public.relatorios
   for delete to authenticated
-  using ((select public.is_secretario()));
+  using (public.secretario_da(congregacao_id));
 
 -- =====================================================================
--- Dados de exemplo (opcional)
+-- Dados iniciais (exemplo)
 -- =====================================================================
--- insert into public.grupos (nome) values ('Grupo 1'), ('Grupo 2'), ('Grupo 3');
+-- insert into public.congregacoes (id, nome) values (78253, 'Rio do Campo');
+-- insert into public.grupos (congregacao_id, nome) values (78253, 'Grupo 1');
 --
--- Depois de criar os usuários em Authentication → Users:
--- update public.perfis set grupo_id = 1 where nome = 'Fulano';
--- update public.perfis set designacao = 'anciao', funcoes = array['secretario']
---   where id = '<uuid-do-secretario>';
--- update public.grupos set superintendente_id = '<uuid-do-irmao>' where nome = 'Grupo 1';
--- update public.perfis set pioneiro_regular = true where nome = 'Beltrano';
+-- Primeiro secretário: crie o login em Authentication → Users e então:
+-- insert into public.pessoas (congregacao_id, usuario_id, nome, designacao, funcoes)
+-- values (78253, '<uuid-do-login>', 'Nome do Irmão', 'anciao', array['secretario']);

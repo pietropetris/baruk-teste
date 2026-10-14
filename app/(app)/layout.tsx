@@ -3,8 +3,7 @@ import Link from "next/link";
 import { ClipboardPen, Feather, LogOut, Users, UsersRound } from "lucide-react";
 import { NavLink } from "./nav-link";
 import { sair } from "@/app/auth/actions";
-import { CONGREGACAO } from "@/lib/congregacao";
-import { getPerfil } from "@/lib/perfil";
+import { getPessoa } from "@/lib/pessoa";
 import { getAcessos } from "@/lib/permissoes";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -17,9 +16,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               <Feather className="size-4" />
             </span>
             <span>Baruk</span>
-            <span className="hidden truncate font-normal text-slate-500 sm:inline">
-              – {CONGREGACAO.nome}
-            </span>
+            <Suspense>
+              <NomeCongregacao />
+            </Suspense>
           </Link>
           <Suspense fallback={<div className="skeleton h-8 w-40" />}>
             <MenuUsuario />
@@ -33,8 +32,19 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   );
 }
 
+async function NomeCongregacao() {
+  const { pessoa } = await getPessoa();
+  if (!pessoa?.congregacao) return null;
+
+  return (
+    <span className="hidden truncate font-normal text-slate-500 sm:inline">
+      – {pessoa.congregacao.nome}
+    </span>
+  );
+}
+
 async function MenuUsuario() {
-  const { perfil } = await getPerfil();
+  const { pessoa } = await getPessoa();
   const { secretario, superintendente } = await getAcessos();
 
   return (
@@ -61,9 +71,9 @@ async function MenuUsuario() {
         </NavLink>
       )}
       <span className="hidden max-w-40 truncate px-2 text-slate-500 md:inline">
-        {perfil?.nome ?? (
-          <span className="text-amber-600" title="Perfil não encontrado na tabela perfis">
-            Perfil não carregado
+        {pessoa?.nome ?? (
+          <span className="text-amber-600" title="Este login não está ligado a um cadastro ativo">
+            Sem cadastro
           </span>
         )}
       </span>

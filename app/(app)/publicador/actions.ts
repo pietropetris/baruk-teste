@@ -41,19 +41,20 @@ export async function enviarRelatorio(
     return { status: "erro", mensagem: "Sessão expirada. Entre novamente." };
   }
 
-  // Pioneiro regular vem do perfil gravado no banco, nunca do formulário.
-  const { data: perfil, error: erroPerfil } = await supabase
-    .from("perfis")
-    .select("pioneiro_regular")
-    .eq("id", userId)
-    .maybeSingle<{ pioneiro_regular: boolean }>();
+  // A pessoa ligada ao login. Pioneiro regular vem do cadastro, nunca do formulário.
+  const { data: pessoa, error: erroPessoa } = await supabase
+    .from("pessoas")
+    .select("id, pioneiro_regular")
+    .eq("usuario_id", userId)
+    .eq("ativo", true)
+    .maybeSingle<{ id: string; pioneiro_regular: boolean }>();
 
-  if (erroPerfil || !perfil) {
-    console.error("Erro ao carregar perfil para o relatório:", erroPerfil);
-    return { status: "erro", mensagem: "Seu perfil não foi encontrado. Fale com o secretário." };
+  if (erroPessoa || !pessoa) {
+    console.error("Erro ao carregar cadastro para o relatório:", erroPessoa);
+    return { status: "erro", mensagem: "Seu cadastro não foi encontrado. Fale com o secretário." };
   }
 
-  const tipo: TipoServico = perfil.pioneiro_regular
+  const tipo: TipoServico = pessoa.pioneiro_regular
     ? "pioneiro_regular"
     : formData.get("auxiliar") === "on"
       ? "pioneiro_auxiliar"
@@ -75,7 +76,8 @@ export async function enviarRelatorio(
 
   const { error } = await supabase.from("relatorios").upsert(
     {
-      publicador_id: userId,
+      // congregacao_id é preenchido pelo banco a partir da pessoa.
+      publicador_id: pessoa.id,
       mes: paraData(mes),
       tipo_servico: tipo,
       horas,

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarDays, CircleCheck, CircleDashed } from "lucide-react";
-import { getPerfil } from "@/lib/perfil";
+import { getPessoa } from "@/lib/pessoa";
 import {
   deslocarMes,
   formatarDataHora,
@@ -13,6 +13,7 @@ import {
 } from "@/lib/mes";
 import type { Relatorio } from "@/lib/types";
 import { RelatorioForm } from "./relatorio-form";
+import { CadastroIndisponivel } from "../_visao/cadastro-indisponivel";
 import { StatusPendente } from "../_visao/status-pendente";
 
 export const metadata: Metadata = { title: "Meu relatório" };
@@ -32,7 +33,11 @@ async function PainelPublicador({
 }: {
   searchParams: PageProps<"/publicador">["searchParams"];
 }) {
-  const { supabase, userId, perfil } = await getPerfil();
+  const { supabase, userId, pessoa, erroPessoa } = await getPessoa();
+  if (erroPessoa || !pessoa) {
+    return <CadastroIndisponivel userId={userId} erro={erroPessoa?.message} />;
+  }
+
   const abertos = mesesAbertos();
   const [anterior, mesAtual] = abertos;
 
@@ -41,7 +46,7 @@ async function PainelPublicador({
     .select(
       "id, publicador_id, mes, tipo_servico, horas, estudos, participou_ministerio, observacoes, enviado_em",
     )
-    .eq("publicador_id", userId)
+    .eq("publicador_id", pessoa.id)
     .gte("mes", paraData(deslocarMes(mesAtual, -5)))
     .order("mes", { ascending: false })
     .overrideTypes<Relatorio[], { merge: false }>();
@@ -56,7 +61,7 @@ async function PainelPublicador({
 
   const atual = doMes(mes);
   const historico = relatorios.filter((r) => !abertos.includes(r.mes.slice(0, 7)));
-  const primeiroNome = perfil?.nome.split(" ")[0];
+  const primeiroNome = pessoa.nome.split(" ")[0];
 
   return (
     <div className="space-y-6">
@@ -96,7 +101,7 @@ async function PainelPublicador({
           <RelatorioForm
             key={mes}
             mes={mes}
-            pioneiroRegular={perfil?.pioneiro_regular ?? false}
+            pioneiroRegular={pessoa.pioneiro_regular}
             auxiliar={atual?.tipo_servico === "pioneiro_auxiliar"}
             horas={atual?.horas}
             estudos={atual?.estudos}
