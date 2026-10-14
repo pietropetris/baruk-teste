@@ -47,6 +47,7 @@ async function PainelSecretario({
       rotulo="Visão Congregacional"
       congregacaoId={pessoa.congregacao_id}
       mostrarObservacoes
+      permiteLancar
     />
   );
 }

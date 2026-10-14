@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { inteiro } from "@/lib/formulario";
 import { mesesAbertos, paraData, rotuloMes } from "@/lib/mes";
 import { ehPioneiro, type TipoServico } from "@/lib/types";
 
@@ -9,14 +10,6 @@ export type RelatorioState = {
   status: "idle" | "sucesso" | "erro";
   mensagem?: string;
 };
-
-function inteiro(valor: FormDataEntryValue | null, max: number): number | null {
-  const texto = String(valor ?? "").trim();
-  if (texto === "") return 0;
-  if (!/^\d+$/.test(texto)) return null;
-  const n = Number(texto);
-  return n <= max ? n : null;
-}
 
 export async function enviarRelatorio(
   _prev: RelatorioState,

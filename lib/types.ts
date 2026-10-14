@@ -1,5 +1,11 @@
 export type Designacao = "publicador" | "servo_ministerial" | "anciao";
 
+export const ROTULO_DESIGNACAO: Record<Designacao, string> = {
+  publicador: "Publicador",
+  servo_ministerial: "Servo ministerial",
+  anciao: "Ancião",
+};
+
 /** Privilégios administrativos no app. */
 export type Funcao = "secretario";
 

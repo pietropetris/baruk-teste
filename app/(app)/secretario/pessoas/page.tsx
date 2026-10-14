@@ -1,0 +1,136 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ChevronRight, KeyRound, UserPlus } from "lucide-react";
+import { exigirSecretario } from "@/lib/permissoes";
+import { nomeDoGrupo } from "@/lib/grupos";
+import { ROTULO_DESIGNACAO, type Grupo, type Pessoa } from "@/lib/types";
+
+export const metadata: Metadata = { title: "Pessoas da Congregação" };
+
+export default function PessoasPage({ searchParams }: PageProps<"/secretario/pessoas">) {
+  return (
+    <Suspense fallback={<div className="skeleton h-96 rounded-2xl" />}>
+      <ListaPessoas searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+type PessoaLista = Pick<
+  Pessoa,
+  "id" | "nome" | "designacao" | "pioneiro_regular" | "funcoes" | "grupo_id" | "ativo"
+> & { usuario_id: string | null };
+
+async function ListaPessoas({
+  searchParams,
+}: {
+  searchParams: PageProps<"/secretario/pessoas">["searchParams"];
+}) {
+  const { supabase, pessoa } = await exigirSecretario();
+  const { inativos } = await searchParams;
+  const mostrarInativos = inativos === "1";
+
+  let pessoasQuery = supabase
+    .from("pessoas")
+    .select("id, nome, designacao, pioneiro_regular, funcoes, grupo_id, ativo, usuario_id")
+    .eq("congregacao_id", pessoa.congregacao_id)
+    .order("nome");
+  if (!mostrarInativos) pessoasQuery = pessoasQuery.eq("ativo", true);
+
+  const [pessoasRes, gruposRes] = await Promise.all([
+    pessoasQuery.overrideTypes<PessoaLista[], { merge: false }>(),
+    supabase
+      .from("grupos")
+      .select("id, nome, superintendente_id")
+      .eq("congregacao_id", pessoa.congregacao_id)
+      .order("nome")
+      .overrideTypes<Grupo[], { merge: false }>(),
+  ]);
+
+  const erro = pessoasRes.error ?? gruposRes.error;
+  if (erro) throw new Error(`Erro ao carregar pessoas: ${erro.message}`);
+
+  const pessoas = pessoasRes.data ?? [];
+  const grupos = gruposRes.data ?? [];
+  const nomeGrupo = new Map(
+    grupos.map((g) => [g.id, nomeDoGrupo(g.nome, grupos.length, pessoa.congregacao?.nome)]),
+  );
+  const superintendentes = new Set(grupos.map((g) => g.superintendente_id));
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Pessoas da Congregação</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            {pessoas.length} {mostrarInativos ? "cadastrados" : "ativos"} ·{" "}
+            <Link
+              href={mostrarInativos ? "/secretario/pessoas" : "/secretario/pessoas?inativos=1"}
+              className="font-medium text-indigo-600 hover:underline"
+            >
+              {mostrarInativos ? "Ocultar inativos" : "Mostrar inativos"}
+            </Link>
+          </p>
+        </div>
+        <Link href="/secretario/pessoas/novo" className="btn-primary">
+          <UserPlus className="size-4" />
+          Nova pessoa
+        </Link>
+      </div>
+
+      {pessoas.length === 0 ? (
+        <div className="card p-10 text-center text-sm text-slate-500">
+          Nenhuma pessoa cadastrada ainda.
+        </div>
+      ) : (
+        <ul className="card divide-y divide-slate-100 overflow-hidden">
+          {pessoas.map((p) => (
+            <li key={p.id}>
+              <Link
+                href={`/secretario/pessoas/${p.id}`}
+                className={`flex items-center gap-3 px-4 py-3 transition hover:bg-slate-50 sm:px-5 ${
+                  p.ativo ? "" : "opacity-60"
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
+                    {p.nome}
+                    {p.pioneiro_regular && <Selo cor="indigo">PR</Selo>}
+                    {p.funcoes.includes("secretario") && <Selo cor="violet">Secretário</Selo>}
+                    {superintendentes.has(p.id) && <Selo cor="violet">Sup. de grupo</Selo>}
+                    {!p.ativo && <Selo cor="slate">Inativo</Selo>}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {ROTULO_DESIGNACAO[p.designacao]} ·{" "}
+                    {p.grupo_id ? (nomeGrupo.get(p.grupo_id) ?? "Grupo removido") : "Sem grupo"}
+                  </p>
+                </div>
+                <span
+                  title={p.usuario_id ? "Tem acesso ao app" : "Sem acesso ao app"}
+                  className={`flex items-center gap-1 text-xs ${
+                    p.usuario_id ? "text-emerald-700" : "text-slate-400"
+                  }`}
+                >
+                  <KeyRound className="size-3.5" />
+                  <span className="hidden sm:inline">{p.usuario_id ? "Com acesso" : "Sem acesso"}</span>
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-slate-300" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Selo({ cor, children }: { cor: "indigo" | "violet" | "slate"; children: React.ReactNode }) {
+  const cores = {
+    indigo: "bg-indigo-50 text-indigo-700",
+    violet: "bg-violet-50 text-violet-700",
+    slate: "bg-slate-100 text-slate-600",
+  }[cor];
+  return (
+    <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${cores}`}>{children}</span>
+  );
+}

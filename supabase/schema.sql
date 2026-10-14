@@ -1,5 +1,5 @@
 -- =====================================================================
--- Schema do Baruk (estado atual, equivalente às migrações 002–007)
+-- Schema do Baruk (estado atual, equivalente às migrações 002–008)
 -- Para um banco NOVO: execute este arquivo no Supabase Dashboard → SQL Editor.
 -- Para um banco existente: rode apenas as migrações que ainda faltam.
 -- =====================================================================
@@ -25,7 +25,8 @@ create table if not exists public.grupos (
 -- usuario_id: login (opcional) em auth.users; ligado por convite do secretário.
 -- designacao: publicador / servo ministerial / ancião (fixo por pessoa)
 -- pioneiro_regular: condição permanente, definida pelo secretário
--- funcoes: privilégios administrativos no app (hoje só 'secretario')
+-- funcoes: privilégios administrativos no app (hoje só 'secretario');
+--          definidos só pelo administrador (SQL / futuro painel de admin)
 create table if not exists public.pessoas (
   id               uuid primary key default gen_random_uuid(),
   congregacao_id   integer not null references public.congregacoes (id),
@@ -40,10 +41,17 @@ create table if not exists public.pessoas (
                    check (funcoes <@ array['secretario']::text[]),
   grupo_id         bigint references public.grupos (id) on delete set null,
   ativo            boolean not null default true,
-  created_at       timestamptz not null default now()
+  created_at       timestamptz not null default now(),
+  constraint pessoas_secretario_anciao_check
+    check (not ('secretario' = any (funcoes)) or designacao = 'anciao')
 );
 
 create index if not exists pessoas_congregacao_idx on public.pessoas (congregacao_id);
+
+-- No máximo um secretário ativo por congregação.
+create unique index if not exists pessoas_um_secretario_por_congregacao
+  on public.pessoas (congregacao_id)
+  where ativo and 'secretario' = any (funcoes);
 
 -- Superintendente do grupo (depende de pessoas, por isso vem depois).
 alter table public.grupos
@@ -163,19 +171,29 @@ as $$
 $$;
 
 -- Triggers --------------------------------------------------------------
--- pessoas: o vínculo com o login só muda pelo servidor (convite), nunca
--- direto pela API; o grupo precisa ser da mesma congregação.
+-- pessoas: o vínculo com o login só muda pelo servidor (convite) e as funções
+-- só pelo administrador, nunca direto pela API; o grupo precisa ser da mesma
+-- congregação.
 create or replace function public.validar_pessoa()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  usuario_do_app boolean := coalesce((select auth.jwt()) ->> 'role', '') = 'authenticated';
 begin
-  if coalesce((select auth.jwt()) ->> 'role', '') = 'authenticated'
+  if usuario_do_app
     and new.usuario_id is distinct from
         (case when tg_op = 'UPDATE' then old.usuario_id end) then
     raise exception 'O acesso ao app só pode ser concedido por convite.'
+      using errcode = 'insufficient_privilege';
+  end if;
+
+  if usuario_do_app
+    and new.funcoes is distinct from
+        (case when tg_op = 'UPDATE' then old.funcoes else '{}'::text[] end) then
+    raise exception 'Funções administrativas só podem ser definidas pelo administrador.'
       using errcode = 'insufficient_privilege';
   end if;
 
@@ -257,7 +275,8 @@ create trigger relatorios_preparar
   before insert or update on public.relatorios
   for each row execute function public.preparar_relatorio();
 
--- Cada congregação precisa de pelo menos um secretário ativo.
+-- Cada congregação precisa de pelo menos um secretário ativo (exceto durante
+-- a troca feita por definir_secretario).
 create or replace function public.proteger_ultimo_secretario()
 returns trigger
 language plpgsql
@@ -265,7 +284,8 @@ security definer
 set search_path = ''
 as $$
 begin
-  if 'secretario' = any (old.funcoes)
+  if coalesce(current_setting('baruk.trocando_secretario', true), '') <> 'on'
+    and 'secretario' = any (old.funcoes)
     and old.ativo
     and not (
       tg_op = 'UPDATE'
@@ -293,6 +313,40 @@ drop trigger if exists pessoas_proteger_ultimo_secretario on public.pessoas;
 create trigger pessoas_proteger_ultimo_secretario
   before update or delete on public.pessoas
   for each row execute function public.proteger_ultimo_secretario();
+
+-- Troca o secretário de uma congregação (uso do administrador).
+create or replace function public.definir_secretario(nova_pessoa uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  congregacao integer;
+begin
+  select congregacao_id into congregacao
+  from public.pessoas where id = nova_pessoa and ativo;
+  if congregacao is null then
+    raise exception 'Pessoa não encontrada ou inativa.';
+  end if;
+
+  perform set_config('baruk.trocando_secretario', 'on', true);
+
+  update public.pessoas
+  set funcoes = array_remove(funcoes, 'secretario')
+  where congregacao_id = congregacao
+    and 'secretario' = any (funcoes)
+    and id <> nova_pessoa;
+
+  update public.pessoas
+  set funcoes = array_append(funcoes, 'secretario')
+  where id = nova_pessoa and not ('secretario' = any (funcoes));
+
+  perform set_config('baruk.trocando_secretario', 'off', true);
+end;
+$;
+
+revoke execute on function public.definir_secretario(uuid) from public, anon, authenticated;
 
 -- Row Level Security --------------------------------------------------
 alter table public.congregacoes enable row level security;
@@ -386,3 +440,6 @@ create policy "relatorios_delete" on public.relatorios
 -- Primeiro secretário: crie o login em Authentication → Users e então:
 -- insert into public.pessoas (congregacao_id, usuario_id, nome, designacao, funcoes)
 -- values (78253, '<uuid-do-login>', 'Nome do Irmão', 'anciao', array['secretario']);
+--
+-- Trocar o secretário depois:
+-- select public.definir_secretario('<uuid-da-pessoa>');

@@ -89,6 +89,7 @@ export async function VisaoRelatorios({
   congregacaoId,
   grupos: gruposFiltro,
   mostrarObservacoes = false,
+  permiteLancar = false,
 }: {
   mes: string;
   hoje: string;
@@ -102,6 +103,8 @@ export async function VisaoRelatorios({
   grupos?: Grupo[];
   /** Observações são dirigidas ao secretário; os demais não as veem. */
   mostrarObservacoes?: boolean;
+  /** Secretário: o nome de cada pessoa leva ao lançamento/correção do relatório do mês. */
+  permiteLancar?: boolean;
 }) {
   const { supabase, pessoa } = await getPessoa();
 
@@ -232,7 +235,13 @@ export async function VisaoRelatorios({
         <div className="space-y-5">
           <AlternadorModo base={base} mes={mes} modo={modo} />
           {grupos.map((g) => (
-            <TabelaGrupo key={g.id ?? "sem-grupo"} grupo={g} emAberto={emAberto} modo={modo} />
+            <TabelaGrupo
+              key={g.id ?? "sem-grupo"}
+              grupo={g}
+              emAberto={emAberto}
+              modo={modo}
+              mesLancamento={permiteLancar ? mes : undefined}
+            />
           ))}
         </div>
       )}
@@ -425,10 +434,13 @@ function LinhaTabela({
   linha,
   emAberto,
   mostrarSigla,
+  mesLancamento,
 }: {
   linha: LinhaPublicador;
   emAberto: boolean;
   mostrarSigla: boolean;
+  /** Quando informado, o nome é um link para lançar/corrigir o relatório deste mês. */
+  mesLancamento?: string;
 }) {
   const tipo = tipoServico(linha);
   const sigla = mostrarSigla ? SIGLA_PIONEIRO[tipo] : undefined;
@@ -439,7 +451,17 @@ function LinhaTabela({
       observacoes={linha.relatorio?.observacoes}
       nome={
         <>
-          {linha.nome}
+          {mesLancamento ? (
+            <Link
+              href={`/secretario/relatorio/${linha.id}?mes=${mesLancamento}`}
+              title={linha.relatorio ? "Corrigir relatório" : "Lançar relatório"}
+              className="decoration-slate-300 underline-offset-4 hover:text-indigo-700 hover:underline"
+            >
+              {linha.nome}
+            </Link>
+          ) : (
+            linha.nome
+          )}
           {sigla && (
             <span
               title={NOME_PIONEIRO[tipo]}
@@ -507,10 +529,12 @@ function TabelaGrupo({
   grupo,
   emAberto,
   modo,
+  mesLancamento,
 }: {
   grupo: GrupoComPublicadores;
   emAberto: boolean;
   modo: ModoVisao;
+  mesLancamento?: string;
 }) {
   const enviados = grupo.publicadores.filter((p) => p.relatorio).length;
   const participaram = contarParticipacao(grupo.publicadores);
@@ -557,7 +581,13 @@ function TabelaGrupo({
             <CabecalhoColunas />
             <tbody className="divide-y divide-slate-100">
               {grupo.publicadores.map((p) => (
-                <LinhaTabela key={p.id} linha={p} emAberto={emAberto} mostrarSigla />
+                <LinhaTabela
+                  key={p.id}
+                  linha={p}
+                  emAberto={emAberto}
+                  mostrarSigla
+                  mesLancamento={mesLancamento}
+                />
               ))}
             </tbody>
             <tfoot className="border-t border-slate-200 bg-slate-50/60">{linhaTotal}</tfoot>
@@ -568,6 +598,7 @@ function TabelaGrupo({
           <div className="space-y-4 p-2 sm:p-3">
             {CATEGORIAS.map((c) => (
               <QuadroCategoria
+                mesLancamento={mesLancamento}
                 key={c.tipo}
                 tipo={c.tipo}
                 titulo={c.titulo}
@@ -598,11 +629,13 @@ function QuadroCategoria({
   titulo,
   linhas,
   emAberto,
+  mesLancamento,
 }: {
   tipo: TipoServico;
   titulo: string;
   linhas: LinhaPublicador[];
   emAberto: boolean;
+  mesLancamento?: string;
 }) {
   const enviados = linhas.filter((l) => l.relatorio).length;
   const faltam = linhas.length - enviados;
@@ -623,7 +656,13 @@ function QuadroCategoria({
             </tr>
           ) : (
             linhas.map((p) => (
-              <LinhaTabela key={p.id} linha={p} emAberto={emAberto} mostrarSigla={false} />
+              <LinhaTabela
+                key={p.id}
+                linha={p}
+                emAberto={emAberto}
+                mostrarSigla={false}
+                mesLancamento={mesLancamento}
+              />
             ))
           )}
         </tbody>
