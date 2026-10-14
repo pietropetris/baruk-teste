@@ -1,0 +1,70 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { ClipboardPen, LogOut, Users } from "lucide-react";
+import { NavLink } from "./nav-link";
+import { sair } from "@/app/auth/actions";
+import { getPerfil } from "@/lib/perfil";
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/80 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+          <Link href="/" className="flex items-center gap-2 font-semibold">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white">
+              C
+            </span>
+            <span className="hidden sm:inline">Congregação</span>
+          </Link>
+          <Suspense fallback={<div className="skeleton h-8 w-40" />}>
+            <MenuUsuario />
+          </Suspense>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
+        {children}
+      </main>
+    </>
+  );
+}
+
+async function MenuUsuario() {
+  const { perfil } = await getPerfil();
+  const secretario = perfil?.papel === "secretario";
+
+  return (
+    <nav className="flex items-center gap-1 text-sm sm:gap-2">
+      {secretario && (
+        <>
+          <NavLink href="/publicador">
+            <ClipboardPen className="size-4" />
+            <span className="hidden sm:inline">Meu Relatório</span>
+            <span className="sm:hidden">Meu</span>
+          </NavLink>
+          <NavLink href="/secretario">
+            <Users className="size-4" />
+            <span className="hidden sm:inline">Visão Congregacional</span>
+            <span className="sm:hidden">Geral</span>
+          </NavLink>
+        </>
+      )}
+      <span className="hidden max-w-40 truncate px-2 text-slate-500 md:inline">
+        {perfil?.nome ?? (
+          <span className="text-amber-600" title="Perfil não encontrado na tabela perfis">
+            Perfil não carregado
+          </span>
+        )}
+      </span>
+      <form action={sair}>
+        <button
+          type="submit"
+          title="Sair"
+          className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+        >
+          <LogOut className="size-4" />
+          <span className="hidden sm:inline">Sair</span>
+        </button>
+      </form>
+    </nav>
+  );
+}
