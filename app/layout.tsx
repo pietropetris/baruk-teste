@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    template: "%s · Congregação",
-    default: "Congregação",
+    template: "%s · Baruk",
+    default: "Baruk",
   },
   description: "Relatórios mensais de serviço de campo",
 };

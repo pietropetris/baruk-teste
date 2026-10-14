@@ -37,6 +37,12 @@ async function PainelSecretario({
   const { mes, hoje } = mesDaUrl((await searchParams).mes);
 
   return (
-    <VisaoRelatorios mes={mes} hoje={hoje} base="/secretario" rotulo="Visão Congregacional" />
+    <VisaoRelatorios
+      mes={mes}
+      hoje={hoje}
+      base="/secretario"
+      rotulo="Visão Congregacional"
+      mostrarObservacoes
+    />
   );
 }

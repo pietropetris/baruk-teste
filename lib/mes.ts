@@ -32,6 +32,12 @@ export function rotuloMes(mes: string): string {
   }).format(new Date(Date.UTC(ano, m - 1, 1)));
 }
 
+/** "2026-10" → "Outubro de 2026" (para títulos; o CSS `capitalize` daria "De"). */
+export function rotuloMesTitulo(mes: string): string {
+  const rotulo = rotuloMes(mes);
+  return rotulo.charAt(0).toUpperCase() + rotulo.slice(1);
+}
+
 /** Soma (ou subtrai) meses: deslocarMes("2026-01", -1) → "2025-12" */
 export function deslocarMes(mes: string, delta: number): string {
   const [ano, m] = mes.split("-").map(Number);
@@ -43,6 +49,16 @@ export function deslocarMes(mes: string, delta: number): string {
 export function mesesAbertos(): [string, string] {
   const atual = mesAtual();
   return [deslocarMes(atual, -1), atual];
+}
+
+/** Último mês fechado: o padrão das telas, já que o relatório se envia após o mês. */
+export function ultimoMesFechado(): string {
+  return deslocarMes(mesAtual(), -1);
+}
+
+/** O mês ainda está em andamento? Antes de terminar, falta de relatório é "Em aberto", não "Pendente". */
+export function mesEmAndamento(mes: string): boolean {
+  return mes >= mesAtual();
 }
 
 export function formatarDataHora(iso: string): string {

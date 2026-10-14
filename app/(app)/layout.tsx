@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ClipboardPen, LogOut, Users, UsersRound } from "lucide-react";
+import { ClipboardPen, Feather, LogOut, Users, UsersRound } from "lucide-react";
 import { NavLink } from "./nav-link";
 import { sair } from "@/app/auth/actions";
+import { CONGREGACAO } from "@/lib/congregacao";
 import { getPerfil } from "@/lib/perfil";
 import { getAcessos } from "@/lib/permissoes";
 
@@ -11,11 +12,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <>
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/80 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2 font-semibold">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white">
-              C
+          <Link href="/" className="flex min-w-0 items-center gap-2 font-semibold">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white">
+              <Feather className="size-4" />
             </span>
-            <span className="hidden sm:inline">Congregação</span>
+            <span>Baruk</span>
+            <span className="hidden truncate font-normal text-slate-500 sm:inline">
+              – {CONGREGACAO.nome}
+            </span>
           </Link>
           <Suspense fallback={<div className="skeleton h-8 w-40" />}>
             <MenuUsuario />

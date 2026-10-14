@@ -5,22 +5,31 @@ import {
   ChevronRight,
   CircleAlert,
   CircleCheck,
-  CircleDashed,
   Clock,
   Footprints,
   Users,
 } from "lucide-react";
 import { getPerfil } from "@/lib/perfil";
-import { deslocarMes, mesAtual, mesValido, paraData, rotuloMes } from "@/lib/mes";
+import {
+  deslocarMes,
+  mesAtual,
+  mesEmAndamento,
+  mesValido,
+  paraData,
+  rotuloMesTitulo,
+  ultimoMesFechado,
+} from "@/lib/mes";
 import { ehPioneiro, type Grupo, type Perfil, type Relatorio, type TipoServico } from "@/lib/types";
 import { CopiarBotao } from "./copiar-botao";
+import { LinhaPublicador as Linha } from "./linha-publicador";
+import { StatusPendente } from "./status-pendente";
 
 // Visão consolidada dos relatórios de um mês, agrupada por grupo de campo.
 // Usada pelo secretário (congregação toda) e pelo superintendente (seu grupo).
 
 type RelatorioResumo = Pick<
   Relatorio,
-  "publicador_id" | "tipo_servico" | "horas" | "estudos" | "participou_ministerio"
+  "publicador_id" | "tipo_servico" | "horas" | "estudos" | "participou_ministerio" | "observacoes"
 >;
 
 type PerfilResumo = Pick<Perfil, "id" | "nome" | "grupo_id" | "pioneiro_regular">;
@@ -43,10 +52,13 @@ const NOME_PIONEIRO: Partial<Record<TipoServico, string>> = {
   pioneiro_auxiliar: "Pioneiro auxiliar",
 };
 
-/** Mês da URL, limitado a meses válidos que não estejam no futuro. */
+/**
+ * Mês da URL, limitado a meses válidos que não estejam no futuro.
+ * Sem mês na URL: o último mês fechado.
+ */
 export function mesDaUrl(valor: string | string[] | undefined): { mes: string; hoje: string } {
   const hoje = mesAtual();
-  const mes = mesValido(valor) && valor <= hoje ? valor : hoje;
+  const mes = mesValido(valor) && valor <= hoje ? valor : ultimoMesFechado();
   return { mes, hoje };
 }
 
@@ -56,6 +68,7 @@ export async function VisaoRelatorios({
   base,
   rotulo,
   grupos: gruposFiltro,
+  mostrarObservacoes = false,
 }: {
   mes: string;
   hoje: string;
@@ -64,6 +77,8 @@ export async function VisaoRelatorios({
   rotulo: string;
   /** Restringe a estes grupos. Sem filtro: todos, incluindo "Sem grupo". */
   grupos?: Grupo[];
+  /** Observações são dirigidas ao secretário; os demais não as veem. */
+  mostrarObservacoes?: boolean;
 }) {
   const { supabase } = await getPerfil();
 
@@ -85,7 +100,11 @@ export async function VisaoRelatorios({
     perfisQuery.overrideTypes<PerfilResumo[], { merge: false }>(),
     supabase
       .from("relatorios")
-      .select("publicador_id, tipo_servico, horas, estudos, participou_ministerio")
+      .select(
+        mostrarObservacoes
+          ? "publicador_id, tipo_servico, horas, estudos, participou_ministerio, observacoes"
+          : "publicador_id, tipo_servico, horas, estudos, participou_ministerio",
+      )
       .eq("mes", paraData(mes))
       .overrideTypes<RelatorioResumo[], { merge: false }>(),
   ]);
@@ -118,6 +137,7 @@ export async function VisaoRelatorios({
   const totalHoras = soma(linhas, "horas");
   const totalEstudos = soma(linhas, "estudos");
   const percentual = totalPublicadores ? Math.round((enviados / totalPublicadores) * 100) : 0;
+  const emAberto = mesEmAndamento(mes);
 
   return (
     <div className="space-y-6">
@@ -146,7 +166,7 @@ export async function VisaoRelatorios({
                 />
               </div>
               <p className="mt-1.5 text-xs text-slate-500">
-                {totalPublicadores - enviados} pendente(s)
+                {totalPublicadores - enviados} {emAberto ? "em aberto" : "pendente(s)"}
               </p>
             </>
           }
@@ -176,7 +196,7 @@ export async function VisaoRelatorios({
       ) : (
         <div className="space-y-5">
           {grupos.map((g) => (
-            <TabelaGrupo key={g.id ?? "sem-grupo"} grupo={g} />
+            <TabelaGrupo key={g.id ?? "sem-grupo"} grupo={g} emAberto={emAberto} />
           ))}
         </div>
       )}
@@ -235,8 +255,8 @@ function SeletorMes({ base, mes, hoje }: { base: string; mes: string; hoje: stri
       <Link href={`${base}?mes=${anterior}`} className={botao} aria-label="Mês anterior">
         <ChevronLeft className="size-4" />
       </Link>
-      <span className="min-w-36 px-2 text-center text-sm font-medium capitalize">
-        {rotuloMes(mes)}
+      <span className="min-w-36 px-2 text-center text-sm font-medium">
+        {rotuloMesTitulo(mes)}
       </span>
       {proximo <= hoje ? (
         <Link href={`${base}?mes=${proximo}`} className={botao} aria-label="Próximo mês">
@@ -321,7 +341,7 @@ function Situacao({ linha }: { linha: LinhaPublicador }) {
   );
 }
 
-function TabelaGrupo({ grupo }: { grupo: GrupoComPublicadores }) {
+function TabelaGrupo({ grupo, emAberto }: { grupo: GrupoComPublicadores; emAberto: boolean }) {
   const enviados = grupo.publicadores.filter((p) => p.relatorio).length;
   const participaram = contarParticipacao(grupo.publicadores);
   const horas = soma(grupo.publicadores, "horas");
@@ -355,9 +375,12 @@ function TabelaGrupo({ grupo }: { grupo: GrupoComPublicadores }) {
               {grupo.publicadores.map((p) => {
                 const tipo = tipoServico(p);
                 return (
-                  <tr key={p.id} className="hover:bg-slate-50/60">
-                    <td className="px-4 py-3 font-medium sm:px-5">
-                      <span className="flex items-center gap-2">
+                  <Linha
+                    key={p.id}
+                    colunas={4}
+                    observacoes={p.relatorio?.observacoes}
+                    nome={
+                      <>
                         {p.nome}
                         {SIGLA_PIONEIRO[tipo] && (
                           <span
@@ -367,8 +390,9 @@ function TabelaGrupo({ grupo }: { grupo: GrupoComPublicadores }) {
                             {SIGLA_PIONEIRO[tipo]}
                           </span>
                         )}
-                      </span>
-                    </td>
+                      </>
+                    }
+                  >
                     <td className="px-2 py-3">
                       {p.relatorio ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-600/20">
@@ -376,10 +400,7 @@ function TabelaGrupo({ grupo }: { grupo: GrupoComPublicadores }) {
                           <span className="hidden sm:inline">Enviado</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-amber-600/20">
-                          <CircleDashed className="size-3.5" />
-                          <span className="hidden sm:inline">Pendente</span>
-                        </span>
+                        <StatusPendente emAberto={emAberto} compacto />
                       )}
                     </td>
                     <td className="px-2 py-3">
@@ -388,7 +409,7 @@ function TabelaGrupo({ grupo }: { grupo: GrupoComPublicadores }) {
                     <td className="px-4 py-3 text-right tabular-nums sm:px-5">
                       {p.relatorio ? p.relatorio.estudos : <span className="text-slate-300">—</span>}
                     </td>
-                  </tr>
+                  </Linha>
                 );
               })}
             </tbody>

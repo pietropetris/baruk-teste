@@ -3,9 +3,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarDays, CircleCheck, CircleDashed } from "lucide-react";
 import { getPerfil } from "@/lib/perfil";
-import { deslocarMes, formatarDataHora, mesesAbertos, paraData, rotuloMes } from "@/lib/mes";
+import {
+  deslocarMes,
+  formatarDataHora,
+  mesEmAndamento,
+  mesesAbertos,
+  paraData,
+  rotuloMesTitulo,
+} from "@/lib/mes";
 import type { Relatorio } from "@/lib/types";
 import { RelatorioForm } from "./relatorio-form";
+import { StatusPendente } from "../_visao/status-pendente";
 
 export const metadata: Metadata = { title: "Meu relatório" };
 
@@ -41,14 +49,10 @@ async function PainelPublicador({
   const relatorios = data ?? [];
   const doMes = (m: string) => relatorios.find((r) => r.mes === paraData(m));
 
-  // Sem escolha explícita: abre o mês anterior enquanto ele estiver pendente.
+  // Padrão: o último mês fechado. O atual fica disponível para quem envia
+  // nos últimos dias do mês.
   const { mes: mesParam } = await searchParams;
-  const mes =
-    typeof mesParam === "string" && abertos.includes(mesParam)
-      ? mesParam
-      : doMes(anterior)
-        ? mesAtual
-        : anterior;
+  const mes = typeof mesParam === "string" && abertos.includes(mesParam) ? mesParam : anterior;
 
   const atual = doMes(mes);
   const historico = relatorios.filter((r) => !abertos.includes(r.mes.slice(0, 7)));
@@ -75,7 +79,7 @@ async function PainelPublicador({
               <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
                 {mes === mesAtual ? "Mês atual" : "Mês anterior"}
               </p>
-              <p className="text-lg font-semibold capitalize">{rotuloMes(mes)}</p>
+              <p className="text-lg font-semibold">{rotuloMesTitulo(mes)}</p>
             </div>
           </div>
           {atual ? (
@@ -84,10 +88,7 @@ async function PainelPublicador({
               Enviado em {formatarDataHora(atual.enviado_em)}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700 ring-1 ring-amber-600/20">
-              <CircleDashed className="size-3.5" />
-              Pendente
-            </span>
+            <StatusPendente emAberto={mesEmAndamento(mes)} />
           )}
         </div>
 
@@ -118,7 +119,7 @@ async function PainelPublicador({
                 className="flex items-center justify-between gap-4 px-5 py-3 text-sm sm:px-6"
               >
                 <span className="flex items-center gap-2">
-                  <span className="capitalize">{rotuloMes(r.mes.slice(0, 7))}</span>
+                  <span>{rotuloMesTitulo(r.mes.slice(0, 7))}</span>
                   {r.tipo_servico !== "publicador" && (
                     <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">
                       {SIGLA_PIONEIRO[r.tipo_servico]}
@@ -165,7 +166,7 @@ function SeletorMes({
             key={m}
             href={`/publicador?mes=${m}`}
             aria-current={ativo ? "page" : undefined}
-            className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium capitalize transition ${
+            className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
               ativo
                 ? "bg-indigo-600 text-white shadow-sm"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
@@ -174,9 +175,11 @@ function SeletorMes({
             {enviado ? (
               <CircleCheck className={`size-4 ${ativo ? "" : "text-emerald-600"}`} />
             ) : (
-              <CircleDashed className={`size-4 ${ativo ? "" : "text-amber-600"}`} />
+              <CircleDashed
+                className={`size-4 ${ativo ? "" : mesEmAndamento(m) ? "text-slate-400" : "text-amber-600"}`}
+              />
             )}
-            {rotuloMes(m)}
+            {rotuloMesTitulo(m)}
           </Link>
         );
       })}
