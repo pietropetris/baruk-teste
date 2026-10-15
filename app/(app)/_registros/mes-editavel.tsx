@@ -2,7 +2,13 @@
 
 import { useActionState, useState } from "react";
 import { CircleAlert, LoaderCircle, Pencil, Save, X } from "lucide-react";
-import { ehPioneiro, type TipoServico } from "@/lib/types";
+import {
+  ehPioneiro,
+  ROTULO_SERVICO,
+  TIPOS_SERVICO,
+  type ServicoIntegral,
+  type TipoServico,
+} from "@/lib/types";
 import { CampoAbono } from "../_visao/campo-abono";
 import { salvarObservacaoSecretario, salvarRelatorio, type EdicaoState } from "./actions";
 
@@ -27,7 +33,7 @@ export function MesEditavel({
   pessoaId,
   mes,
   rotuloMes,
-  pioneiroRegular,
+  servicoIntegral,
   relatorio,
   observacaoSecretario,
   abertoInicial = false,
@@ -41,8 +47,8 @@ export function MesEditavel({
   pessoaId: string;
   mes: string;
   rotuloMes: string;
-  /** Pessoa é pioneira regular hoje (o banco grava novos relatórios como PR). */
-  pioneiroRegular: boolean;
+  /** Serviço de tempo integral do cadastro: tipo sugerido para meses novos. */
+  servicoIntegral: ServicoIntegral | null;
   relatorio?: RelatorioMes;
   observacaoSecretario?: string | null;
   abertoInicial?: boolean;
@@ -79,7 +85,7 @@ export function MesEditavel({
               <EditorRelatorio
                 pessoaId={pessoaId}
                 mes={mes}
-                pioneiroRegular={pioneiroRegular}
+                servicoIntegral={servicoIntegral}
                 relatorio={relatorio}
                 onConcluir={() => setAberto(false)}
               />
@@ -100,13 +106,13 @@ export function MesEditavel({
 function EditorRelatorio({
   pessoaId,
   mes,
-  pioneiroRegular,
+  servicoIntegral,
   relatorio,
   onConcluir,
 }: {
   pessoaId: string;
   mes: string;
-  pioneiroRegular: boolean;
+  servicoIntegral: ServicoIntegral | null;
   relatorio?: RelatorioMes;
   onConcluir: () => void;
 }) {
@@ -121,9 +127,8 @@ function EditorRelatorio({
     inicial,
   );
   const [tipo, setTipo] = useState<TipoServico>(
-    relatorio?.tipo_servico ?? (pioneiroRegular ? "pioneiro_regular" : "publicador"),
+    relatorio?.tipo_servico ?? servicoIntegral ?? "publicador",
   );
-  const permitePR = pioneiroRegular || relatorio?.tipo_servico === "pioneiro_regular";
 
   return (
     <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
@@ -146,9 +151,11 @@ function EditorRelatorio({
               onChange={(e) => setTipo(e.target.value as TipoServico)}
               className="input"
             >
-              <option value="publicador">Publicador</option>
-              <option value="pioneiro_auxiliar">Pioneiro auxiliar</option>
-              {permitePR && <option value="pioneiro_regular">Pioneiro regular</option>}
+              {TIPOS_SERVICO.map((t) => (
+                <option key={t} value={t}>
+                  {ROTULO_SERVICO[t]}
+                </option>
+              ))}
             </select>
           </div>
 

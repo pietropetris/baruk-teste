@@ -6,6 +6,11 @@ const nextConfig: NextConfig = {
   // Permite abrir o servidor de desenvolvimento pelo IP da rede local
   // (ex.: testar no celular em http://192.168.1.6:3000). Só vale no `next dev`.
   allowedDevOrigins: ["192.168.*.*"],
+  // O modelo do S-21 é lido do disco pela rota de exportação; garante que ele
+  // vá junto na publicação.
+  outputFileTracingIncludes: {
+    "/secretario/registros/exportar": ["./lib/s21/S-21_T.pdf"],
+  },
   partialPrefetching: true,
   turbopack: {
     rules: {

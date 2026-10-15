@@ -21,5 +21,5 @@ async function Conteudo({
   searchParams: PageProps<"/secretario/registros">["searchParams"];
 }) {
   await exigirSecretario();
-  return <ListaRegistros searchParams={searchParams} base="/secretario/registros" />;
+  return <ListaRegistros searchParams={searchParams} base="/secretario/registros" exportavel />;
 }

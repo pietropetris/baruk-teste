@@ -1,10 +1,17 @@
 "use client";
 
 import { Fragment, useActionState, useId, useState } from "react";
-import { CircleAlert, CircleCheck, LoaderCircle, PencilLine, Save } from "lucide-react";
-import { ehPioneiro, type TipoServico } from "@/lib/types";
+import { CircleAlert, CircleCheck, FileDown, LoaderCircle, PencilLine, Save } from "lucide-react";
+import {
+  ehPioneiro,
+  ROTULO_SERVICO,
+  TIPOS_SERVICO,
+  type ServicoIntegral,
+  type TipoServico,
+} from "@/lib/types";
 import { MenuAcoes } from "../_visao/menu-acoes";
 import { salvarRelatoriosEmMassa, type EdicaoState } from "./actions";
+import { ExportarS21 } from "./exportar-s21";
 import { MesEditavel } from "./mes-editavel";
 
 const inicial: EdicaoState = { status: "idle" };
@@ -36,14 +43,21 @@ export type LinhaRegistro = {
  */
 export function TabelaEditavel({
   pessoaId,
-  pioneiroRegular,
+  pessoaNome,
+  anoMinimo,
+  anoAtual,
+  servicoIntegral,
   mesAberto,
   cabecalho,
   linhas,
   rodape,
 }: {
   pessoaId: string;
-  pioneiroRegular: boolean;
+  pessoaNome: string;
+  /** Ano de serviço mais antigo com relatórios (exportação do S-21). */
+  anoMinimo: number;
+  anoAtual: number;
+  servicoIntegral: ServicoIntegral | null;
   mesAberto?: string;
   /** Células <th> do cabeçalho, exceto a última (ações). */
   cabecalho: React.ReactNode;
@@ -52,6 +66,7 @@ export function TabelaEditavel({
   rodape: React.ReactNode;
 }) {
   const [emMassa, setEmMassa] = useState(false);
+  const [exportando, setExportando] = useState(false);
   const [estado, salvar, salvando] = useActionState(
     async (prev: EdicaoState, formData: FormData) => {
       const r = await salvarRelatoriosEmMassa(prev, formData);
@@ -64,6 +79,15 @@ export function TabelaEditavel({
   const colunas = 6;
 
   return (
+    <>
+    {exportando && (
+      <ExportarS21
+        anoMinimo={anoMinimo}
+        anoAtual={anoAtual}
+        pessoaFixa={{ id: pessoaId, nome: pessoaNome }}
+        onFechar={() => setExportando(false)}
+      />
+    )}
     <section className={`card overflow-hidden ${emMassa ? "ring-2 ring-indigo-200" : ""}`}>
       {emMassa && (
         <div className="flex items-center gap-2 border-b border-indigo-100 bg-indigo-50 px-4 py-2.5 text-sm text-indigo-800 sm:px-5">
@@ -83,7 +107,10 @@ export function TabelaEditavel({
                   <span className="inline-flex">
                     <MenuAcoes
                       rotulo="Ações do registro"
-                      itens={[{ rotulo: "Editar todos", icone: PencilLine, onSelect: () => setEmMassa(true) }]}
+                      itens={[
+                        { rotulo: "Editar todos", icone: PencilLine, onSelect: () => setEmMassa(true) },
+                        { rotulo: "Exportar S-21", icone: FileDown, onSelect: () => setExportando(true) },
+                      ]}
                     />
                   </span>
                 )}
@@ -113,7 +140,7 @@ export function TabelaEditavel({
                       pessoaId={pessoaId}
                       mes={l.mes}
                       rotuloMes={l.rotulo}
-                      pioneiroRegular={pioneiroRegular}
+                      servicoIntegral={servicoIntegral}
                       relatorio={l.relatorio}
                       observacaoSecretario={l.observacaoSecretario}
                       abertoInicial={l.mes === mesAberto}
@@ -175,6 +202,7 @@ export function TabelaEditavel({
         </p>
       )}
     </section>
+    </>
   );
 }
 
@@ -212,9 +240,11 @@ function LinhaEmMassa({ linha, formId }: { linha: LinhaRegistro; formId: string 
         >
           {/* Relatórios não são excluídos: "sem relatório" só para meses vazios. */}
           {!r && <option value="">Sem relatório</option>}
-          <option value="publicador">Publicador</option>
-          <option value="pioneiro_auxiliar">Pioneiro auxiliar</option>
-          <option value="pioneiro_regular">Pioneiro regular</option>
+          {TIPOS_SERVICO.map((t) => (
+            <option key={t} value={t}>
+              {ROTULO_SERVICO[t]}
+            </option>
+          ))}
         </select>
       </td>
       <td className="px-2 py-2">

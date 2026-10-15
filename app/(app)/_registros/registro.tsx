@@ -23,29 +23,45 @@ import {
   rotuloMesTitulo,
 } from "@/lib/mes";
 import { REQUISITO_PIONEIRO_REGULAR, resumoPioneiro } from "@/lib/registro";
-import { ehPioneiro, ROTULO_DESIGNACAO, type Pessoa, type Relatorio } from "@/lib/types";
+import {
+  ehPioneiro,
+  ROTULO_DESIGNACAO,
+  ROTULO_ESPERANCA,
+  ROTULO_SERVICO,
+  ROTULO_SEXO,
+  servicoIntegral,
+  SIGLA_SERVICO,
+  type DadosS21,
+  type Pessoa,
+  type Relatorio,
+  type ServicoIntegral,
+} from "@/lib/types";
 import { abonoContado, horasContadas } from "@/lib/abono";
 import { Horas } from "../_visao/horas";
 import { StatusPendente } from "../_visao/status-pendente";
+import { anoMaisAntigo } from "./ano-mais-antigo";
 import { TabelaEditavel } from "./tabela-editavel";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type PessoaRegistro = Pick<
   Pessoa,
-  "id" | "nome" | "designacao" | "pioneiro_regular" | "grupo_id" | "ativo" | "congregacao_id"
->;
+  | "id"
+  | "nome"
+  | "designacao"
+  | "pioneiro_regular"
+  | "pioneiro_especial"
+  | "missionario_campo"
+  | "grupo_id"
+  | "ativo"
+  | "congregacao_id"
+> &
+  DadosS21;
 
 type RelatorioRegistro = Pick<
   Relatorio,
   "mes" | "tipo_servico" | "horas" | "horas_abono" | "estudos" | "participou_ministerio" | "enviado_em"
 > & { observacoes?: string | null };
-
-const ROTULO_SERVICO = {
-  publicador: "Publicador",
-  pioneiro_auxiliar: "Pioneiro auxiliar",
-  pioneiro_regular: "Pioneiro regular",
-} as const;
 
 /**
  * Ficha do Registro de Publicador. Somente leitura em /registros/[id];
@@ -75,11 +91,17 @@ export async function Registro({
   // superintendente do grupo, ou secretário/coordenador/SS da congregação.
   const { data: pessoa, error } = await supabase
     .from("pessoas")
-    .select("id, nome, designacao, pioneiro_regular, grupo_id, ativo, congregacao_id")
+    .select(
+      "id, nome, designacao, pioneiro_regular, pioneiro_especial, missionario_campo, grupo_id, ativo, congregacao_id, sexo, esperanca, data_nascimento, data_batismo",
+    )
     .eq("id", id)
     .maybeSingle<PessoaRegistro>();
   if (error) throw new Error(`Erro ao carregar registro: ${error.message}`);
   if (!pessoa) notFound();
+
+  const integral = servicoIntegral(pessoa);
+  // Dados do S-21 (sexo, esperança, datas): comissão de serviço e SG do grupo.
+  const mostrarDadosS21 = leitor.id !== pessoa.id || veTodosRegistros(leitor);
 
   const anoAtual = anoDeServico(mesAtual());
   const anoNumero = Number(anoParam);
@@ -228,14 +250,17 @@ export async function Registro({
           </p>
           <h1 className="mt-1 flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight sm:text-3xl">
             {pessoa.nome}
-            {pessoa.pioneiro_regular && (
-              <span className="rounded bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
-                PR
+            {integral && (
+              <span
+                title={ROTULO_SERVICO[integral]}
+                className="rounded bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700"
+              >
+                {SIGLA_SERVICO[integral]}
               </span>
             )}
             {!pessoa.ativo && (
               <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
-                Inativo
+                Desativado
               </span>
             )}
           </h1>
@@ -264,6 +289,8 @@ export async function Registro({
           </div>
         </div>
       </div>
+
+      {mostrarDadosS21 && <DadosRegistro pessoa={pessoa} integral={integral} />}
 
       {resumo && (
         <section aria-label="Metas de pioneiro regular" className="grid grid-cols-2 gap-3">
@@ -308,7 +335,10 @@ export async function Registro({
       {editavel ? (
         <TabelaEditavel
           pessoaId={pessoa.id}
-          pioneiroRegular={pessoa.pioneiro_regular}
+          servicoIntegral={integral}
+          pessoaNome={pessoa.nome}
+          anoMinimo={await anoMaisAntigo(supabase, pessoa.congregacao_id, anoAtual, pessoa.id)}
+          anoAtual={anoAtual}
           mesAberto={mesAberto}
           cabecalho={cabecalho}
           linhas={linhas}
@@ -427,6 +457,42 @@ function ObservacoesMes({
         </tr>
       )}
     </>
+  );
+}
+
+/** Cabeçalho do S-21: dados pessoais e privilégios (somente leitura). */
+function DadosRegistro({
+  pessoa,
+  integral,
+}: {
+  pessoa: PessoaRegistro;
+  integral: ServicoIntegral | null;
+}) {
+  const data = (iso: string | null) =>
+    iso ? iso.split("-").reverse().join("/") : <span className="text-slate-300">—</span>;
+  const itens: { rotulo: string; valor: React.ReactNode }[] = [
+    { rotulo: "Data de nascimento", valor: data(pessoa.data_nascimento) },
+    { rotulo: "Data de batismo", valor: data(pessoa.data_batismo) },
+    {
+      rotulo: "Sexo",
+      valor: pessoa.sexo ? ROTULO_SEXO[pessoa.sexo] : <span className="text-slate-300">—</span>,
+    },
+    { rotulo: "Esperança", valor: ROTULO_ESPERANCA[pessoa.esperanca] },
+    { rotulo: "Designação", valor: ROTULO_DESIGNACAO[pessoa.designacao] },
+    { rotulo: "Tempo integral", valor: integral ? ROTULO_SERVICO[integral] : "—" },
+  ];
+
+  return (
+    <section aria-label="Dados do registro" className="card p-4 sm:p-5">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
+        {itens.map((i) => (
+          <div key={i.rotulo}>
+            <dt className="text-xs text-slate-500">{i.rotulo}</dt>
+            <dd className="mt-0.5 font-medium text-slate-900">{i.valor}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 

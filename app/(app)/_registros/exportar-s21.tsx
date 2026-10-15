@@ -1,0 +1,223 @@
+"use client";
+
+import { useId, useMemo, useState } from "react";
+import { Download, FileDown, X } from "lucide-react";
+
+export type PessoaExportavel = { id: string; nome: string; ativo: boolean };
+
+const rotuloAno = (a: number) => `${a}–${a + 1}`;
+
+/**
+ * Painel "Exportar S-21": escolhe o período (anos de serviço) e as pessoas.
+ * Com `pessoaFixa`, exporta só o registro dela (ficha); senão, todas as
+ * pessoas ativas ou uma seleção (lista de registros).
+ */
+export function ExportarS21({
+  anoMinimo,
+  anoAtual,
+  pessoas = [],
+  pessoaFixa,
+  onFechar,
+}: {
+  /** Ano de serviço mais antigo com relatórios (início do ano). */
+  anoMinimo: number;
+  anoAtual: number;
+  pessoas?: PessoaExportavel[];
+  pessoaFixa?: { id: string; nome: string };
+  onFechar: () => void;
+}) {
+  const anos = useMemo(
+    () => Array.from({ length: anoAtual - anoMinimo + 1 }, (_, i) => anoAtual - i),
+    [anoMinimo, anoAtual],
+  );
+  const [de, setDe] = useState(Math.max(anoMinimo, anoAtual - 1));
+  const [ate, setAte] = useState(anoAtual);
+  const [modo, setModo] = useState<"todas" | "selecionar">("todas");
+  const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
+  const id = useId();
+
+  const ativas = pessoas.filter((p) => p.ativo);
+  const quantidade = pessoaFixa ? 1 : modo === "todas" ? ativas.length : selecionadas.size;
+  const totalAnos = ate - de + 1;
+  const paginas = quantidade * totalAnos;
+
+  const pessoasParam = pessoaFixa
+    ? pessoaFixa.id
+    : modo === "todas"
+      ? "todas"
+      : [...selecionadas].join(",");
+  const href = `/secretario/registros/exportar?pessoas=${pessoasParam}&de=${de}&ate=${ate}`;
+  const pronto = quantidade > 0 && de <= ate;
+
+  function alternar(idPessoa: string) {
+    setSelecionadas((s) => {
+      const nova = new Set(s);
+      if (nova.has(idPessoa)) nova.delete(idPessoa);
+      else nova.add(idPessoa);
+      return nova;
+    });
+  }
+
+  return (
+    <section
+      aria-label="Exportar S-21"
+      className="card space-y-5 p-5 ring-2 ring-indigo-200 sm:p-6"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 font-semibold text-slate-900">
+            <FileDown className="size-5 text-indigo-600" />
+            Exportar S-21
+          </h2>
+          <p className="mt-0.5 text-sm text-slate-500">
+            Registro de Publicador de Congregação em PDF, uma página por pessoa e ano de serviço.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onFechar}
+          aria-label="Fechar"
+          className="flex size-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+        >
+          <X className="size-4" />
+        </button>
+      </div>
+
+      <fieldset className="space-y-2">
+        <legend className="label">Anos de serviço</legend>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <label htmlFor={`${id}-de`} className="text-slate-600">
+            De
+          </label>
+          <select
+            id={`${id}-de`}
+            value={de}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              setDe(v);
+              if (v > ate) setAte(v);
+            }}
+            className="input w-auto py-2"
+          >
+            {anos.map((a) => (
+              <option key={a} value={a}>
+                {rotuloAno(a)}
+              </option>
+            ))}
+          </select>
+          <label htmlFor={`${id}-ate`} className="text-slate-600">
+            até
+          </label>
+          <select
+            id={`${id}-ate`}
+            value={ate}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              setAte(v);
+              if (v < de) setDe(v);
+            }}
+            className="input w-auto py-2"
+          >
+            {anos.map((a) => (
+              <option key={a} value={a}>
+                {rotuloAno(a)}
+              </option>
+            ))}
+          </select>
+        </div>
+      </fieldset>
+
+      {pessoaFixa ? (
+        <p className="text-sm text-slate-600">
+          Pessoa: <span className="font-medium text-slate-900">{pessoaFixa.nome}</span>
+        </p>
+      ) : (
+        <fieldset className="space-y-3">
+          <legend className="label">Pessoas</legend>
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ["todas", `Todas as ativas (${ativas.length})`],
+                ["selecionar", "Selecionar pessoas"],
+              ] as const
+            ).map(([valor, rotulo]) => (
+              <label
+                key={valor}
+                className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition select-none hover:bg-slate-50 has-checked:border-indigo-400 has-checked:bg-indigo-50 has-checked:text-indigo-800 has-focus-visible:ring-2 has-focus-visible:ring-indigo-500/30"
+              >
+                <input
+                  type="radio"
+                  name={`${id}-modo`}
+                  checked={modo === valor}
+                  onChange={() => setModo(valor)}
+                  className="sr-only"
+                />
+                {rotulo}
+              </label>
+            ))}
+          </div>
+
+          {modo === "selecionar" && (
+            <div className="rounded-lg border border-slate-200">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs">
+                <span className="text-slate-500">{selecionadas.size} selecionada(s)</span>
+                <span className="flex gap-3 font-medium">
+                  <button
+                    type="button"
+                    onClick={() => setSelecionadas(new Set(pessoas.map((p) => p.id)))}
+                    className="text-indigo-600 hover:underline"
+                  >
+                    Marcar todas
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelecionadas(new Set())}
+                    className="text-slate-600 hover:underline"
+                  >
+                    Desmarcar
+                  </button>
+                </span>
+              </div>
+              <ul className="grid max-h-72 gap-x-4 overflow-y-auto p-2 sm:grid-cols-2">
+                {pessoas.map((p) => (
+                  <li key={p.id}>
+                    <label className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-slate-50">
+                      <input
+                        type="checkbox"
+                        checked={selecionadas.has(p.id)}
+                        onChange={() => alternar(p.id)}
+                        className="size-4 accent-indigo-600"
+                      />
+                      <span className={p.ativo ? "text-slate-800" : "text-slate-400"}>
+                        {p.nome}
+                        {!p.ativo && " (desativado)"}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </fieldset>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4">
+        {pronto ? (
+          <a href={href} download className="btn-primary">
+            <Download className="size-4" />
+            Gerar PDF
+          </a>
+        ) : (
+          <button type="button" disabled className="btn-primary">
+            <Download className="size-4" />
+            Gerar PDF
+          </button>
+        )}
+        <span className="text-sm text-slate-500">
+          {paginas} {paginas === 1 ? "página" : "páginas"}
+          {!pessoaFixa && quantidade === 0 && " · escolha ao menos uma pessoa"}
+        </span>
+      </div>
+    </section>
+  );
+}

@@ -4,7 +4,14 @@ import Link from "next/link";
 import { ChevronRight, KeyRound, UserPlus } from "lucide-react";
 import { exigirSecretario } from "@/lib/permissoes";
 import { nomeDoGrupo } from "@/lib/grupos";
-import { ROTULO_DESIGNACAO, ROTULO_FUNCAO, type Grupo, type Pessoa } from "@/lib/types";
+import {
+  ROTULO_DESIGNACAO,
+  ROTULO_FUNCAO,
+  servicoIntegral,
+  SIGLA_SERVICO,
+  type Grupo,
+  type Pessoa,
+} from "@/lib/types";
 
 export const metadata: Metadata = { title: "Pessoas da Congregação" };
 
@@ -18,7 +25,7 @@ export default function PessoasPage({ searchParams }: PageProps<"/secretario/pes
 
 type PessoaLista = Pick<
   Pessoa,
-  "id" | "nome" | "designacao" | "pioneiro_regular" | "funcoes" | "grupo_id" | "ativo"
+  "id" | "nome" | "designacao" | "pioneiro_regular" | "pioneiro_especial" | "missionario_campo" | "funcoes" | "grupo_id" | "ativo"
 > & { usuario_id: string | null };
 
 async function ListaPessoas({
@@ -32,7 +39,9 @@ async function ListaPessoas({
 
   let pessoasQuery = supabase
     .from("pessoas")
-    .select("id, nome, designacao, pioneiro_regular, funcoes, grupo_id, ativo, usuario_id")
+    .select(
+      "id, nome, designacao, pioneiro_regular, pioneiro_especial, missionario_campo, funcoes, grupo_id, ativo, usuario_id",
+    )
     .eq("congregacao_id", pessoa.congregacao_id)
     .order("nome");
   if (!mostrarInativos) pessoasQuery = pessoasQuery.eq("ativo", true);
@@ -68,7 +77,7 @@ async function ListaPessoas({
               href={mostrarInativos ? "/secretario/pessoas" : "/secretario/pessoas?inativos=1"}
               className="font-medium text-indigo-600 hover:underline"
             >
-              {mostrarInativos ? "Ocultar inativos" : "Mostrar inativos"}
+              {mostrarInativos ? "Ocultar desativados" : "Mostrar desativados"}
             </Link>
           </p>
         </div>
@@ -95,14 +104,14 @@ async function ListaPessoas({
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
                     {p.nome}
-                    {p.pioneiro_regular && <Selo cor="indigo">PR</Selo>}
+                    {servicoIntegral(p) && <Selo cor="indigo">{SIGLA_SERVICO[servicoIntegral(p)!]}</Selo>}
                     {p.funcoes.map((f) => (
                       <Selo key={f} cor="violet">
                         {ROTULO_FUNCAO[f]}
                       </Selo>
                     ))}
                     {superintendentes.has(p.id) && <Selo cor="violet">Sup. de grupo</Selo>}
-                    {!p.ativo && <Selo cor="slate">Inativo</Selo>}
+                    {!p.ativo && <Selo cor="slate">Desativado</Selo>}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500">
                     {ROTULO_DESIGNACAO[p.designacao]} ·{" "}

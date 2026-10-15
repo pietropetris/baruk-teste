@@ -11,7 +11,7 @@ import {
   paraData,
   rotuloMesTitulo,
 } from "@/lib/mes";
-import type { Relatorio } from "@/lib/types";
+import { servicoIntegral, SIGLA_SERVICO, type Relatorio } from "@/lib/types";
 import { RelatorioForm } from "./relatorio-form";
 import { Horas } from "../_visao/horas";
 import { CadastroIndisponivel } from "../_visao/cadastro-indisponivel";
@@ -26,8 +26,6 @@ export default function PublicadorPage({ searchParams }: PageProps<"/publicador"
     </Suspense>
   );
 }
-
-const SIGLA_PIONEIRO = { pioneiro_regular: "PR", pioneiro_auxiliar: "PA" } as const;
 
 async function PainelPublicador({
   searchParams,
@@ -102,7 +100,7 @@ async function PainelPublicador({
           <RelatorioForm
             key={mes}
             mes={mes}
-            pioneiroRegular={pessoa.pioneiro_regular}
+            servicoIntegral={servicoIntegral(pessoa)}
             auxiliar={atual?.tipo_servico === "pioneiro_auxiliar"}
             horas={atual?.horas}
             abono={atual?.horas_abono}
@@ -129,7 +127,7 @@ async function PainelPublicador({
                   <span>{rotuloMesTitulo(r.mes.slice(0, 7))}</span>
                   {r.tipo_servico !== "publicador" && (
                     <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">
-                      {SIGLA_PIONEIRO[r.tipo_servico]}
+                      {SIGLA_SERVICO[r.tipo_servico]}
                     </span>
                   )}
                 </span>

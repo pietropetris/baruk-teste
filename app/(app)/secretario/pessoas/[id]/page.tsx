@@ -7,8 +7,8 @@ import { exigirSecretario } from "@/lib/permissoes";
 import { nomeDoGrupo } from "@/lib/grupos";
 import { anoDeServico, formatarDataHora, ultimoMesFechado } from "@/lib/mes";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { Grupo, Pessoa } from "@/lib/types";
-import { PessoaForm } from "../pessoa-form";
+import type { Grupo } from "@/lib/types";
+import { PessoaForm, type PessoaEditavel } from "../pessoa-form";
 import { AcessoApp, type EstadoAcesso } from "../acesso-app";
 
 export const metadata: Metadata = { title: "Editar cadastro" };
@@ -34,10 +34,7 @@ export default function EditarPessoaPage({ params }: PageProps<"/secretario/pess
   );
 }
 
-type PessoaEdicao = Pick<
-  Pessoa,
-  "id" | "nome" | "designacao" | "grupo_id" | "pioneiro_regular" | "funcoes" | "ativo"
-> & { usuario_id: string | null };
+type PessoaEdicao = PessoaEditavel & { usuario_id: string | null };
 
 async function Edicao({ id }: { id: string }) {
   if (!UUID.test(id)) notFound();
@@ -46,7 +43,9 @@ async function Edicao({ id }: { id: string }) {
   const [pessoaRes, gruposRes] = await Promise.all([
     supabase
       .from("pessoas")
-      .select("id, nome, designacao, grupo_id, pioneiro_regular, funcoes, ativo, usuario_id")
+      .select(
+        "id, nome, designacao, grupo_id, pioneiro_regular, pioneiro_especial, missionario_campo, funcoes, ativo, usuario_id, sexo, esperanca, data_nascimento, data_batismo",
+      )
       .eq("id", id)
       .eq("congregacao_id", secretario.congregacao_id)
       .maybeSingle<PessoaEdicao>(),

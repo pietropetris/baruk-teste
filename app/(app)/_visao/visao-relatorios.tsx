@@ -20,7 +20,17 @@ import {
   rotuloMesTitulo,
   ultimoMesFechado,
 } from "@/lib/mes";
-import { ehPioneiro, type Grupo, type Pessoa, type Relatorio, type TipoServico } from "@/lib/types";
+import {
+  CATEGORIAS_SERVICO,
+  ehPioneiro,
+  ROTULO_SERVICO,
+  servicoIntegral,
+  SIGLA_SERVICO,
+  type Grupo,
+  type Pessoa,
+  type Relatorio,
+  type TipoServico,
+} from "@/lib/types";
 import { CopiarBotao } from "./copiar-botao";
 import { Horas } from "./horas";
 import { LinhaPublicador as Linha } from "./linha-publicador";
@@ -34,7 +44,10 @@ type RelatorioResumo = Pick<
   "publicador_id" | "tipo_servico" | "horas" | "estudos" | "participou_ministerio" | "observacoes"
 >;
 
-type PessoaResumo = Pick<Pessoa, "id" | "nome" | "grupo_id" | "pioneiro_regular">;
+type PessoaResumo = Pick<
+  Pessoa,
+  "id" | "nome" | "grupo_id" | "pioneiro_regular" | "pioneiro_especial" | "missionario_campo"
+>;
 
 type LinhaPublicador = PessoaResumo & { relatorio?: RelatorioResumo };
 
@@ -46,22 +59,6 @@ type GrupoComPublicadores = {
 
 /** "geral": todos em ordem alfabética; "categoria": separados em PR, PA e publicadores. */
 export type ModoVisao = "geral" | "categoria";
-
-const SIGLA_PIONEIRO: Partial<Record<TipoServico, string>> = {
-  pioneiro_regular: "PR",
-  pioneiro_auxiliar: "PA",
-};
-
-const NOME_PIONEIRO: Partial<Record<TipoServico, string>> = {
-  pioneiro_regular: "Pioneiro regular",
-  pioneiro_auxiliar: "Pioneiro auxiliar",
-};
-
-const CATEGORIAS: { tipo: TipoServico; titulo: string }[] = [
-  { tipo: "pioneiro_regular", titulo: "Pioneiros regulares" },
-  { tipo: "pioneiro_auxiliar", titulo: "Pioneiros auxiliares" },
-  { tipo: "publicador", titulo: "Publicadores" },
-];
 
 /**
  * Mês da URL, limitado a meses válidos que não estejam no futuro.
@@ -114,7 +111,7 @@ export async function VisaoRelatorios({
   // a intenção e protege caso uma policy seja ampliada no futuro.
   let pessoasQuery = supabase
     .from("pessoas")
-    .select("id, nome, grupo_id, pioneiro_regular")
+    .select("id, nome, grupo_id, pioneiro_regular, pioneiro_especial, missionario_campo")
     .eq("congregacao_id", congregacaoId)
     .eq("ativo", true)
     .order("nome");
@@ -260,7 +257,7 @@ export async function VisaoRelatorios({
 /** Condição no mês: a do relatório enviado ou, se pendente, a do cadastro. */
 function tipoServico(linha: LinhaPublicador): TipoServico {
   return (
-    linha.relatorio?.tipo_servico ?? (linha.pioneiro_regular ? "pioneiro_regular" : "publicador")
+    linha.relatorio?.tipo_servico ?? servicoIntegral(linha) ?? "publicador"
   );
 }
 
@@ -460,7 +457,7 @@ function LinhaTabela({
   mesLancamento?: string;
 }) {
   const tipo = tipoServico(linha);
-  const sigla = mostrarSigla ? SIGLA_PIONEIRO[tipo] : undefined;
+  const sigla = mostrarSigla ? SIGLA_SERVICO[tipo] : undefined;
 
   return (
     <Linha
@@ -481,7 +478,7 @@ function LinhaTabela({
           )}
           {sigla && (
             <span
-              title={NOME_PIONEIRO[tipo]}
+              title={ROTULO_SERVICO[tipo]}
               className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700"
             >
               {sigla}
@@ -613,16 +610,20 @@ function TabelaGrupo({
       ) : (
         <>
           <div className="space-y-4 p-2 sm:p-3">
-            {CATEGORIAS.map((c) => (
-              <QuadroCategoria
-                mesLancamento={mesLancamento}
-                key={c.tipo}
-                tipo={c.tipo}
-                titulo={c.titulo}
-                linhas={grupo.publicadores.filter((p) => tipoServico(p) === c.tipo)}
-                emAberto={emAberto}
-              />
-            ))}
+            {CATEGORIAS_SERVICO.map((c) => {
+              const linhas = grupo.publicadores.filter((p) => tipoServico(p) === c.tipo);
+              if (!c.sempre && linhas.length === 0) return null;
+              return (
+                <QuadroCategoria
+                  mesLancamento={mesLancamento}
+                  key={c.tipo}
+                  tipo={c.tipo}
+                  titulo={c.titulo}
+                  linhas={linhas}
+                  emAberto={emAberto}
+                />
+              );
+            })}
           </div>
           <div className="overflow-x-auto border-t border-slate-200 bg-slate-50/60">
             <table className="w-full min-w-[34rem] table-fixed text-sm">

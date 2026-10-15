@@ -16,12 +16,85 @@ export const ROTULO_FUNCAO: Record<Funcao, string> = {
 };
 
 /** Condição do publicador no mês do relatório. */
-export type TipoServico = "publicador" | "pioneiro_auxiliar" | "pioneiro_regular";
+export type TipoServico =
+  | "publicador"
+  | "pioneiro_auxiliar"
+  | "pioneiro_regular"
+  | "pioneiro_especial"
+  | "missionario_campo";
 
-/** Pioneiros relatam horas; os demais apenas marcam participação. */
+/** Ordem das opções nos formulários (especial e missionário por último). */
+export const TIPOS_SERVICO: TipoServico[] = [
+  "publicador",
+  "pioneiro_auxiliar",
+  "pioneiro_regular",
+  "pioneiro_especial",
+  "missionario_campo",
+];
+
+export const ROTULO_SERVICO: Record<TipoServico, string> = {
+  publicador: "Publicador",
+  pioneiro_auxiliar: "Pioneiro auxiliar",
+  pioneiro_regular: "Pioneiro regular",
+  pioneiro_especial: "Pioneiro especial",
+  missionario_campo: "Missionário em campo",
+};
+
+/**
+ * Seções do modo "Por categoria". PE e MC só aparecem quando há alguém neles
+ * (são raros); as demais sempre aparecem, mesmo vazias.
+ */
+export const CATEGORIAS_SERVICO: { tipo: TipoServico; titulo: string; sempre: boolean }[] = [
+  { tipo: "pioneiro_regular", titulo: "Pioneiros regulares", sempre: true },
+  { tipo: "pioneiro_auxiliar", titulo: "Pioneiros auxiliares", sempre: true },
+  { tipo: "publicador", titulo: "Publicadores", sempre: true },
+  { tipo: "pioneiro_especial", titulo: "Pioneiros especiais", sempre: false },
+  { tipo: "missionario_campo", titulo: "Missionários em campo", sempre: false },
+];
+
+/** Siglas exibidas ao lado dos nomes. */
+export const SIGLA_SERVICO: Partial<Record<TipoServico, string>> = {
+  pioneiro_auxiliar: "PA",
+  pioneiro_regular: "PR",
+  pioneiro_especial: "PE",
+  missionario_campo: "MC",
+};
+
+/** Relatam horas (pioneiros e missionários em campo); os demais marcam participação. */
 export function ehPioneiro(tipo: TipoServico | null | undefined): boolean {
-  return tipo === "pioneiro_auxiliar" || tipo === "pioneiro_regular";
+  return tipo !== undefined && tipo !== null && tipo !== "publicador";
 }
+
+/** Serviço de tempo integral do cadastro (permanente), se houver. */
+export type ServicoIntegral = "pioneiro_regular" | "pioneiro_especial" | "missionario_campo";
+
+export function servicoIntegral(p: {
+  pioneiro_regular: boolean;
+  pioneiro_especial?: boolean;
+  missionario_campo?: boolean;
+}): ServicoIntegral | null {
+  if (p.pioneiro_regular) return "pioneiro_regular";
+  if (p.pioneiro_especial) return "pioneiro_especial";
+  if (p.missionario_campo) return "missionario_campo";
+  return null;
+}
+
+export type Sexo = "masculino" | "feminino";
+export type Esperanca = "outras_ovelhas" | "ungido";
+
+export const ROTULO_SEXO: Record<Sexo, string> = { masculino: "Homem", feminino: "Mulher" };
+export const ROTULO_ESPERANCA: Record<Esperanca, string> = {
+  outras_ovelhas: "Outras ovelhas",
+  ungido: "Ungido",
+};
+
+/** Dados do cabeçalho do S-21. Editados só pelo secretário. */
+export type DadosS21 = {
+  sexo: Sexo | null;
+  esperanca: Esperanca;
+  data_nascimento: string | null; // "YYYY-MM-DD"
+  data_batismo: string | null;
+};
 
 export type Congregacao = {
   /** Número oficial da congregação. */
@@ -41,6 +114,8 @@ export type Pessoa = {
   nome: string;
   designacao: Designacao;
   pioneiro_regular: boolean;
+  pioneiro_especial: boolean;
+  missionario_campo: boolean;
   funcoes: Funcao[];
   grupo_id: number | null;
   ativo: boolean;

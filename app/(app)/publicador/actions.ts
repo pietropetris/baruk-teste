@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { inteiro } from "@/lib/formulario";
 import { mesesAbertos, paraData, rotuloMes } from "@/lib/mes";
-import { ehPioneiro, type TipoServico } from "@/lib/types";
+import { ehPioneiro, servicoIntegral, type TipoServico } from "@/lib/types";
 
 export type RelatorioState = {
   status: "idle" | "sucesso" | "erro";
@@ -37,21 +37,27 @@ export async function enviarRelatorio(
   // A pessoa ligada ao login. Pioneiro regular vem do cadastro, nunca do formulário.
   const { data: pessoa, error: erroPessoa } = await supabase
     .from("pessoas")
-    .select("id, pioneiro_regular")
+    .select("id, pioneiro_regular, pioneiro_especial, missionario_campo")
     .eq("usuario_id", userId)
     .eq("ativo", true)
-    .maybeSingle<{ id: string; pioneiro_regular: boolean }>();
+    .maybeSingle<{
+      id: string;
+      pioneiro_regular: boolean;
+      pioneiro_especial: boolean;
+      missionario_campo: boolean;
+    }>();
 
   if (erroPessoa || !pessoa) {
     console.error("Erro ao carregar cadastro para o relatório:", erroPessoa);
     return { status: "erro", mensagem: "Seu cadastro não foi encontrado. Fale com o secretário." };
   }
 
-  const tipo: TipoServico = pessoa.pioneiro_regular
-    ? "pioneiro_regular"
-    : formData.get("auxiliar") === "on"
+  // Serviço de tempo integral vem do cadastro; senão, PA se marcado.
+  const tipo: TipoServico =
+    servicoIntegral(pessoa) ??
+    (formData.get("auxiliar") === "on"
       ? "pioneiro_auxiliar"
-      : "publicador";
+      : "publicador");
 
   let horas = 0;
   let abono = 0;

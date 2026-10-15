@@ -11,6 +11,7 @@ import {
   LoaderCircle,
   Send,
 } from "lucide-react";
+import type { ServicoIntegral } from "@/lib/types";
 import { CampoAbono } from "../_visao/campo-abono";
 import { enviarRelatorio, type RelatorioState } from "./actions";
 
@@ -20,7 +21,8 @@ type Props = {
   /** Mês do relatório, "YYYY-MM". */
   mes: string;
   /** Pioneiros relatam horas; os demais marcam "Participei no ministério". */
-  pioneiroRegular: boolean;
+  /** Serviço de tempo integral do cadastro (PR, especial ou missionário), se houver. */
+  servicoIntegral: ServicoIntegral | null;
   /** O relatório já enviado foi como pioneiro auxiliar. */
   auxiliar: boolean;
   horas?: number;
@@ -34,7 +36,7 @@ type Props = {
 
 export function RelatorioForm({
   mes,
-  pioneiroRegular,
+  servicoIntegral,
   auxiliar: auxiliarInicial,
   horas,
   abono,
@@ -45,13 +47,13 @@ export function RelatorioForm({
 }: Props) {
   const [state, formAction, pending] = useActionState(enviarRelatorio, initialState);
   const [auxiliar, setAuxiliar] = useState(auxiliarInicial);
-  const pioneiro = pioneiroRegular || auxiliar;
+  const pioneiro = servicoIntegral !== null || auxiliar;
 
   return (
     <form action={formAction} className="space-y-5">
       <input type="hidden" name="mes" value={mes} />
 
-      {!pioneiroRegular && (
+      {servicoIntegral === null && (
         <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 text-sm transition select-none hover:bg-slate-50 has-checked:border-indigo-300 has-checked:bg-indigo-50/60">
           <input
             type="checkbox"
@@ -91,7 +93,9 @@ export function RelatorioForm({
       </div>
 
       {/* Abono (LDC) é só de pioneiros regulares. */}
-      {pioneiroRegular && <CampoAbono id="horas_abono" valorInicial={abono} />}
+      {servicoIntegral === "pioneiro_regular" && (
+        <CampoAbono id="horas_abono" valorInicial={abono} />
+      )}
 
       <div className="space-y-1.5">
         <label htmlFor="observacoes" className="text-sm font-medium text-slate-700">

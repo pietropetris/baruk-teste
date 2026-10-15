@@ -1,5 +1,5 @@
 -- =====================================================================
--- Schema do Baruk (estado atual, equivalente às migrações 002–012)
+-- Schema do Baruk (estado atual, equivalente às migrações 002–013)
 -- Para um banco NOVO: execute este arquivo no Supabase Dashboard → SQL Editor.
 -- Para um banco existente: rode apenas as migrações que ainda faltam.
 -- =====================================================================
@@ -37,6 +37,15 @@ create table if not exists public.pessoas (
                    constraint pessoas_designacao_check
                    check (designacao in ('publicador', 'servo_ministerial', 'anciao')),
   pioneiro_regular boolean not null default false,
+  -- Pioneiro especial e missionário em campo (excludentes com o regular).
+  pioneiro_especial boolean not null default false,
+  missionario_campo boolean not null default false,
+  -- Cabeçalho do S-21 (editado só pelo secretário).
+  sexo             text constraint pessoas_sexo_check check (sexo in ('masculino', 'feminino')),
+  esperanca        text not null default 'outras_ovelhas'
+                   constraint pessoas_esperanca_check check (esperanca in ('outras_ovelhas', 'ungido')),
+  data_nascimento  date,
+  data_batismo     date,
   funcoes          text[] not null default '{}'
                    constraint pessoas_funcoes_check
                    check (funcoes <@ array['secretario', 'coordenador', 'superintendente_servico']::text[]),
@@ -45,7 +54,12 @@ create table if not exists public.pessoas (
   created_at       timestamptz not null default now(),
   -- Toda função administrativa exige ancião.
   constraint pessoas_funcoes_anciao_check
-    check (cardinality(funcoes) = 0 or designacao = 'anciao')
+    check (cardinality(funcoes) = 0 or designacao = 'anciao'),
+  constraint pessoas_um_servico_integral_check
+    check (pioneiro_regular::int + pioneiro_especial::int + missionario_campo::int <= 1),
+  -- Ancião e servo ministerial são irmãos.
+  constraint pessoas_designacao_sexo_check
+    check (designacao = 'publicador' or sexo is distinct from 'feminino')
 );
 
 create index if not exists pessoas_congregacao_idx on public.pessoas (congregacao_id);
@@ -81,7 +95,10 @@ create table if not exists public.relatorios (
   mes                   date not null check (extract(day from mes) = 1),
   tipo_servico          text not null default 'publicador'
                         constraint relatorios_tipo_servico_check
-                        check (tipo_servico in ('publicador', 'pioneiro_auxiliar', 'pioneiro_regular')),
+                        check (tipo_servico in (
+                          'publicador', 'pioneiro_auxiliar', 'pioneiro_regular',
+                          'pioneiro_especial', 'missionario_campo'
+                        )),
   horas                 integer not null default 0 check (horas between 0 and 744),
   -- Abono de horas (LDC), só de pioneiros regulares: conta até completar 55 h
   -- no mês nos Registros de Publicador (regra no app, lib/abono.ts).
@@ -270,8 +287,9 @@ create trigger grupos_validar
   before insert or update on public.grupos
   for each row execute function public.validar_grupo();
 
--- relatorios: congregação vem da pessoa (e não muda depois); "pioneiro regular"
--- exige cadastro de PR, exceto quando quem grava é o secretário.
+-- relatorios: congregação vem da pessoa (e não muda depois); pioneiro regular,
+-- especial e missionário em campo exigem a condição no cadastro, exceto quando
+-- quem grava é o secretário.
 create or replace function public.preparar_relatorio()
 returns trigger
 language plpgsql
@@ -279,24 +297,32 @@ security definer
 set search_path = ''
 as $$
 declare
-  regular boolean;
-  congregacao integer;
+  p record;
+  permitido boolean;
 begin
-  select p.pioneiro_regular, p.congregacao_id into regular, congregacao
-  from public.pessoas p where p.id = new.publicador_id;
+  select pioneiro_regular, pioneiro_especial, missionario_campo, congregacao_id
+  into p
+  from public.pessoas where id = new.publicador_id;
 
   if tg_op = 'INSERT' then
-    new.congregacao_id := congregacao;
+    new.congregacao_id := p.congregacao_id;
   else
     new.congregacao_id := old.congregacao_id;
   end if;
 
-  if new.tipo_servico = 'pioneiro_regular'
-    and not coalesce(regular, false)
-    and not (tg_op = 'UPDATE' and old.tipo_servico = 'pioneiro_regular')
-    and not public.secretario_da(new.congregacao_id) then
-    raise exception 'Este publicador não é pioneiro regular.'
-      using errcode = 'check_violation';
+  if new.tipo_servico in ('pioneiro_regular', 'pioneiro_especial', 'missionario_campo') then
+    permitido := case new.tipo_servico
+      when 'pioneiro_regular' then coalesce(p.pioneiro_regular, false)
+      when 'pioneiro_especial' then coalesce(p.pioneiro_especial, false)
+      else coalesce(p.missionario_campo, false)
+    end;
+
+    if not permitido
+      and not (tg_op = 'UPDATE' and old.tipo_servico = new.tipo_servico)
+      and not public.secretario_da(new.congregacao_id) then
+      raise exception 'Este publicador não tem essa condição de serviço no cadastro.'
+        using errcode = 'check_violation';
+    end if;
   end if;
   return new;
 end;

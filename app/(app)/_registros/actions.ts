@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { inteiro } from "@/lib/formulario";
 import { mesAtual, mesValido, paraData, rotuloMesTitulo } from "@/lib/mes";
 import { mensagemDoBanco, secretarioDaAcao } from "@/lib/permissoes";
-import { ehPioneiro, type TipoServico } from "@/lib/types";
+import { ehPioneiro, TIPOS_SERVICO, type TipoServico } from "@/lib/types";
 
 // Edição do Registro de Publicador pelo secretário: relatório do mês e
 // observação do secretário (registro oficial). O RLS confere que a pessoa é
@@ -16,7 +16,6 @@ export type EdicaoState = {
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TIPOS: TipoServico[] = ["publicador", "pioneiro_auxiliar", "pioneiro_regular"];
 
 const erro = (mensagem: string): EdicaoState => ({ status: "erro", mensagem });
 
@@ -54,7 +53,7 @@ export async function salvarRelatoriosEmMassa(
     const nomeMes = rotuloMesTitulo(mes);
 
     const tipo = tipoTexto as TipoServico;
-    if (!TIPOS.includes(tipo)) return erro(`${nomeMes}: escolha o serviço no mês.`);
+    if (!TIPOS_SERVICO.includes(tipo)) return erro(`${nomeMes}: escolha o serviço no mês.`);
 
     const estudos = inteiro(formData.get(`estudos_${mes}`), 999);
     if (estudos === null) return erro(`${nomeMes}: estudos devem ser um número inteiro.`);
@@ -116,7 +115,7 @@ export async function salvarRelatorio(_prev: EdicaoState, formData: FormData): P
   if (!alvo) return erro("Publicador ou mês inválido.");
 
   const tipo = String(formData.get("tipo_servico") ?? "") as TipoServico;
-  if (!TIPOS.includes(tipo)) return erro("Escolha o serviço no mês.");
+  if (!TIPOS_SERVICO.includes(tipo)) return erro("Escolha o serviço no mês.");
 
   const estudos = inteiro(formData.get("estudos"), 999);
   if (estudos === null) return erro("Estudos bíblicos devem ser um número inteiro.");
