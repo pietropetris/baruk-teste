@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { Download, FileDown, X } from "lucide-react";
+import { Upload, FileUp, X } from "lucide-react";
 
 export type PessoaExportavel = { id: string; nome: string; ativo: boolean };
 
@@ -29,7 +29,7 @@ const FORMATOS: { valor: Formato; rotulo: string; descricao: string; botao: stri
   },
 ];
 
-const CHIP =
+export const CHIP =
   "flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition select-none hover:bg-slate-50 has-checked:border-indigo-400 has-checked:bg-indigo-50 has-checked:text-indigo-800 has-focus-visible:ring-2 has-focus-visible:ring-indigo-500/30";
 
 const rotuloAno = (a: number) => `${a}–${a + 1}`;
@@ -96,7 +96,7 @@ export function ExportarRegistros({
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 font-semibold text-slate-900">
-            <FileDown className="size-5 text-indigo-600" />
+            <FileUp className="size-5 text-indigo-600" />
             Exportar registros
           </h2>
           <p className="mt-0.5 text-sm text-slate-500">{opcao.descricao}</p>
@@ -247,12 +247,12 @@ export function ExportarRegistros({
       <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4">
         {pronto ? (
           <a href={href} download className="btn-primary">
-            <Download className="size-4" />
+            <Upload className="size-4" />
             {opcao.botao}
           </a>
         ) : (
           <button type="button" disabled className="btn-primary">
-            <Download className="size-4" />
+            <Upload className="size-4" />
             {opcao.botao}
           </button>
         )}

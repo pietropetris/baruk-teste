@@ -7,10 +7,9 @@ import {
   CircleAlert,
   CircleCheck,
   Download,
-  FileUp,
+  FileDown,
   LoaderCircle,
   TriangleAlert,
-  Upload,
 } from "lucide-react";
 import { modeloCsv } from "@/lib/exportacao/csv";
 import {
@@ -212,7 +211,7 @@ export function Importador({ existentes }: { existentes: PessoaExistente[] }) {
       <section className="card space-y-4 p-5 sm:p-6">
         <div className="flex flex-wrap items-center gap-3">
           <label htmlFor={`${id}-arquivo`} className="btn-primary cursor-pointer has-focus-visible:ring-4">
-            <FileUp className="size-4" />
+            <FileDown className="size-4" />
             Escolher arquivo
             <input
               id={`${id}-arquivo`}
@@ -430,7 +429,7 @@ export function Importador({ existentes }: { existentes: PessoaExistente[] }) {
                 disabled={salvando || repetidos}
                 className="btn-primary"
               >
-                {salvando ? <LoaderCircle className="size-4 animate-spin" /> : <Upload className="size-4" />}
+                {salvando ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
                 Importar
               </button>
               <button

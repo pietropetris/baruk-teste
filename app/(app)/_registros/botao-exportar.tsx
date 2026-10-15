@@ -33,11 +33,11 @@ export function BotaoExportar({
   return (
     <div className="flex flex-wrap gap-2">
       <button type="button" onClick={() => setAberto(true)} className="btn-secondary">
-        <FileDown className="size-4" />
+        <FileUp className="size-4" />
         Exportar
       </button>
       <Link href="/secretario/registros/importar" className="btn-secondary">
-        <FileUp className="size-4" />
+        <FileDown className="size-4" />
         Importar
       </Link>
     </div>

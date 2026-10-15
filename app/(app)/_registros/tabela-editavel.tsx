@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useActionState, useId, useState } from "react";
-import { CircleAlert, CircleCheck, FileDown, LoaderCircle, PencilLine, Save } from "lucide-react";
+import { CircleAlert, CircleCheck, FileUp, LoaderCircle, PencilLine, Save } from "lucide-react";
 import {
   ehPioneiro,
   ROTULO_SERVICO,
@@ -109,7 +109,7 @@ export function TabelaEditavel({
                       rotulo="Ações do registro"
                       itens={[
                         { rotulo: "Editar todos", icone: PencilLine, onSelect: () => setEmMassa(true) },
-                        { rotulo: "Exportar", icone: FileDown, onSelect: () => setExportando(true) },
+                        { rotulo: "Exportar", icone: FileUp, onSelect: () => setExportando(true) },
                       ]}
                     />
                   </span>
