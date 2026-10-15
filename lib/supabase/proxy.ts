@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const ROTAS_PUBLICAS = ["/login"];
+const ROTAS_PUBLICAS = ["/login", "/auth/confirmar"];
 
 // Renova o token de sessão a cada requisição e redireciona quem não está logado.
 export async function updateSession(request: NextRequest) {
@@ -42,7 +42,9 @@ export async function updateSession(request: NextRequest) {
   if (!logado && !publica) {
     return redirecionar(request, "/login", response);
   }
-  if (logado && publica) {
+  // Só a tela de login manda quem já está logado para o início. O link de
+  // convite (/auth/confirmar) precisa funcionar mesmo com outra sessão aberta.
+  if (logado && pathname.startsWith("/login")) {
     return redirecionar(request, "/", response);
   }
 

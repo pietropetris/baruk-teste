@@ -2,12 +2,14 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ClipboardPen, KeyRound } from "lucide-react";
+import { ChevronLeft, ClipboardPen } from "lucide-react";
 import { exigirSecretario } from "@/lib/permissoes";
 import { nomeDoGrupo } from "@/lib/grupos";
-import { ultimoMesFechado } from "@/lib/mes";
+import { formatarDataHora, ultimoMesFechado } from "@/lib/mes";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { Grupo, Pessoa } from "@/lib/types";
 import { PessoaForm } from "../pessoa-form";
+import { AcessoApp, type EstadoAcesso } from "../acesso-app";
 
 export const metadata: Metadata = { title: "Editar cadastro" };
 
@@ -61,6 +63,13 @@ async function Edicao({ id }: { id: string }) {
   if (!pessoa) notFound();
 
   const grupos = gruposRes.data ?? [];
+  const estado = await estadoDoAcesso(pessoa.usuario_id);
+  const bloqueioRemocao =
+    pessoa.id === secretario.id
+      ? "Este é o seu acesso."
+      : pessoa.funcoes.length > 0
+        ? "Acesso de quem tem funções administrativas só pode ser removido pelo administrador."
+        : undefined;
 
   return (
     <>
@@ -77,21 +86,12 @@ async function Edicao({ id }: { id: string }) {
       </section>
 
       <section className="card divide-y divide-slate-100 text-sm">
-        <div className="flex items-center justify-between gap-4 p-5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <KeyRound
-              className={`size-5 shrink-0 ${pessoa.usuario_id ? "text-emerald-600" : "text-slate-400"}`}
-            />
-            <div>
-              <p className="font-medium text-slate-900">Acesso ao app</p>
-              <p className="text-slate-500">
-                {pessoa.usuario_id
-                  ? "Esta pessoa tem login e envia o próprio relatório."
-                  : "Sem login. O convite por e-mail será adicionado em breve."}
-              </p>
-            </div>
-          </div>
-        </div>
+        <AcessoApp
+          pessoaId={pessoa.id}
+          nome={pessoa.nome}
+          estado={estado}
+          bloqueioRemocao={bloqueioRemocao}
+        />
         <Link
           href={`/secretario/relatorio/${pessoa.id}?mes=${ultimoMesFechado()}`}
           className="flex items-center gap-3 p-5 transition hover:bg-slate-50 sm:px-6"
@@ -105,4 +105,28 @@ async function Edicao({ id }: { id: string }) {
       </section>
     </>
   );
+}
+
+/**
+ * Situação do login da pessoa. Lido pela API de administração (o e-mail e o
+ * último acesso ficam em auth.users) — chamado só depois de exigirSecretario().
+ */
+async function estadoDoAcesso(usuarioId: string | null): Promise<EstadoAcesso> {
+  if (!usuarioId) return { tipo: "sem-acesso" };
+
+  const { data, error } = await createAdminClient().auth.admin.getUserById(usuarioId);
+  if (error || !data.user) {
+    console.error("Erro ao consultar login:", error?.status, error?.message);
+    return { tipo: "ativo", email: "(e-mail indisponível)", ultimoAcesso: null };
+  }
+
+  const u = data.user;
+  if (!u.last_sign_in_at) {
+    return {
+      tipo: "convite-pendente",
+      email: u.email ?? "",
+      convidadoEm: u.invited_at ? formatarDataHora(u.invited_at) : null,
+    };
+  }
+  return { tipo: "ativo", email: u.email ?? "", ultimoAcesso: formatarDataHora(u.last_sign_in_at) };
 }

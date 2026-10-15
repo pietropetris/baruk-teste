@@ -1,10 +1,11 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import { Feather } from "lucide-react";
+import { CircleAlert, Feather } from "lucide-react";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Entrar" };
 
-export default function LoginPage() {
+export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-12">
       <div className="w-full max-w-sm">
@@ -18,10 +19,30 @@ export default function LoginPage() {
           </p>
         </div>
 
+        <Suspense>
+          <AvisoLink searchParams={searchParams} />
+        </Suspense>
+
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <LoginForm />
         </div>
       </div>
     </main>
+  );
+}
+
+/** Aviso para quem chegou por um link de e-mail vencido ou já usado. */
+async function AvisoLink({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
+  const { erro } = await searchParams;
+  if (erro !== "link") return null;
+
+  return (
+    <p
+      role="alert"
+      className="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800"
+    >
+      <CircleAlert className="mt-0.5 size-4 shrink-0" />
+      Este link expirou ou já foi usado. Peça ao secretário um novo convite.
+    </p>
   );
 }
