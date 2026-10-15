@@ -1,5 +1,5 @@
 -- =====================================================================
--- Schema do Baruk (estado atual, equivalente às migrações 002–008)
+-- Schema do Baruk (estado atual, equivalente às migrações 002–009)
 -- Para um banco NOVO: execute este arquivo no Supabase Dashboard → SQL Editor.
 -- Para um banco existente: rode apenas as migrações que ainda faltam.
 -- =====================================================================
@@ -25,7 +25,8 @@ create table if not exists public.grupos (
 -- usuario_id: login (opcional) em auth.users; ligado por convite do secretário.
 -- designacao: publicador / servo ministerial / ancião (fixo por pessoa)
 -- pioneiro_regular: condição permanente, definida pelo secretário
--- funcoes: privilégios administrativos no app (hoje só 'secretario');
+-- funcoes: privilégios administrativos no app (secretario, coordenador,
+--          superintendente_servico);
 --          definidos só pelo administrador (SQL / futuro painel de admin)
 create table if not exists public.pessoas (
   id               uuid primary key default gen_random_uuid(),
@@ -38,12 +39,13 @@ create table if not exists public.pessoas (
   pioneiro_regular boolean not null default false,
   funcoes          text[] not null default '{}'
                    constraint pessoas_funcoes_check
-                   check (funcoes <@ array['secretario']::text[]),
+                   check (funcoes <@ array['secretario', 'coordenador', 'superintendente_servico']::text[]),
   grupo_id         bigint references public.grupos (id) on delete set null,
   ativo            boolean not null default true,
   created_at       timestamptz not null default now(),
-  constraint pessoas_secretario_anciao_check
-    check (not ('secretario' = any (funcoes)) or designacao = 'anciao')
+  -- Toda função administrativa exige ancião.
+  constraint pessoas_funcoes_anciao_check
+    check (cardinality(funcoes) = 0 or designacao = 'anciao')
 );
 
 create index if not exists pessoas_congregacao_idx on public.pessoas (congregacao_id);
@@ -52,6 +54,15 @@ create index if not exists pessoas_congregacao_idx on public.pessoas (congregaca
 create unique index if not exists pessoas_um_secretario_por_congregacao
   on public.pessoas (congregacao_id)
   where ativo and 'secretario' = any (funcoes);
+
+-- No máximo um coordenador e um SS ativos por congregação.
+create unique index if not exists pessoas_um_coordenador_por_congregacao
+  on public.pessoas (congregacao_id)
+  where ativo and 'coordenador' = any (funcoes);
+
+create unique index if not exists pessoas_um_ss_por_congregacao
+  on public.pessoas (congregacao_id)
+  where ativo and 'superintendente_servico' = any (funcoes);
 
 -- Superintendente do grupo (depende de pessoas, por isso vem depois).
 alter table public.grupos
@@ -139,6 +150,23 @@ as $$
       and congregacao_id = congregacao
   );
 $$;
+
+-- Secretário, coordenador ou SS DESTA congregação (leem os registros de todos)?
+create or replace function public.ve_registros_da(congregacao integer)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1 from public.pessoas
+    where usuario_id = (select auth.uid())
+      and ativo
+      and congregacao_id = congregacao
+      and funcoes && array['secretario', 'coordenador', 'superintendente_servico']::text[]
+  );
+$;
 
 -- O usuário atual é superintendente do grupo desta pessoa?
 create or replace function public.supervisiona(publicador uuid)
@@ -361,13 +389,14 @@ create policy "congregacoes_select" on public.congregacoes
   using (id = (select public.minha_congregacao_id()));
 
 -- pessoas: cada um lê a sua; superintendente lê o próprio grupo;
--- secretário lê, cadastra e altera as da sua congregação.
+-- secretário, coordenador e SS leem as da congregação; só o secretário
+-- cadastra e altera.
 drop policy if exists "pessoas_select" on public.pessoas;
 create policy "pessoas_select" on public.pessoas
   for select to authenticated
   using (
     usuario_id = (select auth.uid())
-    or public.secretario_da(congregacao_id)
+    or public.ve_registros_da(congregacao_id)
     or public.supervisiona(id)
   );
 
@@ -395,14 +424,14 @@ create policy "grupos_write" on public.grupos
   with check (public.secretario_da(congregacao_id));
 
 -- relatorios: o publicador envia/edita os seus no mês atual ou anterior;
--- superintendente lê os do grupo; secretário lê, lança, corrige e exclui
--- os da sua congregação.
+-- superintendente lê os do grupo; coordenador e SS leem os da congregação;
+-- secretário lê, lança, corrige e exclui os da sua congregação.
 drop policy if exists "relatorios_select" on public.relatorios;
 create policy "relatorios_select" on public.relatorios
   for select to authenticated
   using (
     publicador_id = (select public.minha_pessoa_id())
-    or public.secretario_da(congregacao_id)
+    or public.ve_registros_da(congregacao_id)
     or public.supervisiona(publicador_id)
   );
 

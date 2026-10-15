@@ -3,12 +3,21 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
+export function NavLink({
+  href,
+  title,
+  children,
+}: {
+  href: string;
+  title?: string;
+  children: React.ReactNode;
+}) {
   const ativo = usePathname().startsWith(href);
 
   return (
     <Link
       href={href}
+      title={title}
       aria-current={ativo ? "page" : undefined}
       className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium transition ${
         ativo

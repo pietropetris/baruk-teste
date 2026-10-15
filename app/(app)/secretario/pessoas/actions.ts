@@ -74,8 +74,11 @@ export async function salvarPessoa(
 
   if (error) {
     console.error("Erro ao salvar pessoa:", error);
-    if (error.message.includes("pessoas_secretario_anciao_check")) {
-      return falha("Esta pessoa é o secretário da congregação e precisa ser ancião.");
+    if (
+      error.message.includes("pessoas_funcoes_anciao_check") ||
+      error.message.includes("pessoas_secretario_anciao_check")
+    ) {
+      return falha("Esta pessoa tem uma função administrativa e precisa ser ancião.");
     }
     return falha(mensagemDoBanco(error, "Não foi possível salvar. Tente novamente."));
   }

@@ -233,7 +233,13 @@ export async function VisaoRelatorios({
         </div>
       ) : (
         <div className="space-y-5">
-          <AlternadorModo base={base} mes={mes} modo={modo} />
+          <AlternadorModo
+            modo={modo}
+            hrefs={{
+              geral: urlVisao(base, mes, "geral"),
+              categoria: urlVisao(base, mes, "categoria"),
+            }}
+          />
           {grupos.map((g) => (
             <TabelaGrupo
               key={g.id ?? "sem-grupo"}
@@ -264,7 +270,14 @@ function contarParticipacao(linhas: LinhaPublicador[]) {
   return linhas.filter((l) => l.relatorio?.participou_ministerio).length;
 }
 
-function AlternadorModo({ base, mes, modo }: { base: string; mes: string; modo: ModoVisao }) {
+/** "Modo de exibição: [Geral | Por categoria]". `hrefs` dá o link de cada modo. */
+export function AlternadorModo({
+  modo,
+  hrefs,
+}: {
+  modo: ModoVisao;
+  hrefs: Record<ModoVisao, string>;
+}) {
   const opcoes: { valor: ModoVisao; rotulo: string }[] = [
     { valor: "geral", rotulo: "Geral" },
     { valor: "categoria", rotulo: "Por categoria" },
@@ -281,7 +294,7 @@ function AlternadorModo({ base, mes, modo }: { base: string; mes: string; modo: 
           return (
             <Link
               key={o.valor}
-              href={urlVisao(base, mes, o.valor)}
+              href={hrefs[o.valor]}
               aria-current={ativo ? "page" : undefined}
               className={`rounded-2xl px-3 py-2 text-sm font-medium transition ${
                 ativo

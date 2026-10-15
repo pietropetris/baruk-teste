@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ClipboardPen, Feather, LogOut, Users, UsersRound } from "lucide-react";
+import { BookUser, ClipboardPen, Feather, LogOut, Users, UsersRound } from "lucide-react";
 import { NavLink } from "./nav-link";
 import { sair } from "@/app/auth/actions";
 import { getPessoa } from "@/lib/pessoa";
@@ -45,29 +45,36 @@ async function NomeCongregacao() {
 
 async function MenuUsuario() {
   const { pessoa } = await getPessoa();
-  const { secretario, superintendente } = await getAcessos();
+  const { secretario, superintendente, registros } = await getAcessos();
 
+  // No celular os itens mostram só o ícone (o nome fica para leitores de tela
+  // e na dica ao passar o mouse); a partir de "sm" aparece o nome.
   return (
     <nav className="flex items-center gap-1 text-sm sm:gap-2">
-      {(secretario || superintendente) && (
-        <NavLink href="/publicador">
+      {pessoa && (
+        <NavLink href="/publicador" title="Meu Relatório">
           <ClipboardPen className="size-4" />
-          <span className="hidden sm:inline">Meu Relatório</span>
-          <span className="sm:hidden">Meu</span>
+          <span className="sr-only sm:not-sr-only">Meu Relatório</span>
+        </NavLink>
+      )}
+      {pessoa && !secretario && (
+        <NavLink href="/registros" title={registros === "proprio" ? "Meu Registro" : "Registros"}>
+          <BookUser className="size-4" />
+          <span className="sr-only sm:not-sr-only">
+            {registros === "proprio" ? "Meu Registro" : "Registros"}
+          </span>
         </NavLink>
       )}
       {superintendente && (
-        <NavLink href="/grupo">
+        <NavLink href="/grupo" title="Meu Grupo">
           <UsersRound className="size-4" />
-          <span className="hidden sm:inline">Meu Grupo</span>
-          <span className="sm:hidden">Grupo</span>
+          <span className="sr-only sm:not-sr-only">Meu Grupo</span>
         </NavLink>
       )}
       {secretario && (
-        <NavLink href="/secretario">
+        <NavLink href="/secretario" title="Visão Congregacional">
           <Users className="size-4" />
-          <span className="hidden sm:inline">Visão Congregacional</span>
-          <span className="sm:hidden">Geral</span>
+          <span className="sr-only sm:not-sr-only">Visão Congregacional</span>
         </NavLink>
       )}
       <span className="hidden max-w-40 truncate px-2 text-slate-500 md:inline">

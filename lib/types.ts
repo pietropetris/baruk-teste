@@ -6,8 +6,14 @@ export const ROTULO_DESIGNACAO: Record<Designacao, string> = {
   anciao: "Ancião",
 };
 
-/** Privilégios administrativos no app. */
-export type Funcao = "secretario";
+/** Privilégios administrativos no app (definidos só pelo administrador). */
+export type Funcao = "secretario" | "coordenador" | "superintendente_servico";
+
+export const ROTULO_FUNCAO: Record<Funcao, string> = {
+  secretario: "Secretário",
+  coordenador: "Coordenador",
+  superintendente_servico: "Sup. de serviço",
+};
 
 /** Condição do publicador no mês do relatório. */
 export type TipoServico = "publicador" | "pioneiro_auxiliar" | "pioneiro_regular";

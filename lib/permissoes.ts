@@ -11,6 +11,14 @@ export function ehSecretario(pessoa: Pessoa | null | undefined): boolean {
   return Boolean(pessoa?.ativo && pessoa.funcoes.includes("secretario"));
 }
 
+/** Secretário, coordenador e SS veem os registros de toda a congregação (ve_registros_da). */
+export function veTodosRegistros(pessoa: Pessoa | null | undefined): boolean {
+  return Boolean(
+    pessoa?.ativo &&
+      pessoa.funcoes.some((f) => ["secretario", "coordenador", "superintendente_servico"].includes(f)),
+  );
+}
+
 /** Grupos dos quais a pessoa logada é superintendente. */
 export const getGruposSupervisionados = cache(async (): Promise<Grupo[]> => {
   const { supabase, pessoa } = await getPessoa();
@@ -30,10 +38,16 @@ export const getGruposSupervisionados = cache(async (): Promise<Grupo[]> => {
 export const getAcessos = cache(async () => {
   const { pessoa } = await getPessoa();
   const grupos = await getGruposSupervisionados();
+  const todos = veTodosRegistros(pessoa);
   return {
     secretario: ehSecretario(pessoa),
     superintendente: grupos.length > 0,
-  };
+    /**
+     * Registros de Publicador: "todos" (secretário, coordenador, SS), "grupo"
+     * (superintendente de grupo) ou "proprio" (apenas o seu).
+     */
+    registros: todos ? "todos" : grupos.length > 0 ? "grupo" : "proprio",
+  } as const;
 });
 
 /** Para páginas do secretário: redireciona para o início quem não for. */

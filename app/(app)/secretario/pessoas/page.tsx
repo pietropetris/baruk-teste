@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ChevronRight, KeyRound, UserPlus } from "lucide-react";
 import { exigirSecretario } from "@/lib/permissoes";
 import { nomeDoGrupo } from "@/lib/grupos";
-import { ROTULO_DESIGNACAO, type Grupo, type Pessoa } from "@/lib/types";
+import { ROTULO_DESIGNACAO, ROTULO_FUNCAO, type Grupo, type Pessoa } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Pessoas da Congregação" };
 
@@ -96,7 +96,11 @@ async function ListaPessoas({
                   <p className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
                     {p.nome}
                     {p.pioneiro_regular && <Selo cor="indigo">PR</Selo>}
-                    {p.funcoes.includes("secretario") && <Selo cor="violet">Secretário</Selo>}
+                    {p.funcoes.map((f) => (
+                      <Selo key={f} cor="violet">
+                        {ROTULO_FUNCAO[f]}
+                      </Selo>
+                    ))}
                     {superintendentes.has(p.id) && <Selo cor="violet">Sup. de grupo</Selo>}
                     {!p.ativo && <Selo cor="slate">Inativo</Selo>}
                   </p>

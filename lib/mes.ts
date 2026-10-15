@@ -61,6 +61,25 @@ export function mesEmAndamento(mes: string): boolean {
   return mes >= mesAtual();
 }
 
+// Ano de serviço: de setembro a agosto. Identificado pelo ano em que começa
+// (2026 = set/2026 a ago/2027).
+
+/** Ano de serviço de um mês: "2026-10" → 2026; "2027-03" → 2026. */
+export function anoDeServico(mes: string): number {
+  const [ano, m] = mes.split("-").map(Number);
+  return m >= 9 ? ano : ano - 1;
+}
+
+/** Os 12 meses do ano de serviço, de setembro a agosto. */
+export function mesesDoAnoDeServico(inicio: number): string[] {
+  return Array.from({ length: 12 }, (_, i) => deslocarMes(`${inicio}-09`, i));
+}
+
+/** 2026 → "2026–2027" */
+export function rotuloAnoDeServico(inicio: number): string {
+  return `${inicio}–${inicio + 1}`;
+}
+
 export function formatarDataHora(iso: string): string {
   return new Intl.DateTimeFormat("pt-BR", {
     dateStyle: "short",

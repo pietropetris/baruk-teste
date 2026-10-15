@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import Link from "next/link";
 import { CircleAlert, LoaderCircle, Save, ShieldCheck } from "lucide-react";
-import type { Designacao, Grupo, Pessoa } from "@/lib/types";
+import { ROTULO_FUNCAO, type Designacao, type Grupo, type Pessoa } from "@/lib/types";
 import { salvarPessoa, type PessoaState } from "./actions";
 
 const initialState: PessoaState = {};
@@ -90,10 +90,11 @@ export function PessoaForm({
         </div>
       </div>
 
-      {pessoa?.funcoes.includes("secretario") && (
+      {pessoa && pessoa.funcoes.length > 0 && (
         <p className="flex items-start gap-2 rounded-lg border border-violet-100 bg-violet-50/60 px-3 py-2.5 text-sm text-violet-800">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" />
-          Secretário da congregação. Esta função é definida pelo administrador.
+          {pessoa.funcoes.map((f) => ROTULO_FUNCAO[f]).join(" · ")} da congregação. Funções
+          definidas pelo administrador.
         </p>
       )}
 

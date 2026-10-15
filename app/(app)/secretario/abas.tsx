@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardList, Network, UserRound } from "lucide-react";
+import { BookUser, ClipboardList, Network, UserRound } from "lucide-react";
 
 const ABAS = [
   { href: "/secretario", rotulo: "Relatórios", icone: ClipboardList, exato: true },
+  { href: "/secretario/registros", rotulo: "Registros", icone: BookUser },
   { href: "/secretario/pessoas", rotulo: "Pessoas da Congregação", icone: UserRound },
   { href: "/secretario/grupos", rotulo: "Grupos de Campo", icone: Network },
 ] as const;
