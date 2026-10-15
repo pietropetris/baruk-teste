@@ -20,6 +20,8 @@ Atualizado em 15/10/2026. Regras e convenções em vigor: [CLAUDE.md](../CLAUDE.
 - Telefone, endereço (com data da última alteração) e contato de emergência
   na ficha da pessoa e Lista de contatos (cópia e exportação em PDF, CSV e
   Word), só para o secretário.
+- Aba Reuniões: assistência por semana (meio e fim de semana), médias do mês
+  e do ano de serviço, resumo anual como no S-88.
 - Importação de registros (JSON do Baruk e CSV) com prévia, casamento de
   pessoas e conflitos; gravação numa transação, com rastro em `importacoes`.
 
@@ -61,6 +63,8 @@ Atualizado em 15/10/2026. Regras e convenções em vigor: [CLAUDE.md](../CLAUDE.
 - **Contatos para o SG e na exportação** — hoje só o secretário vê telefone,
   endereço e contato de emergência; o SG precisaria deles? Levar no JSON de
   migração? Preencher o endereço pelo CEP (serviço externo, ex.: ViaCEP)?
+- **Assistência para a comissão** — hoje só o secretário vê e lança. O
+  coordenador ou quem conta a assistência deveria lançar? Exportar o S-88?
 - **Desfazer uma importação** — os dados guardam `importacao_id`; falta a
   tela (e decidir o que fazer com meses editados depois).
 - **Corrigir mês antigo de quem hoje é PR** — confirmar que o comportamento atual
