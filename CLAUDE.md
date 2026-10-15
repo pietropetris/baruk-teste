@@ -26,7 +26,7 @@ Pendências e decisões em aberto: [docs/roadmap.md](docs/roadmap.md).
 - **Migrações**: `supabase/migrations/NNN_nome.sql`, numeradas, idempotentes e
   em transação. O usuário as executa **manualmente** no SQL Editor do Supabase.
   Após cada migração, atualize `supabase/schema.sql` (estado completo, para banco
-  novo). Última: **015**.
+  novo). Última: **016**.
 - Páginas com dados do usuário: componente async dentro de `<Suspense>`
   (exigência do `cacheComponents`); `params`/`searchParams` são Promises.
   Hooks como `usePathname` também precisam de `<Suspense>`.
@@ -40,7 +40,8 @@ Pendências e decisões em aberto: [docs/roadmap.md](docs/roadmap.md).
 - `app/(app)/` — área logada (layout com menu):
   - `publicador/` — "Meu relatório" (mês anterior ou atual).
   - `secretario/` — área do secretário com abas: Relatórios (Visão
-    Congregacional), Registros, Pessoas da Congregação, Grupos de Campo;
+    Congregacional), Reuniões (assistência, `secretario/reunioes`), Registros,
+    Pessoas (Pessoas da Congregação) e Grupos (Grupos de Campo);
     `secretario/registros/exportar/route.ts` exporta os registros (S-21 em
     PDF, CSV ou JSON) e `secretario/registros/importar/` os importa.
   - `registros/` — Registros de Publicador para coordenador, SS, SG e o
@@ -56,6 +57,10 @@ Pendências e decisões em aberto: [docs/roadmap.md](docs/roadmap.md).
   (leitores de JSON e CSV, casamento de pessoas),
   `supabase/` (clientes; `admin.ts` usa a chave secreta, só no servidor).
 - `proxy.ts` — renova a sessão e protege rotas (antigo middleware).
+- Logo: `app/logo-pena.tsx` (desenho em `scripts/icones/pena.svg`). Favicon
+  (`app/icon.svg`, `app/favicon.ico`), ícone do iPhone (`app/apple-icon.png`)
+  e do manifesto (`public/icones/`) são gerados por
+  `node scripts/icones/gerar.mjs`; o manifesto é `app/manifest.ts`.
 
 ## Modelo de dados
 
@@ -71,6 +76,9 @@ Pendências e decisões em aberto: [docs/roadmap.md](docs/roadmap.md).
   edita. Não aparece nos registros nem nas exportações dos registros; tem a
   própria Lista de contatos (`secretario/pessoas/contatos`: cópia por pessoa
   ou várias, exportação em PDF, CSV e Word, com ou sem emergência).
+- `assistencias` — assistência às reuniões (S-88): congregação, mês, reunião
+  (`meio_semana`/`fim_semana`), semana 1–5, número **ou** nota (não houve
+  reunião). Só o secretário. Semana sem linha = não preenchida.
 - `grupos` — grupos de campo, `superintendente_id`.
 - `relatorios` — um por pessoa e mês (`mes` = 1º dia). `tipo_servico` do mês
   (publicador, pioneiro_auxiliar, pioneiro_regular, pioneiro_especial,
@@ -159,3 +167,15 @@ Pendências e decisões em aberto: [docs/roadmap.md](docs/roadmap.md).
     LDC fora de PR é ignorado (avisos na prévia);
   - na pessoa existente, o JSON só completa sexo e datas em branco;
   - tudo que é gravado leva `importacao_id` (tabela `importacoes`).
+
+## Assistência às reuniões
+
+- Aba Reuniões (secretário): lança por mês, semanas 1 a 5 de meio e fim de
+  semana; nenhuma semana é obrigatória. O ícone do campo troca o número por
+  uma nota (não houve reunião), que não conta nas médias.
+- Média = assistência total ÷ reuniões realizadas, arredondada (`lib/assistencia.ts`).
+  A **média anual** soma todas as reuniões do ano de serviço (não é média das
+  médias mensais).
+- Topo: médias do **mês escolhido** e do ano de serviço dele; em **setembro**,
+  também as do ano que acabou de fechar. Sem `?mes=`, abre no mês atual se já
+  tem lançamentos; senão, no último mês lançado.

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { CircleAlert, Feather } from "lucide-react";
+import { CircleAlert } from "lucide-react";
+import { LogoPena } from "@/app/logo-pena";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Entrar" };
@@ -11,7 +12,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-sm">
-            <Feather className="size-6" />
+            <LogoPena className="size-9" />
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Baruk</h1>
           <p className="mt-1 text-sm text-slate-500">

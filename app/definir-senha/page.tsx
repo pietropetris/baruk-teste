@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Feather } from "lucide-react";
+import { LogoPena } from "@/app/logo-pena";
 import { SenhaForm } from "./senha-form";
 
 export const metadata: Metadata = { title: "Definir senha" };
@@ -12,7 +12,7 @@ export default function DefinirSenhaPage() {
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-sm">
-            <Feather className="size-6" />
+            <LogoPena className="size-9" />
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Bem-vindo ao Baruk</h1>
           <p className="mt-1 text-sm text-slate-500">Crie a senha que você usará para entrar.</p>

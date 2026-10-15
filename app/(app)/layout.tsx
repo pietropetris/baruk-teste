@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { BookUser, ClipboardPen, Feather, LogOut, Users, UsersRound } from "lucide-react";
+import { BookUser, ClipboardPen, LogOut, Users, UsersRound } from "lucide-react";
+import { LogoPena } from "@/app/logo-pena";
 import { NavLink } from "./nav-link";
 import { sair } from "@/app/auth/actions";
 import { getPessoa } from "@/lib/pessoa";
@@ -13,7 +14,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link href="/" className="flex min-w-0 items-center gap-2 font-semibold">
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white">
-              <Feather className="size-4" />
+              <LogoPena className="size-6" />
             </span>
             <span>Baruk</span>
             <Suspense>
