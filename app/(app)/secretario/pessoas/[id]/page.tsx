@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { ChevronLeft, ClipboardPen } from "lucide-react";
 import { exigirSecretario } from "@/lib/permissoes";
 import { nomeDoGrupo } from "@/lib/grupos";
-import { formatarDataHora, ultimoMesFechado } from "@/lib/mes";
+import { anoDeServico, formatarDataHora, ultimoMesFechado } from "@/lib/mes";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Grupo, Pessoa } from "@/lib/types";
 import { PessoaForm } from "../pessoa-form";
@@ -93,13 +93,13 @@ async function Edicao({ id }: { id: string }) {
           bloqueioRemocao={bloqueioRemocao}
         />
         <Link
-          href={`/secretario/relatorio/${pessoa.id}?mes=${ultimoMesFechado()}`}
+          href={`/secretario/registros/${pessoa.id}?ano=${anoDeServico(ultimoMesFechado())}&mes=${ultimoMesFechado()}`}
           className="flex items-center gap-3 p-5 transition hover:bg-slate-50 sm:px-6"
         >
           <ClipboardPen className="size-5 shrink-0 text-indigo-600" />
           <div>
-            <p className="font-medium text-slate-900">Lançar ou corrigir relatório</p>
-            <p className="text-slate-500">Para relatórios entregues em papel ou com correções.</p>
+            <p className="font-medium text-slate-900">Registro de publicador</p>
+            <p className="text-slate-500">Ver, lançar ou corrigir relatórios e observações.</p>
           </div>
         </Link>
       </section>

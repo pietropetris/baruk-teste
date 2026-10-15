@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -10,7 +11,7 @@ import {
   Target,
 } from "lucide-react";
 import { getPessoa } from "@/lib/pessoa";
-import { ehSecretario, getAcessos } from "@/lib/permissoes";
+import { ehSecretario, getAcessos, veTodosRegistros } from "@/lib/permissoes";
 import { nomeDoGrupo } from "@/lib/grupos";
 import {
   anoDeServico,
@@ -24,6 +25,7 @@ import {
 import { REQUISITO_PIONEIRO_REGULAR, resumoPioneiro } from "@/lib/registro";
 import { ehPioneiro, ROTULO_DESIGNACAO, type Pessoa, type Relatorio } from "@/lib/types";
 import { StatusPendente } from "../_visao/status-pendente";
+import { TabelaEditavel } from "./tabela-editavel";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -44,18 +46,24 @@ const ROTULO_SERVICO = {
 } as const;
 
 /**
- * Ficha do Registro de Publicador (somente leitura). Usada em /registros/[id]
- * e em /secretario/registros/[id].
+ * Ficha do Registro de Publicador. Somente leitura em /registros/[id];
+ * editável pelo secretário em /secretario/registros/[id].
  */
 export async function Registro({
   id,
   anoParam,
   base,
+  editavel = false,
+  mesParam,
 }: {
   id: string;
   anoParam: string | string[] | undefined;
   /** Rota da lista de registros (link de volta e troca de ano). */
   base: string;
+  /** Secretário: cada mês ganha o editor de relatório e observação. */
+  editavel?: boolean;
+  /** Mês ("YYYY-MM") cujo editor já abre aberto (ex.: vindo da Visão Congregacional). */
+  mesParam?: string | string[] | undefined;
 }) {
   if (!UUID.test(id)) notFound();
   const { supabase, pessoa: leitor } = await getPessoa();
@@ -79,14 +87,21 @@ export async function Registro({
       : anoAtual;
   const meses = mesesDoAnoDeServico(ano);
 
-  // Observações são dirigidas ao secretário; a própria pessoa também vê as suas.
-  const veObservacoes = ehSecretario(leitor) || leitor.id === pessoa.id;
+  const proprio = leitor.id === pessoa.id;
+  // Observações do publicador (enviadas no relatório): o secretário vê todas;
+  // a própria pessoa vê as suas só nos meses em que foi pioneira.
+  const buscarObsPublicador = ehSecretario(leitor) || proprio;
+  const obsPublicadorVisivel = (r: RelatorioRegistro) =>
+    ehSecretario(leitor) || (proprio && ehPioneiro(r.tipo_servico));
+  // Observações do secretário (registro oficial): comissão de serviço e o
+  // superintendente do grupo. O RLS já filtra; o publicador não vê as suas.
+  const mostrarObsSecretario = !proprio || veTodosRegistros(leitor);
 
-  const [relatoriosRes, gruposRes, acessos] = await Promise.all([
+  const [relatoriosRes, gruposRes, acessos, obsSecretarioRes] = await Promise.all([
     supabase
       .from("relatorios")
       .select(
-        veObservacoes
+        buscarObsPublicador
           ? "mes, tipo_servico, horas, estudos, participou_ministerio, enviado_em, observacoes"
           : "mes, tipo_servico, horas, estudos, participou_ministerio, enviado_em",
       )
@@ -101,11 +116,24 @@ export async function Registro({
       .eq("congregacao_id", pessoa.congregacao_id)
       .overrideTypes<{ id: number; nome: string }[], { merge: false }>(),
     getAcessos(),
+    mostrarObsSecretario
+      ? supabase
+          .from("observacoes_registro")
+          .select("mes, texto")
+          .eq("publicador_id", pessoa.id)
+          .gte("mes", paraData(meses[0]))
+          .lte("mes", paraData(meses[11]))
+          .overrideTypes<{ mes: string; texto: string }[], { merge: false }>()
+      : { data: [], error: null },
   ]);
   if (relatoriosRes.error) throw new Error(`Erro ao carregar relatórios: ${relatoriosRes.error.message}`);
 
   const relatorios = relatoriosRes.data ?? [];
   const porMes = new Map(relatorios.map((r) => [r.mes.slice(0, 7), r]));
+  // Sem a migração 010 a tabela não existe: segue sem observações do secretário.
+  if (obsSecretarioRes.error) console.error("Observações do secretário:", obsSecretarioRes.error.message);
+  const obsSecretario = new Map((obsSecretarioRes.data ?? []).map((o) => [o.mes.slice(0, 7), o.texto]));
+  const mesAberto = typeof mesParam === "string" ? mesParam : undefined;
   const grupos = gruposRes.data ?? [];
   const grupo = grupos.find((g) => g.id === pessoa.grupo_id);
   const nomeGrupo = grupo ? nomeDoGrupo(grupo.nome, grupos.length, leitor.congregacao?.nome) : "Sem grupo";
@@ -117,7 +145,57 @@ export async function Registro({
   const hoje = mesAtual();
   const totalHoras = relatorios.reduce((acc, r) => acc + r.horas, 0);
   const totalEstudos = relatorios.reduce((acc, r) => acc + r.estudos, 0);
-  const proprio = leitor.id === pessoa.id;
+  const colunas = editavel ? 6 : 5;
+
+  const cabecalho = (
+    <>
+      <th className="px-4 py-2.5 sm:px-5">Mês</th>
+      <th className="px-2 py-2.5">Status</th>
+      <th className="px-2 py-2.5">Serviço</th>
+      <th className="px-2 py-2.5">Relatório</th>
+      <th className="px-4 py-2.5 text-right sm:px-5">Estudos</th>
+    </>
+  );
+  const rodape = (
+    <>
+      <td className="px-4 py-3 sm:px-5" colSpan={2}>
+        Total{" "}
+        <span className="font-normal text-slate-500">
+          · {relatorios.length} de 12 {relatorios.length === 1 ? "relatório" : "relatórios"}
+        </span>
+      </td>
+      <td className="px-2 py-3" />
+      <td className="px-2 py-3 tabular-nums">
+        {totalHoras > 0 ? (
+          <>
+            {totalHoras} <span className="font-normal text-slate-500">hrs</span>
+          </>
+        ) : (
+          <span className="text-slate-300">—</span>
+        )}
+      </td>
+      <td className="px-4 py-3 text-right tabular-nums sm:px-5">{totalEstudos}</td>
+    </>
+  );
+  const linhas = meses.map((m) => {
+    const r = porMes.get(m);
+    const futuro = m > hoje;
+    return {
+      mes: m,
+      rotulo: rotuloMesTitulo(m),
+      futuro,
+      relatorio: r,
+      observacaoSecretario: obsSecretario.get(m),
+      celulas: <CelulasMes mes={m} relatorio={r} futuro={futuro} anoEncerrado={ano < anoAtual} />,
+      extras: (
+        <ObservacoesMes
+          colunas={colunas}
+          publicador={r && obsPublicadorVisivel(r) ? r.observacoes : null}
+          secretario={obsSecretario.get(m)}
+        />
+      ),
+    };
+  });
 
   const urlAno = (a: number) =>
     a === anoAtual ? `${base}/${pessoa.id}` : `${base}/${pessoa.id}?ano=${a}`;
@@ -220,119 +298,126 @@ export async function Registro({
         </section>
       )}
 
-      <section className="card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[36rem] text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium tracking-wide text-slate-500 uppercase">
-                <th className="px-4 py-2.5 sm:px-5">Mês</th>
-                <th className="px-2 py-2.5">Status</th>
-                <th className="px-2 py-2.5">Serviço</th>
-                <th className="px-2 py-2.5">Relatório</th>
-                <th className="px-4 py-2.5 text-right sm:px-5">Estudos</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {meses.map((m) => {
-                const r = porMes.get(m);
-                const futuro = m > hoje;
-                return (
-                  <LinhaMes
-                    key={m}
-                    mes={m}
-                    relatorio={r}
-                    futuro={futuro}
-                    anoEncerrado={ano < anoAtual}
-                    veObservacoes={veObservacoes}
-                  />
-                );
-              })}
-            </tbody>
-            <tfoot className="border-t border-slate-200 bg-slate-50/60 font-semibold">
-              <tr>
-                <td className="px-4 py-3 sm:px-5" colSpan={2}>
-                  Total{" "}
-                  <span className="font-normal text-slate-500">
-                    · {relatorios.length} de 12 {relatorios.length === 1 ? "relatório" : "relatórios"}
-                  </span>
-                </td>
-                <td className="px-2 py-3" />
-                <td className="px-2 py-3 tabular-nums">
-                  {totalHoras > 0 ? (
-                    <>
-                      {totalHoras} <span className="font-normal text-slate-500">hrs</span>
-                    </>
-                  ) : (
-                    <span className="text-slate-300">—</span>
-                  )}
-                </td>
-                <td className="px-4 py-3 text-right tabular-nums sm:px-5">{totalEstudos}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </section>
+      {editavel ? (
+        <TabelaEditavel
+          pessoaId={pessoa.id}
+          pioneiroRegular={pessoa.pioneiro_regular}
+          mesAberto={mesAberto}
+          cabecalho={cabecalho}
+          linhas={linhas}
+          rodape={rodape}
+        />
+      ) : (
+        <section className="card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[36rem] text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium tracking-wide text-slate-500 uppercase">
+                  {cabecalho}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {linhas.map((l) => (
+                  <Fragment key={l.mes}>
+                    <tr className={l.futuro ? "text-slate-400" : undefined}>{l.celulas}</tr>
+                    {l.extras}
+                  </Fragment>
+                ))}
+              </tbody>
+              <tfoot className="border-t border-slate-200 bg-slate-50/60 font-semibold">
+                <tr>{rodape}</tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
 
-function LinhaMes({
+/** As células de um mês (sem a <tr>, para servir também à linha editável). */
+function CelulasMes({
   mes,
   relatorio: r,
   futuro,
   anoEncerrado,
-  veObservacoes,
 }: {
   mes: string;
   relatorio?: RelatorioRegistro;
   futuro: boolean;
   anoEncerrado: boolean;
-  veObservacoes: boolean;
 }) {
   const vazio = <span className="text-slate-300">—</span>;
-  const observacoes = veObservacoes ? r?.observacoes : null;
 
   return (
     <>
-      <tr className={futuro ? "text-slate-400" : undefined}>
-        <td className="px-4 py-3 font-medium sm:px-5">{rotuloMesTitulo(mes)}</td>
-        <td className="px-2 py-3">
-          {r ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-600/20">
-              <CircleCheck className="size-3.5" />
-              Enviado
-            </span>
-          ) : futuro ? (
-            vazio
-          ) : (
-            <StatusPendente emAberto={mesEmAndamento(mes)} naoEnviado={anoEncerrado} />
-          )}
-        </td>
-        <td className="px-2 py-3 text-slate-600">{r ? ROTULO_SERVICO[r.tipo_servico] : vazio}</td>
-        <td className="px-2 py-3">
-          {!r ? (
-            vazio
-          ) : ehPioneiro(r.tipo_servico) ? (
-            <span className="font-semibold text-slate-900 tabular-nums">
-              {r.horas} <span className="font-normal text-slate-500">hrs</span>
-            </span>
-          ) : r.participou_ministerio ? (
-            <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-emerald-700 ring-1 ring-emerald-600/20">
-              Participou
-            </span>
-          ) : (
-            <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-slate-500 ring-1 ring-slate-400/20">
-              Não participou
-            </span>
-          )}
-        </td>
-        <td className="px-4 py-3 text-right tabular-nums sm:px-5">{r ? r.estudos : vazio}</td>
-      </tr>
-      {observacoes && (
+      <td className="px-4 py-3 font-medium sm:px-5">{rotuloMesTitulo(mes)}</td>
+      <td className="px-2 py-3">
+        {r ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-600/20">
+            <CircleCheck className="size-3.5" />
+            Enviado
+          </span>
+        ) : futuro ? (
+          vazio
+        ) : (
+          <StatusPendente emAberto={mesEmAndamento(mes)} naoEnviado={anoEncerrado} />
+        )}
+      </td>
+      <td className="px-2 py-3 text-slate-600">{r ? ROTULO_SERVICO[r.tipo_servico] : vazio}</td>
+      <td className="px-2 py-3">
+        {!r ? (
+          vazio
+        ) : ehPioneiro(r.tipo_servico) ? (
+          <span className="font-semibold text-slate-900 tabular-nums">
+            {r.horas} <span className="font-normal text-slate-500">hrs</span>
+          </span>
+        ) : r.participou_ministerio ? (
+          <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-emerald-700 ring-1 ring-emerald-600/20">
+            Participou
+          </span>
+        ) : (
+          <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-slate-500 ring-1 ring-slate-400/20">
+            Não participou
+          </span>
+        )}
+      </td>
+      <td className="px-4 py-3 text-right tabular-nums sm:px-5">{r ? r.estudos : vazio}</td>
+    </>
+  );
+}
+
+/** Linhas cinza com as observações do mês, quando visíveis para quem lê. */
+function ObservacoesMes({
+  colunas,
+  publicador,
+  secretario,
+}: {
+  colunas: number;
+  publicador?: string | null;
+  secretario?: string | null;
+}) {
+  return (
+    <>
+      {secretario && (
         <tr className="bg-slate-50">
-          <td colSpan={5} className="px-4 py-2.5 align-middle text-sm whitespace-pre-line text-slate-600 sm:px-5">
-            <span className="font-medium text-slate-700">Observações: </span>
-            {observacoes}
+          <td
+            colSpan={colunas}
+            className="px-4 py-2.5 align-middle text-sm whitespace-pre-line text-slate-600 sm:px-5"
+          >
+            <span className="font-medium text-slate-700">Observação do secretário: </span>
+            {secretario}
+          </td>
+        </tr>
+      )}
+      {publicador && (
+        <tr className="bg-slate-50">
+          <td
+            colSpan={colunas}
+            className="px-4 py-2.5 align-middle text-sm whitespace-pre-line text-slate-600 sm:px-5"
+          >
+            <span className="font-medium text-slate-700">Observação do publicador: </span>
+            {publicador}
           </td>
         </tr>
       )}

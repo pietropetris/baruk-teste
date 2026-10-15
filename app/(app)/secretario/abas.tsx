@@ -38,7 +38,7 @@ function Abas({ pathname }: { pathname: string | null }) {
         const ativo =
           pathname !== null &&
           ("exato" in a
-            ? pathname === href || pathname.startsWith("/secretario/relatorio")
+            ? pathname === href
             : pathname.startsWith(href));
         return (
           <Link

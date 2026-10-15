@@ -11,6 +11,7 @@ import {
 import { getPessoa } from "@/lib/pessoa";
 import { nomeDoGrupo } from "@/lib/grupos";
 import {
+  anoDeServico,
   deslocarMes,
   mesAtual,
   mesEmAndamento,
@@ -466,7 +467,7 @@ function LinhaTabela({
         <>
           {mesLancamento ? (
             <Link
-              href={`/secretario/relatorio/${linha.id}?mes=${mesLancamento}`}
+              href={`/secretario/registros/${linha.id}?ano=${anoDeServico(mesLancamento)}&mes=${mesLancamento}`}
               title={linha.relatorio ? "Corrigir relatório" : "Lançar relatório"}
               className="decoration-slate-300 underline-offset-4 hover:text-indigo-700 hover:underline"
             >

@@ -1,5 +1,5 @@
 -- =====================================================================
--- Schema do Baruk (estado atual, equivalente às migrações 002–009)
+-- Schema do Baruk (estado atual, equivalente às migrações 002–011)
 -- Para um banco NOVO: execute este arquivo no Supabase Dashboard → SQL Editor.
 -- Para um banco existente: rode apenas as migrações que ainda faltam.
 -- =====================================================================
@@ -265,8 +265,8 @@ create trigger grupos_validar
   before insert or update on public.grupos
   for each row execute function public.validar_grupo();
 
--- relatorios: congregação vem da pessoa (e não muda depois);
--- pioneiro regular é definido pelo cadastro, nunca pelo formulário.
+-- relatorios: congregação vem da pessoa (e não muda depois); "pioneiro regular"
+-- exige cadastro de PR, exceto quando quem grava é o secretário.
 create or replace function public.preparar_relatorio()
 returns trigger
 language plpgsql
@@ -286,11 +286,10 @@ begin
     new.congregacao_id := old.congregacao_id;
   end if;
 
-  if tg_op = 'INSERT' and coalesce(regular, false) then
-    new.tipo_servico := 'pioneiro_regular';
-  elsif new.tipo_servico = 'pioneiro_regular'
+  if new.tipo_servico = 'pioneiro_regular'
     and not coalesce(regular, false)
-    and (tg_op = 'INSERT' or old.tipo_servico <> 'pioneiro_regular') then
+    and not (tg_op = 'UPDATE' and old.tipo_servico = 'pioneiro_regular')
+    and not public.secretario_da(new.congregacao_id) then
     raise exception 'Este publicador não é pioneiro regular.'
       using errcode = 'check_violation';
   end if;
@@ -459,6 +458,63 @@ drop policy if exists "relatorios_delete" on public.relatorios;
 create policy "relatorios_delete" on public.relatorios
   for delete to authenticated
   using (public.secretario_da(congregacao_id));
+
+-- Observações do secretário no Registro de Publicador ------------------
+-- Diferentes das observações do publicador (relatorios.observacoes): vão no
+-- registro oficial. Leem: secretário, coordenador, SS e o superintendente do
+-- grupo (não o publicador). Escreve: só o secretário.
+create table if not exists public.observacoes_registro (
+  id             bigint generated always as identity primary key,
+  congregacao_id integer not null references public.congregacoes (id),
+  publicador_id  uuid not null references public.pessoas (id) on delete cascade,
+  mes            date not null check (extract(day from mes) = 1),
+  texto          text not null check (length(texto) between 1 and 1000),
+  atualizado_em  timestamptz not null default now(),
+  unique (publicador_id, mes)
+);
+
+create index if not exists observacoes_registro_congregacao_idx
+  on public.observacoes_registro (congregacao_id);
+
+-- Congregação vem da pessoa (e não muda depois).
+create or replace function public.preparar_observacao_registro()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if tg_op = 'INSERT' then
+    select p.congregacao_id into new.congregacao_id
+    from public.pessoas p where p.id = new.publicador_id;
+  else
+    new.congregacao_id := old.congregacao_id;
+  end if;
+  new.atualizado_em := now();
+  return new;
+end;
+$;
+
+drop trigger if exists observacoes_registro_preparar on public.observacoes_registro;
+create trigger observacoes_registro_preparar
+  before insert or update on public.observacoes_registro
+  for each row execute function public.preparar_observacao_registro();
+
+alter table public.observacoes_registro enable row level security;
+
+drop policy if exists "observacoes_registro_select" on public.observacoes_registro;
+create policy "observacoes_registro_select" on public.observacoes_registro
+  for select to authenticated
+  using (
+    public.ve_registros_da(congregacao_id)
+    or public.supervisiona(publicador_id)
+  );
+
+drop policy if exists "observacoes_registro_write" on public.observacoes_registro;
+create policy "observacoes_registro_write" on public.observacoes_registro
+  for all to authenticated
+  using (public.secretario_da(congregacao_id))
+  with check (public.secretario_da(congregacao_id));
 
 -- =====================================================================
 -- Dados iniciais (exemplo)
