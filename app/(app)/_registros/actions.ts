@@ -60,11 +60,17 @@ export async function salvarRelatoriosEmMassa(
     if (estudos === null) return erro(`${nomeMes}: estudos devem ser um número inteiro.`);
 
     let horas = 0;
+    let abono = 0;
     let participou: boolean;
     if (ehPioneiro(tipo)) {
       const valor = inteiro(formData.get(`horas_${mes}`), 744);
       if (valor === null) return erro(`${nomeMes}: horas devem ser um número inteiro entre 0 e 744.`);
+      // Abono (LDC) é só de pioneiros regulares.
+      const valorAbono =
+        tipo === "pioneiro_regular" ? inteiro(formData.get(`abono_${mes}`), 744) : 0;
+      if (valorAbono === null) return erro(`${nomeMes}: o abono deve ser um número inteiro de horas.`);
       horas = valor;
+      abono = valorAbono;
       participou = horas > 0;
     } else {
       participou = formData.get(`participou_${mes}`) === "on";
@@ -75,6 +81,7 @@ export async function salvarRelatoriosEmMassa(
       mes: paraData(mes),
       tipo_servico: tipo,
       horas,
+      horas_abono: abono,
       estudos,
       participou_ministerio: participou,
     });
@@ -115,11 +122,16 @@ export async function salvarRelatorio(_prev: EdicaoState, formData: FormData): P
   if (estudos === null) return erro("Estudos bíblicos devem ser um número inteiro.");
 
   let horas = 0;
+  let abono = 0;
   let participou: boolean;
   if (ehPioneiro(tipo)) {
     const valor = inteiro(formData.get("horas"), 744);
     if (valor === null) return erro("Horas devem ser um número inteiro entre 0 e 744.");
+    // Abono (LDC) é só de pioneiros regulares.
+    const valorAbono = tipo === "pioneiro_regular" ? inteiro(formData.get("horas_abono"), 744) : 0;
+    if (valorAbono === null) return erro("O abono deve ser um número inteiro de horas.");
     horas = valor;
+    abono = valorAbono;
     participou = horas > 0;
   } else {
     participou = formData.get("participou") === "on";
@@ -139,6 +151,7 @@ export async function salvarRelatorio(_prev: EdicaoState, formData: FormData): P
   const dados = {
     tipo_servico: tipo,
     horas,
+    horas_abono: abono,
     estudos,
     participou_ministerio: participou,
   };

@@ -1,5 +1,5 @@
 -- =====================================================================
--- Schema do Baruk (estado atual, equivalente às migrações 002–011)
+-- Schema do Baruk (estado atual, equivalente às migrações 002–012)
 -- Para um banco NOVO: execute este arquivo no Supabase Dashboard → SQL Editor.
 -- Para um banco existente: rode apenas as migrações que ainda faltam.
 -- =====================================================================
@@ -83,12 +83,17 @@ create table if not exists public.relatorios (
                         constraint relatorios_tipo_servico_check
                         check (tipo_servico in ('publicador', 'pioneiro_auxiliar', 'pioneiro_regular')),
   horas                 integer not null default 0 check (horas between 0 and 744),
+  -- Abono de horas (LDC), só de pioneiros regulares: conta até completar 55 h
+  -- no mês nos Registros de Publicador (regra no app, lib/abono.ts).
+  horas_abono           integer not null default 0
+                        constraint relatorios_horas_abono_check check (horas_abono between 0 and 744),
   estudos               integer not null default 0 check (estudos between 0 and 999),
   participou_ministerio boolean not null default false,
   observacoes           text,
   enviado_em            timestamptz not null default now(),
   unique (publicador_id, mes),
-  constraint relatorios_horas_so_pioneiros check (tipo_servico <> 'publicador' or horas = 0)
+  constraint relatorios_horas_so_pioneiros check (tipo_servico <> 'publicador' or horas = 0),
+  constraint relatorios_abono_so_pioneiros check (tipo_servico = 'pioneiro_regular' or horas_abono = 0)
 );
 
 create index if not exists relatorios_mes_idx on public.relatorios (mes);

@@ -11,6 +11,7 @@ import {
   LoaderCircle,
   Send,
 } from "lucide-react";
+import { CampoAbono } from "../_visao/campo-abono";
 import { enviarRelatorio, type RelatorioState } from "./actions";
 
 const initialState: RelatorioState = { status: "idle" };
@@ -23,6 +24,8 @@ type Props = {
   /** O relatório já enviado foi como pioneiro auxiliar. */
   auxiliar: boolean;
   horas?: number;
+  /** Abono de horas (LDC) já registrado no mês. */
+  abono?: number;
   estudos?: number;
   participou?: boolean;
   observacoes?: string | null;
@@ -34,6 +37,7 @@ export function RelatorioForm({
   pioneiroRegular,
   auxiliar: auxiliarInicial,
   horas,
+  abono,
   estudos,
   participou,
   observacoes,
@@ -85,6 +89,9 @@ export function RelatorioForm({
           max={999}
         />
       </div>
+
+      {/* Abono (LDC) é só de pioneiros regulares. */}
+      {pioneiroRegular && <CampoAbono id="horas_abono" valorInicial={abono} />}
 
       <div className="space-y-1.5">
         <label htmlFor="observacoes" className="text-sm font-medium text-slate-700">

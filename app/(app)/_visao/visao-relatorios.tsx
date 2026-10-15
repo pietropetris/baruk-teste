@@ -22,6 +22,7 @@ import {
 } from "@/lib/mes";
 import { ehPioneiro, type Grupo, type Pessoa, type Relatorio, type TipoServico } from "@/lib/types";
 import { CopiarBotao } from "./copiar-botao";
+import { Horas } from "./horas";
 import { LinhaPublicador as Linha } from "./linha-publicador";
 import { StatusPendente } from "./status-pendente";
 
@@ -263,6 +264,10 @@ function tipoServico(linha: LinhaPublicador): TipoServico {
   );
 }
 
+/**
+ * Soma de estudos ou de horas. Horas = só as de campo: o abono (LDC) não entra
+ * na Visão Congregacional, apenas nos Registros de Publicador.
+ */
 function soma(linhas: LinhaPublicador[], campo: "horas" | "estudos") {
   return linhas.reduce((acc, l) => acc + (l.relatorio?.[campo] ?? 0), 0);
 }
@@ -427,9 +432,7 @@ function ColunaRelatorio({ linha }: { linha: LinhaPublicador }) {
 
   if (ehPioneiro(r.tipo_servico)) {
     return (
-      <span className="font-semibold text-slate-900 tabular-nums">
-        {r.horas} <span className="font-normal text-slate-500">hrs</span>
-      </span>
+      <Horas horas={r.horas} />
     );
   }
 

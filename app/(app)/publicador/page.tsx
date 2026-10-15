@@ -13,6 +13,7 @@ import {
 } from "@/lib/mes";
 import type { Relatorio } from "@/lib/types";
 import { RelatorioForm } from "./relatorio-form";
+import { Horas } from "../_visao/horas";
 import { CadastroIndisponivel } from "../_visao/cadastro-indisponivel";
 import { StatusPendente } from "../_visao/status-pendente";
 
@@ -44,7 +45,7 @@ async function PainelPublicador({
   const { data } = await supabase
     .from("relatorios")
     .select(
-      "id, publicador_id, mes, tipo_servico, horas, estudos, participou_ministerio, observacoes, enviado_em",
+      "id, publicador_id, mes, tipo_servico, horas, horas_abono, estudos, participou_ministerio, observacoes, enviado_em",
     )
     .eq("publicador_id", pessoa.id)
     .gte("mes", paraData(deslocarMes(mesAtual, -5)))
@@ -104,6 +105,7 @@ async function PainelPublicador({
             pioneiroRegular={pessoa.pioneiro_regular}
             auxiliar={atual?.tipo_servico === "pioneiro_auxiliar"}
             horas={atual?.horas}
+            abono={atual?.horas_abono}
             estudos={atual?.estudos}
             participou={atual?.participou_ministerio}
             observacoes={atual?.observacoes}
@@ -134,7 +136,13 @@ async function PainelPublicador({
                 <span className="text-slate-500 tabular-nums">
                   {r.tipo_servico !== "publicador" ? (
                     <>
-                      <strong className="font-semibold text-slate-900">{r.horas}</strong> h
+                      <Horas horas={r.horas} />
+                      {r.horas_abono > 0 && (
+                        <span className="text-xs font-medium text-indigo-600">
+                          {" "}
+                          + {r.horas_abono} LDC
+                        </span>
+                      )}
                     </>
                   ) : r.participou_ministerio ? (
                     "Participou"

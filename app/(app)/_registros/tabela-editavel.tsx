@@ -12,6 +12,7 @@ const inicial: EdicaoState = { status: "idle" };
 type RelatorioMes = {
   tipo_servico: TipoServico;
   horas: number;
+  horas_abono: number;
   estudos: number;
   participou_ministerio: boolean;
 };
@@ -181,6 +182,8 @@ export function TabelaEditavel({
 function LinhaEmMassa({ linha, formId }: { linha: LinhaRegistro; formId: string }) {
   const r = linha.relatorio;
   const [tipo, setTipo] = useState<TipoServico | "">(r?.tipo_servico ?? "");
+  // Abono (LDC) escondido atrás do "+ LDC"; já aberto se o mês tem abono.
+  const [comAbono, setComAbono] = useState(Boolean(r?.horas_abono));
   const campo = "input px-2.5 py-1.5 tabular-nums";
 
   if (linha.futuro) {
@@ -218,19 +221,49 @@ function LinhaEmMassa({ linha, formId }: { linha: LinhaRegistro; formId: string 
         {tipo === "" ? (
           <span className="text-slate-300">—</span>
         ) : ehPioneiro(tipo) ? (
-          <input
-            form={formId}
-            name={`horas_${linha.mes}`}
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={744}
-            step={1}
-            defaultValue={r?.horas || undefined}
-            placeholder="Horas"
-            aria-label={`Horas em ${linha.rotulo}`}
-            className={`${campo} w-24`}
-          />
+          <span className="flex items-center gap-2">
+            <input
+              form={formId}
+              name={`horas_${linha.mes}`}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={744}
+              step={1}
+              defaultValue={r?.horas || undefined}
+              placeholder="Horas"
+              aria-label={`Horas em ${linha.rotulo}`}
+              className={`${campo} w-20`}
+            />
+            {tipo !== "pioneiro_regular" ? null : comAbono ? (
+              <input
+                form={formId}
+                name={`abono_${linha.mes}`}
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={744}
+                step={1}
+                defaultValue={r?.horas_abono || undefined}
+                placeholder="LDC"
+                title="Abono de horas (LDC)"
+                aria-label={`Abono de horas (LDC) em ${linha.rotulo}`}
+                autoFocus={!r?.horas_abono}
+                className={`${campo} w-20 border-indigo-200 bg-indigo-50/40`}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setComAbono(true)}
+                // Fora da sequência do Tab: o fluxo segue Horas → Estudos.
+                tabIndex={-1}
+                title="Registrar abono de horas (LDC)"
+                className="rounded-full px-2 py-1 text-xs font-medium whitespace-nowrap text-indigo-600 transition hover:bg-indigo-50"
+              >
+                + LDC
+              </button>
+            )}
+          </span>
         ) : (
           <label className="inline-flex cursor-pointer items-center gap-2 text-sm select-none">
             <input

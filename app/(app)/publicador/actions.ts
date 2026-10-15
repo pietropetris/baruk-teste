@@ -54,6 +54,7 @@ export async function enviarRelatorio(
       : "publicador";
 
   let horas = 0;
+  let abono = 0;
   let participou: boolean;
 
   if (ehPioneiro(tipo)) {
@@ -61,7 +62,13 @@ export async function enviarRelatorio(
     if (valor === null) {
       return { status: "erro", mensagem: "Horas devem ser um número inteiro entre 0 e 744." };
     }
+    // Abono (LDC) é só de pioneiros regulares.
+    const valorAbono = tipo === "pioneiro_regular" ? inteiro(formData.get("horas_abono"), 744) : 0;
+    if (valorAbono === null) {
+      return { status: "erro", mensagem: "O abono deve ser um número inteiro de horas." };
+    }
     horas = valor;
+    abono = valorAbono;
     participou = horas > 0;
   } else {
     participou = formData.get("participou") === "on";
@@ -74,6 +81,7 @@ export async function enviarRelatorio(
       mes: paraData(mes),
       tipo_servico: tipo,
       horas,
+      horas_abono: abono,
       estudos,
       participou_ministerio: participou,
       observacoes,

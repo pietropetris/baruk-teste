@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { CircleAlert, LoaderCircle, Pencil, Save, X } from "lucide-react";
 import { ehPioneiro, type TipoServico } from "@/lib/types";
+import { CampoAbono } from "../_visao/campo-abono";
 import { salvarObservacaoSecretario, salvarRelatorio, type EdicaoState } from "./actions";
 
 const inicial: EdicaoState = { status: "idle" };
@@ -10,6 +11,7 @@ const inicial: EdicaoState = { status: "idle" };
 type RelatorioMes = {
   tipo_servico: TipoServico;
   horas: number;
+  horas_abono: number;
   estudos: number;
   participou_ministerio: boolean;
 };
@@ -171,6 +173,10 @@ function EditorRelatorio({
             valor={relatorio?.estudos}
           />
         </div>
+
+        {tipo === "pioneiro_regular" && (
+          <CampoAbono id={`abono-${mes}`} valorInicial={relatorio?.horas_abono} />
+        )}
 
         <Aviso estado={salvo} />
 

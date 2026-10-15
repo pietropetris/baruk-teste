@@ -53,6 +53,8 @@ export type Relatorio = {
   mes: string; // "YYYY-MM-01"
   tipo_servico: TipoServico;
   horas: number;
+  /** Abono de horas (LDC); só pioneiros. Conta até completar 55 h no mês (lib/abono). */
+  horas_abono: number;
   estudos: number;
   participou_ministerio: boolean;
   observacoes: string | null;

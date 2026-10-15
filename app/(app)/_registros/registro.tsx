@@ -24,6 +24,8 @@ import {
 } from "@/lib/mes";
 import { REQUISITO_PIONEIRO_REGULAR, resumoPioneiro } from "@/lib/registro";
 import { ehPioneiro, ROTULO_DESIGNACAO, type Pessoa, type Relatorio } from "@/lib/types";
+import { abonoContado, horasContadas } from "@/lib/abono";
+import { Horas } from "../_visao/horas";
 import { StatusPendente } from "../_visao/status-pendente";
 import { TabelaEditavel } from "./tabela-editavel";
 
@@ -36,7 +38,7 @@ type PessoaRegistro = Pick<
 
 type RelatorioRegistro = Pick<
   Relatorio,
-  "mes" | "tipo_servico" | "horas" | "estudos" | "participou_ministerio" | "enviado_em"
+  "mes" | "tipo_servico" | "horas" | "horas_abono" | "estudos" | "participou_ministerio" | "enviado_em"
 > & { observacoes?: string | null };
 
 const ROTULO_SERVICO = {
@@ -102,8 +104,8 @@ export async function Registro({
       .from("relatorios")
       .select(
         buscarObsPublicador
-          ? "mes, tipo_servico, horas, estudos, participou_ministerio, enviado_em, observacoes"
-          : "mes, tipo_servico, horas, estudos, participou_ministerio, enviado_em",
+          ? "mes, tipo_servico, horas, horas_abono, estudos, participou_ministerio, enviado_em, observacoes"
+          : "mes, tipo_servico, horas, horas_abono, estudos, participou_ministerio, enviado_em",
       )
       .eq("publicador_id", pessoa.id)
       .gte("mes", paraData(meses[0]))
@@ -143,7 +145,9 @@ export async function Registro({
   const resumo = mostrarMetas ? resumoPioneiro(ano, relatorios) : null;
 
   const hoje = mesAtual();
-  const totalHoras = relatorios.reduce((acc, r) => acc + r.horas, 0);
+  // Horas que contam: campo + abono (LDC) até o limite mensal.
+  const totalHoras = relatorios.reduce((acc, r) => acc + horasContadas(r.horas, r.horas_abono), 0);
+  const totalLdc = relatorios.reduce((acc, r) => acc + abonoContado(r.horas, r.horas_abono), 0);
   const totalEstudos = relatorios.reduce((acc, r) => acc + r.estudos, 0);
   const colunas = editavel ? 6 : 5;
 
@@ -167,9 +171,12 @@ export async function Registro({
       <td className="px-2 py-3" />
       <td className="px-2 py-3 tabular-nums">
         {totalHoras > 0 ? (
-          <>
+          <span className="whitespace-nowrap">
             {totalHoras} <span className="font-normal text-slate-500">hrs</span>
-          </>
+            {totalLdc > 0 && (
+              <span className="text-xs font-medium text-indigo-600"> ({totalLdc} LDC)</span>
+            )}
+          </span>
         ) : (
           <span className="text-slate-300">—</span>
         )}
@@ -369,9 +376,7 @@ function CelulasMes({
         {!r ? (
           vazio
         ) : ehPioneiro(r.tipo_servico) ? (
-          <span className="font-semibold text-slate-900 tabular-nums">
-            {r.horas} <span className="font-normal text-slate-500">hrs</span>
-          </span>
+          <Horas horas={r.horas} abono={r.horas_abono} />
         ) : r.participou_ministerio ? (
           <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-emerald-700 ring-1 ring-emerald-600/20">
             Participou
