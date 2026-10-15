@@ -5,14 +5,42 @@ import { Download, FileDown, X } from "lucide-react";
 
 export type PessoaExportavel = { id: string; nome: string; ativo: boolean };
 
+type Formato = "pdf" | "csv" | "json";
+
+const FORMATOS: { valor: Formato; rotulo: string; descricao: string; botao: string }[] = [
+  {
+    valor: "pdf",
+    rotulo: "S-21 (PDF)",
+    descricao: "Registro de Publicador de Congregação, uma página por pessoa e ano de serviço.",
+    botao: "Gerar PDF",
+  },
+  {
+    valor: "csv",
+    rotulo: "Planilha (CSV)",
+    descricao: "Uma linha por pessoa e mês, pronta para abrir no Excel.",
+    botao: "Baixar CSV",
+  },
+  {
+    valor: "json",
+    rotulo: "Baruk (JSON)",
+    descricao:
+      "Cadastro, relatórios e observações, para importar em outra instalação do Baruk (ex.: quem se muda de congregação).",
+    botao: "Baixar JSON",
+  },
+];
+
+const CHIP =
+  "flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition select-none hover:bg-slate-50 has-checked:border-indigo-400 has-checked:bg-indigo-50 has-checked:text-indigo-800 has-focus-visible:ring-2 has-focus-visible:ring-indigo-500/30";
+
 const rotuloAno = (a: number) => `${a}–${a + 1}`;
 
 /**
- * Painel "Exportar S-21": escolhe o período (anos de serviço) e as pessoas.
- * Com `pessoaFixa`, exporta só o registro dela (ficha); senão, todas as
- * pessoas ativas ou uma seleção (lista de registros).
+ * Painel "Exportar registros": escolhe o formato (S-21 em PDF, CSV ou JSON),
+ * o período (anos de serviço) e as pessoas. Com `pessoaFixa`, exporta só o
+ * registro dela (ficha); senão, todas as pessoas ativas ou uma seleção (lista
+ * de registros).
  */
-export function ExportarS21({
+export function ExportarRegistros({
   anoMinimo,
   anoAtual,
   pessoas = [],
@@ -30,12 +58,14 @@ export function ExportarS21({
     () => Array.from({ length: anoAtual - anoMinimo + 1 }, (_, i) => anoAtual - i),
     [anoMinimo, anoAtual],
   );
+  const [formato, setFormato] = useState<Formato>("pdf");
   const [de, setDe] = useState(Math.max(anoMinimo, anoAtual - 1));
   const [ate, setAte] = useState(anoAtual);
   const [modo, setModo] = useState<"todas" | "selecionar">("todas");
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
   const id = useId();
 
+  const opcao = FORMATOS.find((f) => f.valor === formato)!;
   const ativas = pessoas.filter((p) => p.ativo);
   const quantidade = pessoaFixa ? 1 : modo === "todas" ? ativas.length : selecionadas.size;
   const totalAnos = ate - de + 1;
@@ -46,7 +76,7 @@ export function ExportarS21({
     : modo === "todas"
       ? "todas"
       : [...selecionadas].join(",");
-  const href = `/secretario/registros/exportar?pessoas=${pessoasParam}&de=${de}&ate=${ate}`;
+  const href = `/secretario/registros/exportar?formato=${formato}&pessoas=${pessoasParam}&de=${de}&ate=${ate}`;
   const pronto = quantidade > 0 && de <= ate;
 
   function alternar(idPessoa: string) {
@@ -60,18 +90,16 @@ export function ExportarS21({
 
   return (
     <section
-      aria-label="Exportar S-21"
+      aria-label="Exportar registros"
       className="card space-y-5 p-5 ring-2 ring-indigo-200 sm:p-6"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 font-semibold text-slate-900">
             <FileDown className="size-5 text-indigo-600" />
-            Exportar S-21
+            Exportar registros
           </h2>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Registro de Publicador de Congregação em PDF, uma página por pessoa e ano de serviço.
-          </p>
+          <p className="mt-0.5 text-sm text-slate-500">{opcao.descricao}</p>
         </div>
         <button
           type="button"
@@ -82,6 +110,24 @@ export function ExportarS21({
           <X className="size-4" />
         </button>
       </div>
+
+      <fieldset className="space-y-2">
+        <legend className="label">Formato</legend>
+        <div className="flex flex-wrap gap-2">
+          {FORMATOS.map((f) => (
+            <label key={f.valor} className={CHIP}>
+              <input
+                type="radio"
+                name={`${id}-formato`}
+                checked={formato === f.valor}
+                onChange={() => setFormato(f.valor)}
+                className="sr-only"
+              />
+              {f.rotulo}
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       <fieldset className="space-y-2">
         <legend className="label">Anos de serviço</legend>
@@ -141,10 +187,7 @@ export function ExportarS21({
                 ["selecionar", "Selecionar pessoas"],
               ] as const
             ).map(([valor, rotulo]) => (
-              <label
-                key={valor}
-                className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition select-none hover:bg-slate-50 has-checked:border-indigo-400 has-checked:bg-indigo-50 has-checked:text-indigo-800 has-focus-visible:ring-2 has-focus-visible:ring-indigo-500/30"
-              >
+              <label key={valor} className={CHIP}>
                 <input
                   type="radio"
                   name={`${id}-modo`}
@@ -205,16 +248,18 @@ export function ExportarS21({
         {pronto ? (
           <a href={href} download className="btn-primary">
             <Download className="size-4" />
-            Gerar PDF
+            {opcao.botao}
           </a>
         ) : (
           <button type="button" disabled className="btn-primary">
             <Download className="size-4" />
-            Gerar PDF
+            {opcao.botao}
           </button>
         )}
         <span className="text-sm text-slate-500">
-          {paginas} {paginas === 1 ? "página" : "páginas"}
+          {formato === "pdf"
+            ? `${paginas} ${paginas === 1 ? "página" : "páginas"}`
+            : `${quantidade} ${quantidade === 1 ? "pessoa" : "pessoas"} · ${totalAnos} ${totalAnos === 1 ? "ano" : "anos"}`}
           {!pessoaFixa && quantidade === 0 && " · escolha ao menos uma pessoa"}
         </span>
       </div>

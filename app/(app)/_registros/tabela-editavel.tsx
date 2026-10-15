@@ -11,7 +11,7 @@ import {
 } from "@/lib/types";
 import { MenuAcoes } from "../_visao/menu-acoes";
 import { salvarRelatoriosEmMassa, type EdicaoState } from "./actions";
-import { ExportarS21 } from "./exportar-s21";
+import { ExportarRegistros } from "./exportar-registros";
 import { MesEditavel } from "./mes-editavel";
 
 const inicial: EdicaoState = { status: "idle" };
@@ -54,7 +54,7 @@ export function TabelaEditavel({
 }: {
   pessoaId: string;
   pessoaNome: string;
-  /** Ano de serviço mais antigo com relatórios (exportação do S-21). */
+  /** Ano de serviço mais antigo com relatórios (exportação). */
   anoMinimo: number;
   anoAtual: number;
   servicoIntegral: ServicoIntegral | null;
@@ -81,7 +81,7 @@ export function TabelaEditavel({
   return (
     <>
     {exportando && (
-      <ExportarS21
+      <ExportarRegistros
         anoMinimo={anoMinimo}
         anoAtual={anoAtual}
         pessoaFixa={{ id: pessoaId, nome: pessoaNome }}
@@ -109,7 +109,7 @@ export function TabelaEditavel({
                       rotulo="Ações do registro"
                       itens={[
                         { rotulo: "Editar todos", icone: PencilLine, onSelect: () => setEmMassa(true) },
-                        { rotulo: "Exportar S-21", icone: FileDown, onSelect: () => setExportando(true) },
+                        { rotulo: "Exportar", icone: FileDown, onSelect: () => setExportando(true) },
                       ]}
                     />
                   </span>

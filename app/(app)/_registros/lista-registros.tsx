@@ -52,7 +52,7 @@ export async function ListaRegistros({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
   /** Rota da lista; as fichas ficam em `${base}/[id]`. */
   base: string;
-  /** Secretário: botão "Exportar S-21". */
+  /** Secretário: botões "Exportar" e "Importar". */
   exportavel?: boolean;
 }) {
   const { supabase, userId, pessoa, erroPessoa } = await getPessoa();

@@ -1,0 +1,155 @@
+@AGENTS.md
+
+# Baruk
+
+App de gestão de congregações (Testemunhas de Jeová). Começou pelos relatórios
+mensais de serviço de campo e deve crescer para partes, saídas de campo,
+territórios, discursos etc. Congregação em teste: **Rio do Campo (nº 78253)**.
+
+Pendências e decisões em aberto: [docs/roadmap.md](docs/roadmap.md).
+
+## Stack
+
+- Next.js 16 (App Router, `cacheComponents`, Turbopack) — APIs mudaram em relação
+  a versões antigas; consulte `node_modules/next/dist/docs/` antes de usar algo novo.
+- React 19, TypeScript, Tailwind CSS 4, lucide-react.
+- Supabase (Postgres + Auth) via `@supabase/ssr`; segurança por **RLS**.
+- `pdf-lib` para o S-21.
+
+## Convenções
+
+- **Português** em tudo: nomes de variáveis, funções, comentários, textos e
+  mensagens de commit.
+- **Regras importantes ficam também no banco** (RLS, constraints, triggers) —
+  a UI decide o que mostrar, o banco garante. O publicador pode chamar a API
+  do Supabase direto com a chave pública.
+- **Migrações**: `supabase/migrations/NNN_nome.sql`, numeradas, idempotentes e
+  em transação. O usuário as executa **manualmente** no SQL Editor do Supabase.
+  Após cada migração, atualize `supabase/schema.sql` (estado completo, para banco
+  novo). Última: **014**.
+- Páginas com dados do usuário: componente async dentro de `<Suspense>`
+  (exigência do `cacheComponents`); `params`/`searchParams` são Promises.
+  Hooks como `usePathname` também precisam de `<Suspense>`.
+- Server Actions retornam estado para `useActionState`; em erro, devolvem os
+  valores enviados (o React 19 limpa o formulário após cada envio).
+- Commits só quando o usuário pedir; mensagem em português + linha
+  `Co-Authored-By`.
+
+## Estrutura
+
+- `app/(app)/` — área logada (layout com menu):
+  - `publicador/` — "Meu relatório" (mês anterior ou atual).
+  - `secretario/` — área do secretário com abas: Relatórios (Visão
+    Congregacional), Registros, Pessoas da Congregação, Grupos de Campo;
+    `secretario/registros/exportar/route.ts` exporta os registros (S-21 em
+    PDF, CSV ou JSON) e `secretario/registros/importar/` os importa.
+  - `registros/` — Registros de Publicador para coordenador, SS, SG e o
+    próprio publicador (o secretário usa a aba dele).
+  - `grupo/` — "Meu Grupo" (superintendente de grupo).
+  - `_visao/` e `_registros/` — componentes compartilhados (pastas privadas).
+- `app/login`, `app/auth/confirmar` (link de convite), `app/definir-senha`.
+- `lib/` — `permissoes.ts` (regras de acesso), `pessoa.ts` (pessoa logada),
+  `mes.ts` (meses e ano de serviço), `registro.ts` (metas do PR e métricas),
+  `abono.ts` (LDC), `types.ts`, `s21/` (modelo PDF + gerador),
+  `exportacao/` (dados comuns, CSV e JSON das exportações), `importacao/`
+  (leitores de JSON e CSV, casamento de pessoas),
+  `supabase/` (clientes; `admin.ts` usa a chave secreta, só no servidor).
+- `proxy.ts` — renova a sessão e protege rotas (antigo middleware).
+
+## Modelo de dados
+
+- `congregacoes` — id = número oficial.
+- `pessoas` — toda pessoa da congregação, **com ou sem login**
+  (`usuario_id` opcional → `auth.users`). `designacao` (publicador/servo/ancião),
+  `pioneiro_regular` | `pioneiro_especial` | `missionario_campo` (excludentes),
+  `funcoes` (secretario, coordenador, superintendente_servico — **só o
+  administrador define**, via SQL), dados do S-21 (sexo, esperança, datas),
+  `ativo` (false = **cadastro desativado**, ex.: mudou-se).
+- `grupos` — grupos de campo, `superintendente_id`.
+- `relatorios` — um por pessoa e mês (`mes` = 1º dia). `tipo_servico` do mês
+  (publicador, pioneiro_auxiliar, pioneiro_regular, pioneiro_especial,
+  missionario_campo), `horas` (de campo), `horas_abono` (LDC, só PR),
+  `estudos`, `participou_ministerio`, `observacoes` (do publicador).
+- `observacoes_registro` — observação **do secretário** por pessoa e mês.
+- Login de uma pessoa: convite por e-mail (`inviteUserByEmail`), a pessoa
+  define a senha em `/definir-senha`. Não há cadastro aberto.
+
+## Regras de domínio
+
+- **Papéis e acesso**
+  - Secretário: lê e edita tudo da congregação (pessoas, grupos, relatórios).
+  - Comissão de serviço (secretário, coordenador, SS): lê registros de todos.
+  - Superintendente de grupo (SG): lê o próprio grupo.
+  - Publicador: envia e vê o próprio relatório/registro; não edita registro.
+  - Um secretário, um coordenador e um SS ativos por congregação; todos anciãos.
+    Ancião e servo ministerial são homens.
+- **Meses e prazos**
+  - Telas abrem no **último mês fechado**; o publicador envia o mês anterior ou o atual.
+  - Mês em andamento sem relatório = "Em aberto" (cinza); mês fechado =
+    "Pendente" (âmbar); ano de serviço encerrado = "Não enviado" (cinza).
+  - **Ano de serviço**: setembro a agosto; identificado pelo ano de início e
+    exibido como "2026–2027".
+  - Relatórios **não são excluídos** (o secretário só edita).
+- **Horas e pioneiros**
+  - Pioneiros (PR, PA, PE, MC) relatam horas; os demais marcam "Participou".
+  - PA é marcado no relatório de cada mês; PR/PE/MC vêm do cadastro.
+  - **Abono (LDC)**: só PR; conta no total até completar **55 h no mês**
+    (o limite só restringe o abono); o valor registrado é sempre preservado.
+    Soma com LDC aparece **só nos Registros**; a Visão Congregacional usa só
+    horas de campo.
+  - Meta do PR: **600 h/ano**; média necessária = faltam ÷ meses ainda
+    relatáveis (a partir do último mês fechado, sem relatório).
+- **Situação do publicador**
+  - "Inativo" é **calculado**: não PR/PE/MC, sem participação nos últimos 7
+    meses fechados (e com cadastro há 7+ meses). Não altera o cadastro.
+  - "Desativado" = cadastro com `ativo = false`. São conceitos diferentes.
+- **Observações**
+  - Do publicador: o secretário vê; a pessoa vê as suas só nos meses como pioneiro.
+  - Do secretário (registro oficial): comissão e SG veem; o publicador não.
+- **Exibição**
+  - Congregação com um só grupo: o grupo aparece como "Grupo <congregação>".
+  - Datas na UI: dd/mm/aaaa (campo próprio com calendário em português; o
+    input nativo segue o idioma do navegador).
+
+## S-21 (Registro de Publicador de Congregação)
+
+- Modelo oficial em `lib/s21/S-21_T.pdf` (não alterar); uma página = um ano.
+- O PDF tem `/AcroForm /Fields` vazio: o gerador registra os campos de texto
+  na memória e **desenha** as marcas das caixas (a aparência original fica
+  deslocada ao achatar). Mapeamento dos campos documentado em `lib/s21/gerar.ts`.
+- Horas = só de campo; abono vai nas observações como "28h LDC" (só no PDF),
+  junto da observação do secretário.
+
+## Como testar
+
+- `npx tsc --noEmit`, `npx eslint`, `npx next build`.
+- No Windows o `npm run dev` às vezes não percebe arquivos alterados (inclusive
+  CSS); se algo parecer antigo, reinicie-o. Para conferir telas sem depender
+  dele: `npx next build` e a configuração **baruk-producao** de
+  `.claude/launch.json` (porta 3005).
+- Usuários de teste existem para cada papel (secretário, superintendente,
+  pioneiro, publicador); peça as credenciais ao usuário — não as grave no repo.
+- Não salvar dados nem enviar e-mails em testes sem o usuário pedir.
+
+## Exportação e importação (CSV e JSON)
+
+- **CSV** (planilha): uma linha por pessoa e mês com relatório ou observação do
+  secretário. Feito para o Excel em português: UTF-8 com BOM, `;`, CRLF; ano e
+  mês em colunas numéricas. Textos iniciados por `= + - @` ganham `'` na frente
+  (contra injeção de fórmula); o importador o remove.
+- **JSON** (`formato: "baruk-registros"`, `versao`): migração entre instalações
+  do Baruk. Leva cadastro (dados do S-21), relatórios e observações do
+  secretário; não leva login, funções nem ids de grupo (só o nome).
+  Mudança incompatível → incrementar `VERSAO` em `lib/exportacao/json.ts`.
+- **Importação** (`/secretario/registros/importar`, só o secretário): o
+  navegador lê o arquivo (`lib/importacao`), mostra a prévia e chama a RPC
+  `importar_registros` (migração 014) — transação única, com RLS; sem passar
+  por Server Action (limite de 1 MB). Regras:
+  - pessoa do arquivo → mesma pessoa pelo id (mesma instalação), por nome +
+    nascimento ou só pelo nome (marcado "confira"); ou cadastro novo;
+  - mês já registrado é **mantido**, salvo se o secretário marcar "Substituir";
+    nada é excluído;
+  - publicador com horas (antes de nov/2023) vira "Participou", sem horas;
+    LDC fora de PR é ignorado (avisos na prévia);
+  - na pessoa existente, o JSON só completa sexo e datas em branco;
+  - tudo que é gravado leva `importacao_id` (tabela `importacoes`).
