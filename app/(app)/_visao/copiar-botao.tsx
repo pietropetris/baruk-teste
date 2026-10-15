@@ -8,8 +8,8 @@ export function CopiarBotao({
   rotulo,
   claro,
 }: {
-  /** Apenas o número a copiar, sem formatação. */
-  valor: number;
+  /** O que copiar: um número (sem formatação) ou um texto. */
+  valor: number | string;
   rotulo: string;
   /** Use em fundos escuros (cartão em destaque). */
   claro?: boolean;

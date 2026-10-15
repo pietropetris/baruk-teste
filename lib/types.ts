@@ -135,3 +135,26 @@ export type Relatorio = {
   observacoes: string | null;
   enviado_em: string;
 };
+
+/** Telefone, endereço e contato de emergência (só o secretário lê e edita). */
+export type Contato = {
+  telefone: string | null;
+  cep: string | null;
+  logradouro: string | null;
+  numero: string | null;
+  complemento: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  uf: string | null;
+  /** Última alteração do endereço (preenchida pelo banco). */
+  endereco_atualizado_em: string | null;
+  emergencia_nome: string | null;
+  emergencia_telefone: string | null;
+  emergencia_parentesco: string | null;
+  emergencia_testemunha: boolean;
+};
+
+export const UFS = [
+  "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA",
+  "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
+] as const;

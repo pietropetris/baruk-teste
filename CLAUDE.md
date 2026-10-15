@@ -26,7 +26,7 @@ Pendências e decisões em aberto: [docs/roadmap.md](docs/roadmap.md).
 - **Migrações**: `supabase/migrations/NNN_nome.sql`, numeradas, idempotentes e
   em transação. O usuário as executa **manualmente** no SQL Editor do Supabase.
   Após cada migração, atualize `supabase/schema.sql` (estado completo, para banco
-  novo). Última: **014**.
+  novo). Última: **015**.
 - Páginas com dados do usuário: componente async dentro de `<Suspense>`
   (exigência do `cacheComponents`); `params`/`searchParams` são Promises.
   Hooks como `usePathname` também precisam de `<Suspense>`.
@@ -51,7 +51,8 @@ Pendências e decisões em aberto: [docs/roadmap.md](docs/roadmap.md).
 - `lib/` — `permissoes.ts` (regras de acesso), `pessoa.ts` (pessoa logada),
   `mes.ts` (meses e ano de serviço), `registro.ts` (metas do PR e métricas),
   `abono.ts` (LDC), `types.ts`, `s21/` (modelo PDF + gerador),
-  `exportacao/` (dados comuns, CSV e JSON das exportações), `importacao/`
+  `exportacao/` (dados comuns, CSV e JSON das exportações), `contatos/`
+  (lista de contatos e seus PDF/CSV/Word; `zip.ts` monta o .docx), `importacao/`
   (leitores de JSON e CSV, casamento de pessoas),
   `supabase/` (clientes; `admin.ts` usa a chave secreta, só no servidor).
 - `proxy.ts` — renova a sessão e protege rotas (antigo middleware).
@@ -65,6 +66,11 @@ Pendências e decisões em aberto: [docs/roadmap.md](docs/roadmap.md).
   `funcoes` (secretario, coordenador, superintendente_servico — **só o
   administrador define**, via SQL), dados do S-21 (sexo, esperança, datas),
   `ativo` (false = **cadastro desativado**, ex.: mudou-se).
+- `contatos` — telefone, endereço (com `endereco_atualizado_em`, preenchido
+  pelo banco) e contato de emergência; um por pessoa, **só o secretário** lê e
+  edita. Não aparece nos registros nem nas exportações dos registros; tem a
+  própria Lista de contatos (`secretario/pessoas/contatos`: cópia por pessoa
+  ou várias, exportação em PDF, CSV e Word, com ou sem emergência).
 - `grupos` — grupos de campo, `superintendente_id`.
 - `relatorios` — um por pessoa e mês (`mes` = 1º dia). `tipo_servico` do mês
   (publicador, pioneiro_auxiliar, pioneiro_regular, pioneiro_especial,

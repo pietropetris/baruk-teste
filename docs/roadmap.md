@@ -17,6 +17,9 @@ Atualizado em 15/10/2026. Regras e convenções em vigor: [CLAUDE.md](../CLAUDE.
 - Campos do S-21 no cadastro e exportação dos registros: S-21 em PDF, CSV
   (Excel) e JSON (migração entre instalações) — uma pessoa ou várias,
   período em anos de serviço.
+- Telefone, endereço (com data da última alteração) e contato de emergência
+  na ficha da pessoa e Lista de contatos (cópia e exportação em PDF, CSV e
+  Word), só para o secretário.
 - Importação de registros (JSON do Baruk e CSV) com prévia, casamento de
   pessoas e conflitos; gravação numa transação, com rastro em `importacoes`.
 
@@ -55,6 +58,9 @@ Atualizado em 15/10/2026. Regras e convenções em vigor: [CLAUDE.md](../CLAUDE.
 - **Janela de "Participações"** — só meses fechados (o mês em andamento não
   conta). Incluir o mês atual quando já enviado?
 - **PR que começa no meio do ano** — requisito de 600 h integral ou proporcional?
+- **Contatos para o SG e na exportação** — hoje só o secretário vê telefone,
+  endereço e contato de emergência; o SG precisaria deles? Levar no JSON de
+  migração? Preencher o endereço pelo CEP (serviço externo, ex.: ViaCEP)?
 - **Desfazer uma importação** — os dados guardam `importacao_id`; falta a
   tela (e decidir o que fazer com meses editados depois).
 - **Corrigir mês antigo de quem hoje é PR** — confirmar que o comportamento atual

@@ -5,11 +5,12 @@ import { notFound } from "next/navigation";
 import { ChevronLeft, ClipboardPen } from "lucide-react";
 import { exigirSecretario } from "@/lib/permissoes";
 import { nomeDoGrupo } from "@/lib/grupos";
-import { anoDeServico, formatarDataHora, ultimoMesFechado } from "@/lib/mes";
+import { anoDeServico, formatarData, formatarDataHora, tempoDecorrido, ultimoMesFechado } from "@/lib/mes";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { Grupo } from "@/lib/types";
+import type { Contato, Grupo } from "@/lib/types";
 import { PessoaForm, type PessoaEditavel } from "../pessoa-form";
 import { AcessoApp, type EstadoAcesso } from "../acesso-app";
+import { ContatoForm } from "../contato-form";
 
 export const metadata: Metadata = { title: "Editar cadastro" };
 
@@ -40,7 +41,7 @@ async function Edicao({ id }: { id: string }) {
   if (!UUID.test(id)) notFound();
   const { supabase, pessoa: secretario } = await exigirSecretario();
 
-  const [pessoaRes, gruposRes] = await Promise.all([
+  const [pessoaRes, gruposRes, contatoRes, membrosRes] = await Promise.all([
     supabase
       .from("pessoas")
       .select(
@@ -55,11 +56,41 @@ async function Edicao({ id }: { id: string }) {
       .eq("congregacao_id", secretario.congregacao_id)
       .order("nome")
       .overrideTypes<Pick<Grupo, "id" | "nome">[], { merge: false }>(),
+    supabase
+      .from("contatos")
+      .select(
+        "telefone, cep, logradouro, numero, complemento, bairro, cidade, uf, endereco_atualizado_em, emergencia_nome, emergencia_telefone, emergencia_parentesco, emergencia_testemunha",
+      )
+      .eq("pessoa_id", id)
+      .maybeSingle<Contato>(),
+    // Para escolher o contato de emergência entre as pessoas da congregação.
+    supabase
+      .from("pessoas")
+      .select("id, nome, contatos(telefone)")
+      .eq("congregacao_id", secretario.congregacao_id)
+      .eq("ativo", true)
+      .neq("id", id)
+      .order("nome")
+      .overrideTypes<
+        { id: string; nome: string; contatos: { telefone: string | null } | null }[],
+        { merge: false }
+      >(),
   ]);
 
   if (pessoaRes.error) throw new Error(`Erro ao carregar cadastro: ${pessoaRes.error.message}`);
   const pessoa = pessoaRes.data;
   if (!pessoa) notFound();
+
+  if (contatoRes.error) console.error("Erro ao carregar contatos:", contatoRes.error);
+  const contato = contatoRes.data;
+  const alteracao = contato?.endereco_atualizado_em;
+
+  if (membrosRes.error) console.error("Erro ao carregar pessoas:", membrosRes.error);
+  const membros = (membrosRes.data ?? []).map((m) => ({
+    id: m.id,
+    nome: m.nome,
+    telefone: m.contatos?.telefone ?? null,
+  }));
 
   const grupos = gruposRes.data ?? [];
   const estado = await estadoDoAcesso(pessoa.usuario_id);
@@ -81,6 +112,15 @@ async function Edicao({ id }: { id: string }) {
             id: g.id,
             nome: nomeDoGrupo(g.nome, grupos.length, secretario.congregacao?.nome),
           }))}
+        />
+      </section>
+
+      <section className="card p-5 sm:p-6">
+        <ContatoForm
+          pessoaId={pessoa.id}
+          contato={contato}
+          membros={membros}
+          ultimaAlteracao={alteracao ? `${formatarData(alteracao)} – ${tempoDecorrido(alteracao)}` : null}
         />
       </section>
 

@@ -29,7 +29,7 @@ export const CABECALHO = [
  * frente para o Excel não os executar como fórmula (injeção de CSV); o
  * importador (lib/importacao/csv.ts) o remove.
  */
-function campo(valor: string | number): string {
+export function campo(valor: string | number): string {
   if (typeof valor === "number") return String(valor);
   let texto = valor;
   if (/^[=+\-@\t\r]/.test(texto)) texto = `'${texto}`;

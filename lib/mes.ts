@@ -87,3 +87,24 @@ export function formatarDataHora(iso: string): string {
     timeZone: FUSO,
   }).format(new Date(iso));
 }
+
+/** "2026-04-15T13:00:00Z" → "15/04/2026" (horário de Brasília). */
+export function formatarData(iso: string): string {
+  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: FUSO }).format(new Date(iso));
+}
+
+/** Tempo desde a data: "hoje", "ontem", "12 dias atrás", "6 meses atrás", "2 anos atrás". */
+export function tempoDecorrido(iso: string, agora: Date = new Date()): string {
+  const dia = (d: Date) =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  const [a1, m1, d1] = dia(new Date(iso)).split("-").map(Number);
+  const [a2, m2, d2] = dia(agora).split("-").map(Number);
+  const dias = Math.round((Date.UTC(a2, m2 - 1, d2) - Date.UTC(a1, m1 - 1, d1)) / 86_400_000);
+  if (dias <= 0) return "hoje";
+  if (dias === 1) return "ontem";
+  const meses = (a2 - a1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0);
+  if (meses < 1) return `${dias} dias atrás`;
+  if (meses < 12) return meses === 1 ? "1 mês atrás" : `${meses} meses atrás`;
+  const anos = Math.floor(meses / 12);
+  return anos === 1 ? "1 ano atrás" : `${anos} anos atrás`;
+}
