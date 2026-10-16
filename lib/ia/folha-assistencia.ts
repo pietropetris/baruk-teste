@@ -1,28 +1,21 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { configIA } from "./config";
+import { ErroIA, gerarObjetoComImagem, type TipoImagem } from "./provedor";
 
 // Leitura da foto da folha "Relatório de Assistência às Reuniões" (S-3-T) com
-// IA. Módulo opcional: só existe com ANTHROPIC_API_KEY configurada. A foto vai
-// para a API da Anthropic e não é guardada; nada é salvo sem conferência.
+// IA. Módulo opcional: só existe com a IA configurada (lib/ia/config.ts). A
+// foto vai para o provedor de IA da instalação e não é guardada; nada é salvo
+// sem conferência.
 //
-// O Haiku lê primeiro (rápido e barato). Se a resposta vier inválida, recusada
-// ou com alguma célula incerta, o Opus lê de novo. Testado com folhas reais:
-// o Haiku acerta quase tudo e marca como incerto o que não tem certeza.
-
-const MODELO_PRINCIPAL = "claude-haiku-5-5";
-const MODELO_RESERVA = "claude-opus-5-5";
-/**
- * Limite por chamada (as leituras levam de 5 a 12 s) e uma nova tentativa só.
- * Pior caso: 2 × 30 s no Haiku + 2 × 30 s no Opus = 2 min, abaixo do limite
- * do navegador (LIMITE_LEITURA_MS em leitura-foto.tsx).
- */
-const TEMPO_POR_CHAMADA_MS = 30_000;
-const NOVAS_TENTATIVAS = 1;
+// O modelo principal lê primeiro; se a resposta vier inválida ou com alguma
+// célula incerta, o modelo de reserva (se houver) lê de novo. Testado com
+// folhas reais no Claude: o Haiku 5.5 acerta quase tudo e marca como incerto o
+// que não tem certeza; o Opus 5.5 relê. Outro provedor ou modelo: rode o mesmo
+// teste das folhas antes de recomendar.
 
 export function leituraIaDisponivel(): boolean {
-  return Boolean(process.env.ANTHROPIC_API_KEY);
+  return configIA() !== null;
 }
 
 const Celula = z.object({
@@ -45,7 +38,7 @@ const Leitura = z.object({
 
 export type CelulaLida = z.infer<typeof Celula>;
 export type LeituraFolha = z.infer<typeof Leitura> & {
-  /** O Opus precisou ler de novo (a primeira leitura teve dúvidas). */
+  /** O modelo de reserva precisou ler de novo (a primeira leitura teve dúvidas). */
   reserva: boolean;
 };
 
@@ -70,79 +63,39 @@ Regras:
 
 export class ErroLeitura extends Error {}
 
-type Tentativa = { leitura: z.infer<typeof Leitura> | null };
-
-async function ler(cliente: Anthropic, modelo: string, imagem: string, tipo: "image/jpeg" | "image/png" | "image/webp"): Promise<Tentativa> {
-  const resposta = await cliente.beta.messages.parse({
-    model: modelo,
-    max_tokens: 16000,
-    system: INSTRUCOES,
-    // Se o modelo recusar por filtro de segurança, a API tenta o modelo
-    // de reserva definido por ela (onde houver; no Haiku, roda sozinho).
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    messages: [
-      {
-        role: "user",
-        content: [
-          { type: "image", source: { type: "base64", media_type: tipo, data: imagem } },
-          { type: "text", text: "Leia esta folha." },
-        ],
-      },
-    ],
-    output_config: { format: betaZodOutputFormat(Leitura) },
-  });
-  if (resposta.stop_reason !== "end_turn") return { leitura: null };
-  return { leitura: resposta.parsed_output ?? null };
-}
-
 const temDuvida = (l: z.infer<typeof Leitura>) =>
   l.semanas.length !== 5 ||
   l.semanas.some((s) => s.meio_semana.tipo === "incerto" || s.fim_semana.tipo === "incerto");
 
 /** Lê a folha; devolve as 5 semanas em ordem, ou lança ErroLeitura. */
-export async function lerFolhaAssistencia(
-  imagem: string,
-  tipo: "image/jpeg" | "image/png" | "image/webp",
-): Promise<LeituraFolha> {
-  const cliente = new Anthropic({ timeout: TEMPO_POR_CHAMADA_MS, maxRetries: NOVAS_TENTATIVAS });
+export async function lerFolhaAssistencia(imagem: string, tipo: TipoImagem): Promise<LeituraFolha> {
+  const config = configIA();
+  if (!config) throw new ErroLeitura("A leitura por IA não está configurada.");
+
+  const pedido = (modelo: string) =>
+    gerarObjetoComImagem(config, { modelo, instrucoes: INSTRUCOES, imagem, tipo, texto: "Leia esta folha.", esquema: Leitura });
+
   try {
-    let { leitura } = await ler(cliente, MODELO_PRINCIPAL, imagem, tipo);
+    let leitura = await pedido(config.modeloPrincipal);
     let reserva = false;
-    if (!leitura || temDuvida(leitura)) {
-      const segunda = await ler(cliente, MODELO_RESERVA, imagem, tipo);
-      if (segunda.leitura) {
-        leitura = segunda.leitura;
+    if (config.modeloReserva && (!leitura || temDuvida(leitura))) {
+      const segunda = await pedido(config.modeloReserva);
+      if (segunda) {
+        leitura = segunda;
         reserva = true;
       }
     }
     if (!leitura) throw new ErroLeitura("Não foi possível ler a folha. Tente uma foto mais nítida.");
 
     // Garante as 5 semanas, em ordem (o que faltar fica vazio).
+    const lida = leitura;
     const vazia: CelulaLida = { tipo: "vazio", valor: null, lido: "" };
     const semanas = [1, 2, 3, 4, 5].map(
-      (n) => leitura.semanas.find((s) => s.semana === n) ?? { semana: n, meio_semana: vazia, fim_semana: vazia },
+      (n) => lida.semanas.find((s) => s.semana === n) ?? { semana: n, meio_semana: vazia, fim_semana: vazia },
     );
-    return { ...leitura, semanas, reserva };
+    return { ...lida, semanas, reserva };
   } catch (e) {
-    if (e instanceof ErroLeitura) throw e;
-    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
-      throw new ErroLeitura("A chave da IA não foi aceita. Confira ANTHROPIC_API_KEY.");
-    }
-    if (e instanceof Anthropic.APIConnectionTimeoutError) {
-      throw new ErroLeitura("A leitura demorou demais. Tente de novo.");
-    }
-    if (e instanceof Anthropic.RateLimitError) {
-      throw new ErroLeitura("Limite de uso da IA atingido. Tente de novo em alguns minutos.");
-    }
-    if (e instanceof Anthropic.BadRequestError) {
-      console.error("Leitura da folha recusada pela API:", e.message);
-      throw new ErroLeitura("A IA não aceitou esta imagem. Tente outra foto.");
-    }
-    if (e instanceof Anthropic.APIError) {
-      console.error("Erro da API na leitura da folha:", e.status, e.message);
-      throw new ErroLeitura("O serviço de IA está indisponível agora. Tente de novo mais tarde.");
-    }
+    if (e instanceof ErroIA) throw new ErroLeitura(e.message);
     throw e;
   }
 }

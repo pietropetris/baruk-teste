@@ -16,7 +16,7 @@ const LADO_MAXIMO = 1568;
 const NOTA_SEM_REUNIAO = "Não houve reunião";
 /**
  * Tempo máximo de espera pela leitura no navegador. Acima do pior caso do
- * servidor (2 min, em lib/ia/folha-assistencia.ts), para nunca girar sem fim.
+ * servidor (2 min, em lib/ia/provedor.ts), para nunca girar sem fim.
  */
 const LIMITE_LEITURA_MS = 150_000;
 

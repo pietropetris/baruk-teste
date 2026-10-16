@@ -69,6 +69,11 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
 - **Nada de dados reais no repositório** (nomes, telefones, exportações,
   backups), nem credenciais, nem formulários oficiais novos (S-88 etc.) —
   o repositório será público.
+- **IA só pela camada `lib/ia/`**: nenhum módulo chama a biblioteca de um
+  provedor de IA diretamente. `lib/ia/provedor.ts` atende Claude (biblioteca
+  oficial da Anthropic) e OpenAI, Gemini ou serviços compatíveis (AI SDK,
+  pacote `ai`); `lib/ia/config.ts` decide provedor e modelos pelas variáveis
+  de ambiente (`.env.example`). Sem configuração válida, a IA fica desligada.
 - **SQL portável**: migrações em SQL do Postgres, sem depender de recursos
   pagos do Supabase; o que for específico do Supabase (Auth, `auth.uid()`)
   fica concentrado nas funções de permissão.
@@ -92,8 +97,9 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   `abono.ts` (LDC), `types.ts`, `s21/` (modelo PDF + gerador),
   `exportacao/` (dados comuns, CSV e JSON das exportações), `contatos/`
   (lista de contatos e seus PDF/CSV/Word; `zip.ts` monta o .docx), `importacao/`
-  (leitores de JSON e CSV, casamento de pessoas), `ia/` (módulos opcionais de IA,
-  só no servidor: `folha-assistencia.ts`),
+  (leitores de JSON e CSV, casamento de pessoas), `ia/` (IA opcional, só no servidor:
+  `config.ts` lê o provedor e os modelos do ambiente, `provedor.ts` é a camada
+  única de chamada, `folha-assistencia.ts` a leitura da folha),
   `supabase/` (clientes; `admin.ts` usa a chave secreta, só no servidor).
 - `proxy.ts` — renova a sessão e protege rotas (antigo middleware).
 - Backup: modelo da rotina diária em `docs/backup/` (GitHub Actions num
@@ -224,11 +230,12 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
 - Média = assistência total ÷ reuniões realizadas, arredondada (`lib/assistencia.ts`).
   A **média anual** soma todas as reuniões do ano de serviço (não é média das
   médias mensais).
-- **Leitura da foto da folha (IA, opcional)**: com `ANTHROPIC_API_KEY`, aparece
+- **Leitura da foto da folha (IA, opcional)**: com a IA configurada, aparece
   "Ler foto da folha" (folha S-3-T). O navegador reduz a foto (lado maior
   1568 px, JPEG) e a Server Action `lerFotoAssistencia` chama
-  `lib/ia/folha-assistencia.ts`: **Claude Haiku 5.5** lê; se a resposta vier
-  inválida, recusada ou com célula incerta, **Claude Opus 5.5** lê de novo.
+  `lib/ia/folha-assistencia.ts`: o modelo principal lê (padrão **Claude Haiku
+  5.5**); se a resposta vier inválida, recusada ou com célula incerta, o de
+  reserva lê de novo (padrão **Claude Opus 5.5**).
   Saída estruturada (zod): por célula número, sem reunião, vazio ou incerto.
   O painel de conferência preenche só as semanas vazias e pergunta antes de
   substituir valores diferentes; avisa se o mês da folha não bate. Nada é

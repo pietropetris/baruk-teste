@@ -31,6 +31,9 @@ princípios do projeto: [decisoes.md](decisoes.md).
   e do ano de serviço, resumo anual como no S-88.
 - Leitura da foto da folha de assistência (S-3-T) por IA, módulo opcional:
   Haiku 5.5 com Opus 5.5 de reserva, conferência antes de salvar.
+- Camada de provedor de IA (`lib/ia/`): Claude pela biblioteca oficial;
+  OpenAI, Gemini e serviços compatíveis pela AI SDK, escolhidos por variáveis
+  de ambiente.
 - Importação de registros (JSON do Baruk e CSV) com prévia, casamento de
   pessoas e conflitos; gravação numa transação, com rastro em `importacoes`.
 
@@ -39,6 +42,17 @@ princípios do projeto: [decisoes.md](decisoes.md).
 - [ ] **Testar a restauração do backup** num projeto descartável (o backup
       diário já roda: GitHub Actions num repositório privado → Google Drive,
       30 dias; ver [backup/LEIAME.md](backup/LEIAME.md)).
+- [ ] **Testar a leitura da folha com OpenAI e Gemini** (e um modelo aberto)
+      usando o teste das 4 folhas; anotar acertos e custo de cada um. Hoje só
+      o Claude foi testado.
+- [ ] **Teste padrão da IA no projeto**: transformar o teste das folhas num
+      script do repositório que roda com fotos guardadas **fora** dele.
+- [ ] **Página "Recursos opcionais"** na área do secretário: o que existe (IA,
+      e depois notificações, WhatsApp…), se está ligado e o que falta.
+- [ ] **IA aberta ou gratuita como opção**: modelos abertos num computador da
+      congregação (Ollama) ou serviços baratos (OpenRouter, Groq); pesar a
+      qualidade com letra à mão e o uso dos dados para treino nos planos
+      gratuitos.
 - [ ] **Relatórios permanentes no banco** — remover a policy `relatorios_delete`
       (o app já não oferece excluir).
 - [ ] **Painel de administrador** — o coordenador define secretário, SS e outras
