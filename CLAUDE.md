@@ -95,6 +95,9 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   (leitores de JSON e CSV, casamento de pessoas),
   `supabase/` (clientes; `admin.ts` usa a chave secreta, só no servidor).
 - `proxy.ts` — renova a sessão e protege rotas (antigo middleware).
+- Backup: modelo da rotina diária em `docs/backup/` (GitHub Actions num
+  repositório **privado** separado → Google Drive); nunca ativar no repositório
+  do Baruk, que será público.
 - Logo: `app/logo-pena.tsx` (desenho em `scripts/icones/pena.svg`). Favicon
   (`app/icon.svg`, `app/favicon.ico`), ícone do iPhone (`app/apple-icon.png`)
   e do manifesto (`public/icones/`) são gerados por

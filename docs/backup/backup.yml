@@ -1,0 +1,72 @@
+# Modelo da rotina de backup do Baruk (GitHub Actions).
+#
+# NÃO usar neste repositório (que será público): copie este arquivo para
+# .github/workflows/backup.yml de um repositório PRIVADO, só de backup.
+# Passo a passo e restauração: docs/backup/LEIAME.md.
+#
+# Todo dia copia o banco (estrutura, dados e logins), compacta num .7z com
+# senha e envia para uma pasta do Google Drive, guardando 30 dias.
+#
+# Segredos do repositório (Settings → Secrets and variables → Actions):
+#   SUPABASE_DB_URL  endereço do Session pooler do banco, com a senha
+#   BACKUP_SENHA     senha do arquivo .7z (guarde fora do PC!)
+#   RCLONE_CONF      configuração do rclone com o acesso ao Google Drive
+
+name: Backup do Baruk
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # todo dia às 03:00 de Brasília (06:00 UTC)
+  workflow_dispatch: # botão "Run workflow" para rodar na hora
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    # Versão fixa do sistema: evita surpresas quando o GitHub troca o "latest".
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PASTA_DRIVE: gdrive:Baruk/backups
+      DIAS_GUARDADOS: 30
+    steps:
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Copiar o banco
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          mkdir backup
+          # Estrutura (tabelas, funções, RLS), dados (inclui os logins em
+          # auth.users) e papéis do banco.
+          supabase db dump --db-url "$DB_URL" -f backup/estrutura.sql
+          supabase db dump --db-url "$DB_URL" --data-only -f backup/dados.sql
+          supabase db dump --db-url "$DB_URL" --role-only -f backup/papeis.sql
+          ls -l backup
+
+      - name: Compactar com senha
+        env:
+          SENHA: ${{ secrets.BACKUP_SENHA }}
+        run: |
+          command -v 7z || sudo apt-get install -y p7zip-full
+          nome="baruk-$(TZ=America/Sao_Paulo date +%Y-%m-%d_%H%M).7z"
+          # -mhe=on também esconde os nomes dos arquivos sem a senha.
+          7z a -t7z -mhe=on -p"$SENHA" "$nome" ./backup/*.sql > /dev/null
+          echo "ARQUIVO=$nome" >> "$GITHUB_ENV"
+          rm -rf backup
+
+      - name: Enviar para o Google Drive
+        env:
+          RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
+        run: |
+          sudo apt-get install -y rclone > /dev/null
+          mkdir -p ~/.config/rclone
+          printf '%s\n' "$RCLONE_CONF" > ~/.config/rclone/rclone.conf
+          rclone copy "$ARQUIVO" "$PASTA_DRIVE"
+          # Apaga as cópias mais antigas que o prazo.
+          rclone delete "$PASTA_DRIVE" --min-age "${DIAS_GUARDADOS}d"
+          echo "Cópias no Drive:"
+          rclone lsl "$PASTA_DRIVE" | sort -k2,3 | tail -n 5

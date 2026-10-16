@@ -15,6 +15,8 @@ princípios do projeto: [decisoes.md](decisoes.md).
 - Registros de Publicador: lista com métricas (participações, horas e médias,
   inativo calculado), ficha anual, edição por mês e "Editar todos",
   observações do secretário, metas do pioneiro regular.
+- Backup diário do banco (estrutura, dados e logins) num .7z com senha no
+  Google Drive, por GitHub Actions num repositório privado (16/10/2026).
 - Migrações aplicadas pela Supabase CLI (`db push`), a partir da base 000;
   a base foi testada num projeto vazio em 16/10/2026 (cria tabelas, funções
   e RLS sem erros). Para aplicar num projeto que não é o ligado à CLI:
@@ -32,6 +34,9 @@ princípios do projeto: [decisoes.md](decisoes.md).
 
 ## Próximos passos
 
+- [ ] **Testar a restauração do backup** num projeto descartável (o backup
+      diário já roda: GitHub Actions num repositório privado → Google Drive,
+      30 dias; ver [backup/LEIAME.md](backup/LEIAME.md)).
 - [ ] **Relatórios permanentes no banco** — remover a policy `relatorios_delete`
       (o app já não oferece excluir).
 - [ ] **Painel de administrador** — o coordenador define secretário, SS e outras
