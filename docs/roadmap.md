@@ -29,6 +29,8 @@ princípios do projeto: [decisoes.md](decisoes.md).
   Word), só para o secretário.
 - Aba Reuniões: assistência por semana (meio e fim de semana), médias do mês
   e do ano de serviço, resumo anual como no S-88.
+- Leitura da foto da folha de assistência (S-3-T) por IA, módulo opcional:
+  Haiku 5.5 com Opus 5.5 de reserva, conferência antes de salvar.
 - Importação de registros (JSON do Baruk e CSV) com prévia, casamento de
   pessoas e conflitos; gravação numa transação, com rastro em `importacoes`.
 

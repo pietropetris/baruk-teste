@@ -20,6 +20,7 @@ import {
   rotuloMes,
   rotuloMesTitulo,
 } from "@/lib/mes";
+import { leituraIaDisponivel } from "@/lib/ia/folha-assistencia";
 import { exigirSecretario } from "@/lib/permissoes";
 import { CopiarBotao } from "../../_visao/copiar-botao";
 import { FormAssistencia } from "./form-assistencia";
@@ -136,6 +137,7 @@ async function Conteudo({ mesParam }: { mesParam: string | string[] | undefined 
           mes={mes}
           rotuloMes={rotuloMesTitulo(mes)}
           lancadas={lista.filter((a) => a.mes === mes)}
+          leituraIa={leituraIaDisponivel()}
         />
       </section>
 

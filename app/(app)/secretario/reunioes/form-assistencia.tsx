@@ -3,7 +3,9 @@
 import { useActionState, useState } from "react";
 import { CircleAlert, CircleCheck, Hash, LoaderCircle, PencilLine, Save, StickyNote } from "lucide-react";
 import { REUNIOES, resumir, SEMANAS, type Assistencia, type Reuniao } from "@/lib/assistencia";
+import type { LeituraFolha } from "@/lib/ia/folha-assistencia";
 import { salvarAssistencias, type AssistenciaState, type Celula, type ValoresMes } from "./actions";
+import { analisar, BotaoLerFoto, PainelLeitura } from "./leitura-foto";
 
 const inicial: AssistenciaState = { status: "idle" };
 
@@ -26,23 +28,32 @@ function valoresIniciais(lancadas: Assistencia[]): ValoresMes {
  * por uma nota (não houve reunião, ex.: "Semana do congresso").
  * Mês sem lançamentos abre editável ("Salvar mês"); com lançamentos, abre só
  * para leitura, com "Editar assistência".
+ * Com a IA configurada (`leituraIa`), "Ler foto da folha" preenche os campos
+ * a partir da foto da folha S-3-T, depois de uma conferência.
  */
 export function FormAssistencia({
   mes,
   rotuloMes,
   lancadas,
+  leituraIa,
 }: {
   mes: string;
   rotuloMes: string;
   lancadas: Assistencia[];
+  /** Módulo de IA configurado: mostra "Ler foto da folha". */
+  leituraIa: boolean;
 }) {
   const [valores, setValores] = useState<ValoresMes>(() => valoresIniciais(lancadas));
   const [editando, setEditando] = useState(lancadas.length === 0);
+  const [leitura, setLeitura] = useState<LeituraFolha | null>(null);
+  // Campos preenchidos pela leitura, destacados até serem editados ou salvos.
+  const [lidas, setLidas] = useState<Set<string>>(new Set());
   const [estado, salvar, salvando] = useActionState(async (prev: AssistenciaState, fd: FormData) => {
     const r = await salvarAssistencias(prev, fd);
     // Em erro, mantém o que foi digitado (o React limpa o formulário após o envio).
     if (r.valores) setValores(r.valores);
     if (r.status === "sucesso") {
+      setLidas(new Set());
       // Volta para leitura, a não ser que o mês tenha ficado sem nenhum lançamento.
       const preenchido = [...fd.entries()].some(([k, v]) => k.startsWith("valor_") && String(v).trim() !== "");
       setEditando(!preenchido);
@@ -52,11 +63,36 @@ export function FormAssistencia({
 
   function cancelar() {
     setValores(valoresIniciais(lancadas));
+    setLidas(new Set());
     setEditando(false);
   }
 
   function alterar(chave: keyof ValoresMes, celula: Celula) {
     setValores((v) => ({ ...v, [chave]: celula }));
+    setLidas((l) => {
+      if (!l.has(chave)) return l;
+      const nova = new Set(l);
+      nova.delete(chave);
+      return nova;
+    });
+  }
+
+  const analise = leitura ? analisar(leitura, valores) : null;
+
+  function preencher(substituir: Set<keyof ValoresMes>) {
+    if (!analise) return;
+    const novas = [
+      ...analise.preencher,
+      ...analise.divergencias.filter((d) => substituir.has(d.chave)).map((d) => ({ chave: d.chave, celula: d.lida })),
+    ];
+    setValores((v) => {
+      const nv = { ...v };
+      for (const { chave, celula } of novas) nv[chave] = celula;
+      return nv;
+    });
+    setLidas(new Set(novas.map((n) => n.chave)));
+    setLeitura(null);
+    setEditando(true);
   }
 
   // Resumo ao vivo do que está no formulário.
@@ -72,6 +108,15 @@ export function FormAssistencia({
   return (
     <form action={salvar} className="card overflow-hidden">
       <input type="hidden" name="mes" value={mes} />
+      {leitura && analise && (
+        <PainelLeitura
+          leitura={leitura}
+          analise={analise}
+          nomeMes={rotuloMes.split(" ")[0].toLowerCase()}
+          onPreencher={preencher}
+          onDescartar={() => setLeitura(null)}
+        />
+      )}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -99,6 +144,7 @@ export function FormAssistencia({
                           chave={chave}
                           rotulo={`${r.rotulo}, semana ${semana}`}
                           celula={valores[chave]}
+                          lida={lidas.has(chave)}
                           onChange={(c) => alterar(chave, c)}
                         />
                       ) : (
@@ -155,6 +201,7 @@ export function FormAssistencia({
             Editar assistência
           </button>
         )}
+        {leituraIa && <BotaoLerFoto onLida={setLeitura} desativado={salvando} />}
         {estado.status !== "idle" && estado.mensagem && (
           <p
             role={estado.status === "erro" ? "alert" : "status"}
@@ -196,11 +243,14 @@ function CampoSemana({
   chave,
   rotulo,
   celula,
+  lida,
   onChange,
 }: {
   chave: string;
   rotulo: string;
   celula: Celula;
+  /** Preenchido pela leitura da foto: destacado até ser editado ou salvo. */
+  lida?: boolean;
   onChange: (c: Celula) => void;
 }) {
   const nota = celula.modo === "nota";
@@ -215,9 +265,9 @@ function CampoSemana({
         inputMode={nota ? "text" : "numeric"}
         maxLength={nota ? 100 : 4}
         placeholder={nota ? "Ex.: Semana do congresso" : ""}
-        title={nota && celula.valor ? celula.valor : undefined}
+        title={lida ? "Lido da foto — confira" : nota && celula.valor ? celula.valor : undefined}
         autoComplete="off"
-        className={`input py-2 pr-10 ${nota ? "border-amber-300 bg-amber-50 text-amber-900 placeholder:text-amber-700/50" : "tabular-nums"}`}
+        className={`input py-2 pr-10 ${lida ? "ring-2 ring-primaria-300" : ""} ${nota ? "border-amber-300 bg-amber-50 text-amber-900 placeholder:text-amber-700/50" : "tabular-nums"}`}
       />
       <button
         type="button"

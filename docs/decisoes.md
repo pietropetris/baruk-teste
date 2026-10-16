@@ -69,3 +69,7 @@ distribuição para outras congregações ainda não começou).
 - Para IA e federação, enviar o **mínimo** (de preferência sem nomes) e deixar
   claro ao usuário o que sai da instalação.
 - O repositório nunca recebe dados reais, credenciais nem chaves.
+- **Leitura da folha de assistência por IA** (primeiro módulo de IA): a foto da
+  folha S-3-T vai para a API da Anthropic, com a chave da congregação. A folha
+  só tem totais de assistência (sem nomes); a foto não é guardada no Baruk, e
+  os números só são gravados depois da conferência de quem lançou.

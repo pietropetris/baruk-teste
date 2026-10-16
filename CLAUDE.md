@@ -92,7 +92,8 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   `abono.ts` (LDC), `types.ts`, `s21/` (modelo PDF + gerador),
   `exportacao/` (dados comuns, CSV e JSON das exportações), `contatos/`
   (lista de contatos e seus PDF/CSV/Word; `zip.ts` monta o .docx), `importacao/`
-  (leitores de JSON e CSV, casamento de pessoas),
+  (leitores de JSON e CSV, casamento de pessoas), `ia/` (módulos opcionais de IA,
+  só no servidor: `folha-assistencia.ts`),
   `supabase/` (clientes; `admin.ts` usa a chave secreta, só no servidor).
 - `proxy.ts` — renova a sessão e protege rotas (antigo middleware).
 - Backup: modelo da rotina diária em `docs/backup/` (GitHub Actions num
@@ -182,6 +183,12 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   CSS); se algo parecer antigo, reinicie-o. Para conferir telas sem depender
   dele: `npx next build` e a configuração **baruk-producao** de
   `.claude/launch.json` (porta 3005).
+- **Testes no celular: use a versão de produção** (`baruk-producao`, porta 3005,
+  em `http://<IP do PC>:3005`). No `npm run dev`, o React mede o tempo das
+  respostas do servidor com o relógio do PC; com o relógio do celular
+  diferente, essa medição falha ("Failed to execute measure… negative time
+  stamp") e respostas de Server Actions podem nunca chegar (ex.: a leitura da
+  folha ficava girando). Só acontece em desenvolvimento.
 - Usuários de teste existem para cada papel (secretário, superintendente,
   pioneiro, publicador); peça as credenciais ao usuário — não as grave no repo.
 - Não salvar dados nem enviar e-mails em testes sem o usuário pedir.
@@ -217,6 +224,19 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
 - Média = assistência total ÷ reuniões realizadas, arredondada (`lib/assistencia.ts`).
   A **média anual** soma todas as reuniões do ano de serviço (não é média das
   médias mensais).
+- **Leitura da foto da folha (IA, opcional)**: com `ANTHROPIC_API_KEY`, aparece
+  "Ler foto da folha" (folha S-3-T). O navegador reduz a foto (lado maior
+  1568 px, JPEG) e a Server Action `lerFotoAssistencia` chama
+  `lib/ia/folha-assistencia.ts`: **Claude Haiku 5.5** lê; se a resposta vier
+  inválida, recusada ou com célula incerta, **Claude Opus 5.5** lê de novo.
+  Saída estruturada (zod): por célula número, sem reunião, vazio ou incerto.
+  O painel de conferência preenche só as semanas vazias e pergunta antes de
+  substituir valores diferentes; avisa se o mês da folha não bate. Nada é
+  salvo sem "Salvar mês"; a foto não é guardada. Testado com 4 folhas reais
+  (Haiku: 77/80 células certas, as 3 restantes marcadas como incertas).
+  No celular, menu "Tirar foto" (`capture`) / "Escolher da galeria".
+  Limites de tempo: 30 s por chamada à IA com 1 nova tentativa (pior caso
+  2 min) e 150 s de espera no navegador — nunca fica "Lendo a folha…" sem fim.
 - Topo: médias do **mês escolhido** e do ano de serviço dele; em **setembro**,
   também as do ano que acabou de fechar. Sem `?mes=`, abre no mês atual se já
   tem lançamentos; senão, no último mês lançado.
