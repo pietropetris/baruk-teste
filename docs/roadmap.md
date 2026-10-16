@@ -29,6 +29,9 @@ princípios do projeto: [decisoes.md](decisoes.md).
   Word), só para o secretário.
 - Aba Reuniões: assistência por semana (meio e fim de semana), médias do mês
   e do ano de serviço, resumo anual como no S-88.
+- Notificações opcionais (Web Push e e-mail por SMTP): lembrete do relatório
+  no dia 1 e no dia 5, resumo de pendências ao secretário no dia 5; cada pessoa
+  escolhe quais avisos recebe e a que horas; pg_cron do Supabase de hora em hora.
 - Leitura da foto da folha de assistência (S-3-T) por IA, módulo opcional:
   Haiku 5.5 com Opus 5.5 de reserva, conferência antes de salvar.
 - Camada de provedor de IA (`lib/ia/`): Claude pela biblioteca oficial;
@@ -47,6 +50,10 @@ princípios do projeto: [decisoes.md](decisoes.md).
       o Claude foi testado.
 - [ ] **Teste padrão da IA no projeto**: transformar o teste das folhas num
       script do repositório que roda com fotos guardadas **fora** dele.
+- [ ] **Notificações, próximos passos**: prazo do relatório configurável por
+      congregação (hoje dias 1 e 5 fixos); resumo do SG para o próprio grupo;
+      lembrete de lançar a assistência; aviso dentro do app (sino com avisos)
+      para quem não ativa notificações.
 - [ ] **Página "Recursos opcionais"** na área do secretário: o que existe (IA,
       e depois notificações, WhatsApp…), se está ligado e o que falta.
 - [ ] **IA aberta ou gratuita como opção**: modelos abertos num computador da

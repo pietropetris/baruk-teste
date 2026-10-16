@@ -1,7 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "next/link";
 import {
+  Bell,
   BookOpen,
   Check,
   CircleAlert,
@@ -32,6 +34,8 @@ type Props = {
   participou?: boolean;
   observacoes?: string | null;
   jaEnviado: boolean;
+  /** Notificações disponíveis e ainda não ativadas: convida após o envio. */
+  convidarLembretes?: boolean;
 };
 
 export function RelatorioForm({
@@ -44,6 +48,7 @@ export function RelatorioForm({
   participou,
   observacoes,
   jaEnviado,
+  convidarLembretes,
 }: Props) {
   const [state, formAction, pending] = useActionState(enviarRelatorio, initialState);
   const [auxiliar, setAuxiliar] = useState(auxiliarInicial);
@@ -128,6 +133,16 @@ export function RelatorioForm({
           )}
           {state.mensagem}
         </div>
+      )}
+
+      {state.status === "sucesso" && convidarLembretes && (
+        <Link
+          href="/notificacoes"
+          className="flex items-center gap-2 rounded-lg border border-primaria-100 bg-primaria-50/60 px-3 py-2.5 text-sm text-primaria-800 transition hover:bg-primaria-50"
+        >
+          <Bell className="size-4 shrink-0" />
+          Quer ser lembrado no mês que vem? <span className="font-medium underline">Ativar lembretes</span>
+        </Link>
       )}
 
       <button type="submit" disabled={pending} className="btn-primary w-full sm:w-auto">

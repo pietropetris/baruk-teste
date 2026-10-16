@@ -78,4 +78,9 @@ writeFileSync(
   await png(svgIcone({ arredondado: false, escala: 0.56 }), 512),
 );
 
+// Ícone pequeno da barra de notificações do Android: só a silhueta, branca
+// sobre fundo transparente (o sistema aplica a cor).
+const badge = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><g fill="#fff" transform="translate(51 51) scale(${(410 / VB.lado).toFixed(4)}) translate(${-VB.x} ${-VB.y})">${pena}</g></svg>`;
+writeFileSync(caminho("public/icones/badge-96.png"), await png(badge, 96));
+
 console.log("Ícones gerados.");

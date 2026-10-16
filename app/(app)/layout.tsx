@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { BookUser, ClipboardPen, LogOut, Users, UsersRound } from "lucide-react";
+import { Bell, BookUser, ClipboardPen, LogOut, Users, UsersRound } from "lucide-react";
 import { LogoPena } from "@/app/logo-pena";
 import { NavLink } from "./nav-link";
 import { sair } from "@/app/auth/actions";
 import { getPessoa } from "@/lib/pessoa";
+import { canaisNotificacao } from "@/lib/notificacoes/config";
 import { getAcessos } from "@/lib/permissoes";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -47,6 +48,7 @@ async function NomeCongregacao() {
 async function MenuUsuario() {
   const { pessoa } = await getPessoa();
   const { secretario, superintendente, registros } = await getAcessos();
+  const canais = canaisNotificacao();
 
   // No celular os itens mostram só o ícone (o nome fica para leitores de tela
   // e na dica ao passar o mouse); a partir de "sm" aparece o nome.
@@ -76,6 +78,12 @@ async function MenuUsuario() {
         <NavLink href="/secretario" title="Visão Congregacional">
           <Users className="size-4" />
           <span className="sr-only sm:not-sr-only">Visão Congregacional</span>
+        </NavLink>
+      )}
+      {pessoa && (canais.push || canais.email) && (
+        <NavLink href="/notificacoes" title="Notificações">
+          <Bell className="size-4" />
+          <span className="sr-only">Notificações</span>
         </NavLink>
       )}
       <span className="hidden max-w-40 truncate px-2 text-slate-500 md:inline">

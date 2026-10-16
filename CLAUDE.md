@@ -33,8 +33,8 @@ aberto: [docs/roadmap.md](docs/roadmap.md).
   então não use `begin`/`commit` nas novas. `000_base.sql` é o estado completo
   até a 016 (cria um banco novo); as antigas 002–016 ficam em
   `supabase/migracoes-antigas/`, só como histórico. Após cada migração,
-  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **016**
-  (a próxima é a **017**).
+  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **018**
+  (a próxima é a **019**).
 - Páginas com dados do usuário: componente async dentro de `<Suspense>`
   (exigência do `cacheComponents`); `params`/`searchParams` são Promises.
   Hooks como `usePathname` também precisam de `<Suspense>`.
@@ -100,8 +100,10 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   (leitores de JSON e CSV, casamento de pessoas), `ia/` (IA opcional, só no servidor:
   `config.ts` lê o provedor e os modelos do ambiente, `provedor.ts` é a camada
   única de chamada, `folha-assistencia.ts` a leitura da folha),
+  `notificacoes/` (config dos canais, envio por Web Push e SMTP, lembretes),
   `supabase/` (clientes; `admin.ts` usa a chave secreta, só no servidor).
-- `proxy.ts` — renova a sessão e protege rotas (antigo middleware).
+- `proxy.ts` — renova a sessão e protege rotas (antigo middleware). Ficam fora
+  do login: `/sw.js` e `/api/notificacoes` (protegida pelo próprio segredo).
 - Backup: modelo da rotina diária em `docs/backup/` (GitHub Actions num
   repositório **privado** separado → Google Drive); nunca ativar no repositório
   do Baruk, que será público.
@@ -247,3 +249,34 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
 - Topo: médias do **mês escolhido** e do ano de serviço dele; em **setembro**,
   também as do ano que acabou de fechar. Sem `?mes=`, abre no mês atual se já
   tem lançamentos; senão, no último mês lançado.
+
+## Notificações
+
+- **Opcionais e por escolha da pessoa** (página `/notificacoes`, sino no menu):
+  "Neste aparelho" (Web Push, em cada aparelho) e "por e-mail" (e-mail do
+  login). Desligadas até a pessoa ativar; quem não tem login não recebe.
+  Canais só aparecem se configurados (`lib/notificacoes/config.ts`,
+  `.env.example`): chaves VAPID para push, SMTP para e-mail.
+- **O que vai** (`lib/notificacoes/avisos.ts`): dia 1 — lembrete a quem não
+  enviou o relatório do mês que fechou; dia 5 — último aviso + resumo ao
+  secretário ("6 de 32 ainda não enviaram"). Cada pessoa liga/desliga cada
+  aviso e escolhe a hora (7h–22h, padrão 18h; colunas em
+  `notificacoes_preferencias`, migração 018). Cadastros criados depois do mês
+  não contam. Texto mínimo, sem dados de outras pessoas.
+  `notificacoes_enviadas` impede repetição.
+- **Agendamento**: pg_cron do Supabase (não Vercel) chama `POST
+  /api/notificacoes` **de hora em hora** (minuto 0, UTC) com `Authorization:
+  Bearer NOTIFICACOES_SEGREDO`; a rota envia a quem escolheu aquela hora ou uma
+  anterior e ainda não recebeu (uma execução perdida não perde o aviso). Configurar uma vez no
+  SQL Editor (extensões pg_cron e pg_net ativadas):
+  `select public.agendar_notificacoes('https://<app>/api/notificacoes', '<segredo>');`
+  Teste manual: a mesma chamada com `?dia=1` ou `?dia=5`, `&hora=22` (todos os
+  horários) e, se preciso, `&referencia=AAAA-MM` (mês do relatório; cadastros
+  de teste recentes não contam para meses anteriores). Depois, apague de
+  `notificacoes_enviadas` as linhas do teste, senão os avisos reais daquele mês
+  não saem.
+- Service worker em `public/sw.js` (sem cache, `next.config.ts`); ícone da
+  barra `public/icones/badge-96.png` (gerado por `scripts/icones/gerar.mjs`).
+- Web Push exige **HTTPS**: no celular, teste pelo endereço da Vercel (o
+  `http://<IP>` da rede local não recebe notificações). No iPhone, só com o
+  Baruk instalado na tela de início.

@@ -12,6 +12,7 @@ import {
   rotuloMesTitulo,
 } from "@/lib/mes";
 import { servicoIntegral, SIGLA_SERVICO, type Relatorio } from "@/lib/types";
+import { canaisNotificacao } from "@/lib/notificacoes/config";
 import { RelatorioForm } from "./relatorio-form";
 import { Horas } from "../_visao/horas";
 import { CadastroIndisponivel } from "../_visao/cadastro-indisponivel";
@@ -51,6 +52,18 @@ async function PainelPublicador({
     .overrideTypes<Relatorio[], { merge: false }>();
 
   const relatorios = data ?? [];
+
+  // Convite para ativar os lembretes: só se a instalação tem notificações e a
+  // pessoa ainda não ativou nenhuma (aparelho ou e-mail).
+  const canais = canaisNotificacao();
+  let convidarLembretes = false;
+  if (canais.push || canais.email) {
+    const [aparelhos, preferencia] = await Promise.all([
+      supabase.from("push_inscricoes").select("id", { count: "exact", head: true }).eq("pessoa_id", pessoa.id),
+      supabase.from("notificacoes_preferencias").select("email").eq("pessoa_id", pessoa.id).maybeSingle<{ email: boolean }>(),
+    ]);
+    convidarLembretes = !aparelhos.error && (aparelhos.count ?? 0) === 0 && !preferencia.data?.email;
+  }
   const doMes = (m: string) => relatorios.find((r) => r.mes === paraData(m));
 
   // Padrão: o último mês fechado. O atual fica disponível para quem envia
@@ -108,6 +121,7 @@ async function PainelPublicador({
             participou={atual?.participou_ministerio}
             observacoes={atual?.observacoes}
             jaEnviado={Boolean(atual)}
+            convidarLembretes={convidarLembretes}
           />
         </div>
       </section>

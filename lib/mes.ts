@@ -108,3 +108,17 @@ export function tempoDecorrido(iso: string, agora: Date = new Date()): string {
   const anos = Math.floor(meses / 12);
   return anos === 1 ? "1 ano atrás" : `${anos} anos atrás`;
 }
+
+/** Dia do mês hoje, no horário de Brasília (1 a 31). */
+export function diaAtual(): number {
+  return Number(
+    new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, day: "numeric" }).format(new Date()),
+  );
+}
+
+/** Hora cheia agora, no horário de Brasília (0 a 23). */
+export function horaAtual(): number {
+  return Number(
+    new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, hour: "numeric", hourCycle: "h23" }).format(new Date()),
+  );
+}
