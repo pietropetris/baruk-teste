@@ -156,7 +156,7 @@ export async function ListaRegistros({
           {pessoas.length} {mostrarInativos ? "pessoas" : "cadastros ativos"} ·{" "}
           <Link
             href={url(modo, !mostrarInativos)}
-            className="font-medium text-indigo-600 hover:underline"
+            className="font-medium text-primaria-600 hover:underline"
           >
             {mostrarInativos ? "Ocultar desativados" : "Mostrar desativados"}
           </Link>
@@ -274,7 +274,7 @@ function ListaPessoas({
                 <p className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
                   {p.nome}
                   {mostrarSigla && SIGLA[p.tipo] && (
-                    <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">
+                    <span className="rounded bg-primaria-50 px-1.5 py-0.5 text-[10px] font-semibold text-primaria-700">
                       {SIGLA[p.tipo]}
                     </span>
                   )}

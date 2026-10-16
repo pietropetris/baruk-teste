@@ -181,12 +181,12 @@ export function PessoaForm({
       )}
 
       {pessoa && (
-        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 px-4 py-3 text-sm transition select-none hover:bg-slate-50 has-checked:border-indigo-300 has-checked:bg-indigo-50/60">
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 px-4 py-3 text-sm transition select-none hover:bg-slate-50 has-checked:border-primaria-300 has-checked:bg-primaria-50/60">
           <input
             type="checkbox"
             name="ativo"
             defaultChecked={v?.ativo ?? pessoa.ativo}
-            className="mt-0.5 size-4 accent-indigo-600"
+            className="mt-0.5 size-4 accent-primaria-600"
           />
           <span>
             <span className="font-medium text-slate-900">Ativo na congregação</span>
@@ -243,7 +243,7 @@ function Escolha<T extends string>({
         {opcoes.map((o) => (
           <label
             key={o}
-            className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 transition select-none hover:bg-slate-50 has-focus-visible:ring-2 has-focus-visible:ring-indigo-500/30 has-checked:border-indigo-400 has-checked:bg-indigo-50 has-checked:text-indigo-800"
+            className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 transition select-none hover:bg-slate-50 has-focus-visible:ring-2 has-focus-visible:ring-primaria-500/30 has-checked:border-primaria-400 has-checked:bg-primaria-50 has-checked:text-primaria-800"
           >
             <input
               type="radio"

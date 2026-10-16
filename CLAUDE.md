@@ -42,6 +42,11 @@ aberto: [docs/roadmap.md](docs/roadmap.md).
   valores enviados (o React 19 limpa o formulário após cada envio).
 - Commits só quando o usuário pedir; mensagem em português + linha
   `Co-Authored-By`.
+- **Cores**: paleta própria em `app/globals.css` — `primaria-50…950` (verde;
+  600 = #173D35) para botões, destaques e foco; `dourado` (#D8C39A, a pena do
+  logo); `marfim` (#F5F0E5, fundo da página). Não use `indigo-*` nem outras
+  cores do Tailwind no lugar da primária; cartões e campos continuam brancos.
+  Os ícones do app (`scripts/icones/gerar.mjs`) usam as mesmas cores.
 
 ## Regras para código novo (instalações independentes)
 

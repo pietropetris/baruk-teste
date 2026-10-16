@@ -112,25 +112,25 @@ export function ListaContatos({ pessoas }: { pessoas: PessoaContato[] }) {
           type="checkbox"
           checked={ocultarEmergencia}
           onChange={(e) => alternarOcultar(e.target.checked)}
-          className="size-4 accent-indigo-600"
+          className="size-4 accent-primaria-600"
         />
         Ocultar contatos de emergência
       </label>
 
       {selecionando && (
-        <div className="sticky top-[4.25rem] z-10 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm text-indigo-900 shadow-sm">
+        <div className="sticky top-[4.25rem] z-10 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-primaria-200 bg-primaria-50 px-4 py-2.5 text-sm text-primaria-900 shadow-sm">
           <span className="font-medium">{selecionadas.size} selecionada(s)</span>
           <button
             type="button"
             onClick={() => setSelecionadas(new Set(pessoas.map((p) => p.id)))}
-            className="font-medium text-indigo-700 hover:underline"
+            className="font-medium text-primaria-700 hover:underline"
           >
             Marcar todas
           </button>
           <button
             type="button"
             onClick={() => setSelecionadas(new Set())}
-            className="font-medium text-indigo-700 hover:underline"
+            className="font-medium text-primaria-700 hover:underline"
           >
             Desmarcar
           </button>
@@ -195,7 +195,7 @@ function Cartao({
         {selecionando ? (
           p.nome
         ) : (
-          <Link href={`/secretario/pessoas/${p.id}`} className="hover:text-indigo-700 hover:underline">
+          <Link href={`/secretario/pessoas/${p.id}`} className="hover:text-primaria-700 hover:underline">
             {p.nome}
           </Link>
         )}
@@ -237,14 +237,14 @@ function Cartao({
     return (
       <label
         className={`flex cursor-pointer items-start gap-3 px-4 py-3.5 transition sm:px-5 ${
-          selecionada ? "bg-indigo-50/60" : "hover:bg-slate-50"
+          selecionada ? "bg-primaria-50/60" : "hover:bg-slate-50"
         }`}
       >
         <input
           type="checkbox"
           checked={selecionada}
           onChange={onAlternar}
-          className="mt-0.5 size-4 shrink-0 accent-indigo-600"
+          className="mt-0.5 size-4 shrink-0 accent-primaria-600"
         />
         {conteudo}
       </label>

@@ -66,7 +66,7 @@ export function ContatoForm({
 
       <div role="group" aria-labelledby="titulo-endereco" className="space-y-4">
         <div className="flex items-start gap-3">
-          <MapPin className="mt-0.5 size-5 shrink-0 text-indigo-600" />
+          <MapPin className="mt-0.5 size-5 shrink-0 text-primaria-600" />
           <span className="text-sm">
             <span id="titulo-endereco" className="block font-medium text-slate-900">Telefone e endereço</span>
             <span className="block text-slate-500">
@@ -206,7 +206,7 @@ export function ContatoForm({
             type="checkbox"
             name="emergencia_testemunha"
             defaultChecked={v ? v.emergencia_testemunha : (contato?.emergencia_testemunha ?? false)}
-            className="size-4 accent-indigo-600"
+            className="size-4 accent-primaria-600"
           />
           É Testemunha de Jeová
         </label>

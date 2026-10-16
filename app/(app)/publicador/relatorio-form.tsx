@@ -54,13 +54,13 @@ export function RelatorioForm({
       <input type="hidden" name="mes" value={mes} />
 
       {servicoIntegral === null && (
-        <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 text-sm transition select-none hover:bg-slate-50 has-checked:border-indigo-300 has-checked:bg-indigo-50/60">
+        <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 text-sm transition select-none hover:bg-slate-50 has-checked:border-primaria-300 has-checked:bg-primaria-50/60">
           <input
             type="checkbox"
             name="auxiliar"
             checked={auxiliar}
             onChange={(e) => setAuxiliar(e.target.checked)}
-            className="size-4 accent-indigo-600"
+            className="size-4 accent-primaria-600"
           />
           <span>
             <span className="font-medium text-slate-900">Fui pioneiro auxiliar neste mês</span>
@@ -160,10 +160,10 @@ function Campo({
   return (
     <label
       htmlFor={id}
-      className="block cursor-text rounded-xl border border-slate-200 bg-slate-50/60 p-4 transition focus-within:border-indigo-400 focus-within:bg-white focus-within:ring-4 focus-within:ring-indigo-500/10"
+      className="block cursor-text rounded-xl border border-slate-200 bg-slate-50/60 p-4 transition focus-within:border-primaria-400 focus-within:bg-white focus-within:ring-4 focus-within:ring-primaria-500/10"
     >
       <span className="flex items-center gap-2 text-sm font-medium text-slate-700">
-        <span className="text-indigo-600">{icone}</span>
+        <span className="text-primaria-600">{icone}</span>
         {label}
       </span>
       <input

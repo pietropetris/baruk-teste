@@ -73,7 +73,7 @@ function AbasTopo({ pathname }: { pathname: string | null }) {
             aria-current={atual ? "page" : undefined}
             className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition ${
               atual
-                ? "border-indigo-600 text-indigo-700"
+                ? "border-primaria-600 text-primaria-700"
                 : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
             }`}
           >
@@ -128,11 +128,11 @@ function BarraInferior({ pathname }: { pathname: string | null }) {
               key={a.href}
               href={a.href}
               aria-current={atual ? "page" : undefined}
-              className={`${ITEM_BARRA} ${atual ? "text-indigo-700" : "text-slate-500"}`}
+              className={`${ITEM_BARRA} ${atual ? "text-primaria-700" : "text-slate-500"}`}
             >
               <span
                 className={`flex h-7 w-12 items-center justify-center rounded-full transition ${
-                  atual ? "bg-indigo-100" : ""
+                  atual ? "bg-primaria-100" : ""
                 }`}
               >
                 <Icone className="size-5" />
@@ -148,11 +148,11 @@ function BarraInferior({ pathname }: { pathname: string | null }) {
             onClick={() => setAberto((a) => !a)}
             aria-haspopup="menu"
             aria-expanded={aberto}
-            className={`${ITEM_BARRA} ${maisAtivo || aberto ? "text-indigo-700" : "text-slate-500"}`}
+            className={`${ITEM_BARRA} ${maisAtivo || aberto ? "text-primaria-700" : "text-slate-500"}`}
           >
             <span
               className={`flex h-7 w-12 items-center justify-center rounded-full transition ${
-                maisAtivo ? "bg-indigo-100" : ""
+                maisAtivo ? "bg-primaria-100" : ""
               }`}
             >
               <EllipsisVertical className="size-5" />
@@ -175,7 +175,7 @@ function BarraInferior({ pathname }: { pathname: string | null }) {
                     aria-current={atual ? "page" : undefined}
                     onClick={() => setAberto(false)}
                     className={`flex items-center gap-2.5 px-4 py-3 text-sm font-medium transition hover:bg-slate-50 ${
-                      atual ? "text-indigo-700" : "text-slate-700"
+                      atual ? "text-primaria-700" : "text-slate-700"
                     }`}
                   >
                     <Icone className="size-4" />

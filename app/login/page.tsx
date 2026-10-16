@@ -11,7 +11,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
     <main className="flex flex-1 items-center justify-center px-4 py-12">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-sm">
+          <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-primaria-600 text-dourado shadow-sm">
             <LogoPena className="size-9" />
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Baruk</h1>

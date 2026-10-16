@@ -43,11 +43,11 @@ export function ExportarContatos({
   }
 
   return (
-    <section aria-label="Exportar lista" className="card space-y-5 p-5 ring-2 ring-indigo-200 sm:p-6">
+    <section aria-label="Exportar lista" className="card space-y-5 p-5 ring-2 ring-primaria-200 sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 font-semibold text-slate-900">
-            <FileUp className="size-5 text-indigo-600" />
+            <FileUp className="size-5 text-primaria-600" />
             Exportar lista
           </h2>
           <p className="mt-0.5 text-sm text-slate-500">
@@ -112,7 +112,7 @@ export function ExportarContatos({
                 <button
                   type="button"
                   onClick={() => setSelecionadas(new Set(pessoas.map((p) => p.id)))}
-                  className="text-indigo-600 hover:underline"
+                  className="text-primaria-600 hover:underline"
                 >
                   Marcar todas
                 </button>
@@ -133,7 +133,7 @@ export function ExportarContatos({
                       type="checkbox"
                       checked={selecionadas.has(p.id)}
                       onChange={() => alternar(p.id)}
-                      className="size-4 accent-indigo-600"
+                      className="size-4 accent-primaria-600"
                     />
                     <span className="text-slate-800">{p.nome}</span>
                   </label>
@@ -149,7 +149,7 @@ export function ExportarContatos({
           type="checkbox"
           checked={emergencia}
           onChange={(e) => setEmergencia(e.target.checked)}
-          className="size-4 accent-indigo-600"
+          className="size-4 accent-primaria-600"
         />
         Incluir contatos de emergência
       </label>

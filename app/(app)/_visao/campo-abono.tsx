@@ -28,7 +28,7 @@ export function CampoAbono({
       <button
         type="button"
         onClick={() => setAberto(true)}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600 hover:text-indigo-800 hover:underline"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-primaria-600 hover:text-primaria-800 hover:underline"
       >
         <HardHat className="size-4" />
         Registrar abono de horas (LDC)
@@ -40,7 +40,7 @@ export function CampoAbono({
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
         <label htmlFor={id} className="label flex items-center gap-1.5">
-          <HardHat className="size-4 text-indigo-600" />
+          <HardHat className="size-4 text-primaria-600" />
           Abono de horas (LDC)
         </label>
         <button

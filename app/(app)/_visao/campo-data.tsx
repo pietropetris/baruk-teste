@@ -235,9 +235,9 @@ export function CampoData({
                   aria-pressed={selecionado}
                   className={`flex size-9 items-center justify-center rounded-full tabular-nums transition disabled:cursor-not-allowed disabled:text-slate-300 ${
                     selecionado
-                      ? "bg-indigo-600 font-semibold text-white"
+                      ? "bg-primaria-600 font-semibold text-white"
                       : ehHoje
-                        ? "font-semibold text-indigo-700 ring-1 ring-indigo-300 hover:bg-indigo-50"
+                        ? "font-semibold text-primaria-700 ring-1 ring-primaria-300 hover:bg-primaria-50"
                         : "text-slate-700 hover:bg-slate-100"
                   }`}
                 >
@@ -261,7 +261,7 @@ export function CampoData({
             <button
               type="button"
               onClick={() => escolher(hoje)}
-              className="rounded-md px-2 py-1 text-indigo-600 hover:bg-indigo-50"
+              className="rounded-md px-2 py-1 text-primaria-600 hover:bg-primaria-50"
             >
               Hoje
             </button>

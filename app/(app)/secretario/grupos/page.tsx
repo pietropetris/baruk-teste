@@ -62,7 +62,7 @@ async function ListaGrupos() {
       </div>
 
       {grupos.length === 1 && congregacao && (
-        <p className="flex items-start gap-2 rounded-lg border border-indigo-100 bg-indigo-50/60 px-3 py-2.5 text-sm text-indigo-800">
+        <p className="flex items-start gap-2 rounded-lg border border-primaria-100 bg-primaria-50/60 px-3 py-2.5 text-sm text-primaria-800">
           <Info className="mt-0.5 size-4 shrink-0" />
           Com um só grupo, ele aparece nos relatórios como “Grupo {congregacao}”. Ao criar um
           segundo grupo, os nomes cadastrados passam a ser usados.

@@ -88,9 +88,9 @@ export function TabelaEditavel({
         onFechar={() => setExportando(false)}
       />
     )}
-    <section className={`card overflow-hidden ${emMassa ? "ring-2 ring-indigo-200" : ""}`}>
+    <section className={`card overflow-hidden ${emMassa ? "ring-2 ring-primaria-200" : ""}`}>
       {emMassa && (
-        <div className="flex items-center gap-2 border-b border-indigo-100 bg-indigo-50 px-4 py-2.5 text-sm text-indigo-800 sm:px-5">
+        <div className="flex items-center gap-2 border-b border-primaria-100 bg-primaria-50 px-4 py-2.5 text-sm text-primaria-800 sm:px-5">
           <PencilLine className="size-4 shrink-0" />
           Editando todos os meses. Use Tab para avançar entre os campos.
         </div>
@@ -279,7 +279,7 @@ function LinhaEmMassa({ linha, formId }: { linha: LinhaRegistro; formId: string 
                 title="Abono de horas (LDC)"
                 aria-label={`Abono de horas (LDC) em ${linha.rotulo}`}
                 autoFocus={!r?.horas_abono}
-                className={`${campo} w-20 border-indigo-200 bg-indigo-50/40`}
+                className={`${campo} w-20 border-primaria-200 bg-primaria-50/40`}
               />
             ) : (
               <button
@@ -288,7 +288,7 @@ function LinhaEmMassa({ linha, formId }: { linha: LinhaRegistro; formId: string 
                 // Fora da sequência do Tab: o fluxo segue Horas → Estudos.
                 tabIndex={-1}
                 title="Registrar abono de horas (LDC)"
-                className="rounded-full px-2 py-1 text-xs font-medium whitespace-nowrap text-indigo-600 transition hover:bg-indigo-50"
+                className="rounded-full px-2 py-1 text-xs font-medium whitespace-nowrap text-primaria-600 transition hover:bg-primaria-50"
               >
                 + LDC
               </button>

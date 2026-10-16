@@ -21,7 +21,7 @@ export function NavLink({
       aria-current={ativo ? "page" : undefined}
       className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium transition ${
         ativo
-          ? "bg-indigo-50 text-indigo-700"
+          ? "bg-primaria-50 text-primaria-700"
           : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
       }`}
     >

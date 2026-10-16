@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { CircleAlert, CircleCheck, Hash, LoaderCircle, Save, StickyNote } from "lucide-react";
+import { CircleAlert, CircleCheck, Hash, LoaderCircle, PencilLine, Save, StickyNote } from "lucide-react";
 import { REUNIOES, resumir, SEMANAS, type Assistencia, type Reuniao } from "@/lib/assistencia";
 import { salvarAssistencias, type AssistenciaState, type Celula, type ValoresMes } from "./actions";
 
@@ -21,9 +21,11 @@ function valoresIniciais(lancadas: Assistencia[]): ValoresMes {
 }
 
 /**
- * Lançamento do mês, como no S-88: semanas 1 a 5 de cada reunião. Semanas
- * podem ficar vazias. O ícone de cada campo troca o número por uma nota
- * (não houve reunião, ex.: "Semana do congresso").
+ * Relatório de assistência do mês, como no S-88: semanas 1 a 5 de cada
+ * reunião. Semanas podem ficar vazias. O ícone de cada campo troca o número
+ * por uma nota (não houve reunião, ex.: "Semana do congresso").
+ * Mês sem lançamentos abre editável ("Salvar mês"); com lançamentos, abre só
+ * para leitura, com "Editar assistência".
  */
 export function FormAssistencia({
   mes,
@@ -35,12 +37,23 @@ export function FormAssistencia({
   lancadas: Assistencia[];
 }) {
   const [valores, setValores] = useState<ValoresMes>(() => valoresIniciais(lancadas));
+  const [editando, setEditando] = useState(lancadas.length === 0);
   const [estado, salvar, salvando] = useActionState(async (prev: AssistenciaState, fd: FormData) => {
     const r = await salvarAssistencias(prev, fd);
     // Em erro, mantém o que foi digitado (o React limpa o formulário após o envio).
     if (r.valores) setValores(r.valores);
+    if (r.status === "sucesso") {
+      // Volta para leitura, a não ser que o mês tenha ficado sem nenhum lançamento.
+      const preenchido = [...fd.entries()].some(([k, v]) => k.startsWith("valor_") && String(v).trim() !== "");
+      setEditando(!preenchido);
+    }
     return r;
   }, inicial);
+
+  function cancelar() {
+    setValores(valoresIniciais(lancadas));
+    setEditando(false);
+  }
 
   function alterar(chave: keyof ValoresMes, celula: Celula) {
     setValores((v) => ({ ...v, [chave]: celula }));
@@ -81,12 +94,16 @@ export function FormAssistencia({
                   const chave = `${r.valor}_${semana}` as const;
                   return (
                     <td key={r.valor} className="px-1.5 py-2 sm:px-3">
-                      <CampoSemana
-                        chave={chave}
-                        rotulo={`${r.rotulo}, semana ${semana}`}
-                        celula={valores[chave]}
-                        onChange={(c) => alterar(chave, c)}
-                      />
+                      {editando ? (
+                        <CampoSemana
+                          chave={chave}
+                          rotulo={`${r.rotulo}, semana ${semana}`}
+                          celula={valores[chave]}
+                          onChange={(c) => alterar(chave, c)}
+                        />
+                      ) : (
+                        <CelulaLeitura celula={valores[chave]} />
+                      )}
                     </td>
                   );
                 })}
@@ -120,10 +137,24 @@ export function FormAssistencia({
       </div>
 
       <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 px-4 py-3 sm:px-5">
-        <button type="submit" disabled={salvando} className="btn-primary">
-          {salvando ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
-          {salvando ? "Salvando…" : "Salvar mês"}
-        </button>
+        {editando ? (
+          <>
+            <button type="submit" disabled={salvando} className="btn-primary">
+              {salvando ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
+              {salvando ? "Salvando…" : "Salvar mês"}
+            </button>
+            {lancadas.length > 0 && (
+              <button type="button" onClick={cancelar} disabled={salvando} className="btn-secondary">
+                Cancelar
+              </button>
+            )}
+          </>
+        ) : (
+          <button type="button" onClick={() => setEditando(true)} className="btn-secondary">
+            <PencilLine className="size-4" />
+            Editar assistência
+          </button>
+        )}
         {estado.status !== "idle" && estado.mensagem && (
           <p
             role={estado.status === "erro" ? "alert" : "status"}
@@ -140,6 +171,24 @@ export function FormAssistencia({
       </div>
     </form>
   );
+}
+
+/** Semana fora da edição: o número, a nota (não houve reunião) ou um traço. */
+function CelulaLeitura({ celula }: { celula: Celula }) {
+  if (celula.valor === "") return <span className="flex h-10 items-center px-3 text-slate-300">—</span>;
+  if (celula.modo === "nota") {
+    return (
+      <span className="flex h-10 items-center px-3">
+        <span
+          title={celula.valor}
+          className="truncate rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 ring-1 ring-amber-600/20"
+        >
+          {celula.valor}
+        </span>
+      </span>
+    );
+  }
+  return <span className="flex h-10 items-center px-3 font-medium text-slate-900 tabular-nums">{celula.valor}</span>;
 }
 
 /** Campo de uma semana: número de assistentes ou nota (não houve reunião). */

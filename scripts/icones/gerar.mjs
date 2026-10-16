@@ -1,11 +1,13 @@
-// Gera os ícones do app a partir de scripts/icones/pena.svg (pena branca
-// sobre o roxo do app). Rode de novo se o desenho mudar:
+// Gera os ícones do app a partir de scripts/icones/pena.svg (pena dourada
+// sobre o verde do app). Rode de novo se o desenho mudar:
 //   node scripts/icones/gerar.mjs
 // Usa o sharp, que já vem instalado com o Next.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import sharp from "sharp";
 
-const ROXO = "#4f46e5"; // indigo-600, o mesmo do logo na tela
+// As mesmas cores do tema (app/globals.css): primaria-600 e dourado.
+const VERDE = "#173d35";
+const DOURADO = "#d8c39a";
 const raiz = new URL("../../", import.meta.url);
 const caminho = (p) => new URL(p, raiz);
 
@@ -15,7 +17,7 @@ const pena = [...original.matchAll(/<path[^>]*\/>/g)].map((m) => m[0]).join("");
 const VB = { x: 6.2, y: 7.0, lado: 96.5 };
 
 /**
- * Quadrado roxo (arredondado ou não) com a pena branca ocupando `escala`
+ * Quadrado verde (arredondado ou não) com a pena dourada ocupando `escala`
  * do lado, centralizada.
  */
 function svgIcone({ arredondado, escala }) {
@@ -25,8 +27,8 @@ function svgIcone({ arredondado, escala }) {
   const k = s / VB.lado;
   const raio = arredondado ? Math.round(L * 0.22) : 0;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L} ${L}">
-  <rect width="${L}" height="${L}" rx="${raio}" fill="${ROXO}"/>
-  <g fill="#fff" transform="translate(${d} ${d}) scale(${k.toFixed(4)}) translate(${-VB.x} ${-VB.y})">${pena}</g>
+  <rect width="${L}" height="${L}" rx="${raio}" fill="${VERDE}"/>
+  <g fill="${DOURADO}" transform="translate(${d} ${d}) scale(${k.toFixed(4)}) translate(${-VB.x} ${-VB.y})">${pena}</g>
 </svg>
 `;
 }

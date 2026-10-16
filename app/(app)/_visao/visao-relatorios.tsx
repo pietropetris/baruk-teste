@@ -301,7 +301,7 @@ export function AlternadorModo({
               aria-current={ativo ? "page" : undefined}
               className={`rounded-2xl px-3 py-2 text-sm font-medium transition ${
                 ativo
-                  ? "bg-indigo-600 text-white shadow-sm"
+                  ? "bg-primaria-600 text-white shadow-sm"
                   : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
               }`}
             >
@@ -370,13 +370,13 @@ function Resumo({
     <div
       className={
         destaque
-          ? "rounded-2xl bg-indigo-600 p-4 text-white shadow-sm sm:p-5"
+          ? "rounded-2xl bg-primaria-600 p-4 text-white shadow-sm sm:p-5"
           : "card p-4 sm:p-5"
       }
     >
       <div className="flex items-start justify-between gap-2">
         <p
-          className={`flex items-center gap-1.5 text-xs font-medium ${destaque ? "text-indigo-100" : "text-slate-500"}`}
+          className={`flex items-center gap-1.5 text-xs font-medium ${destaque ? "text-primaria-100" : "text-slate-500"}`}
         >
           {icone}
           {rotulo}
@@ -387,7 +387,7 @@ function Resumo({
         {valor.toLocaleString("pt-BR")}
         {sufixo && (
           <span
-            className={`text-lg font-medium ${destaque ? "text-indigo-200" : "text-slate-400"}`}
+            className={`text-lg font-medium ${destaque ? "text-primaria-200" : "text-slate-400"}`}
           >
             {sufixo}
           </span>
@@ -469,7 +469,7 @@ function LinhaTabela({
             <Link
               href={`/secretario/registros/${linha.id}?ano=${anoDeServico(mesLancamento)}&mes=${mesLancamento}`}
               title={linha.relatorio ? "Corrigir relatório" : "Lançar relatório"}
-              className="decoration-slate-300 underline-offset-4 hover:text-indigo-700 hover:underline"
+              className="decoration-slate-300 underline-offset-4 hover:text-primaria-700 hover:underline"
             >
               {linha.nome}
             </Link>
@@ -479,7 +479,7 @@ function LinhaTabela({
           {sigla && (
             <span
               title={ROTULO_SERVICO[tipo]}
-              className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700"
+              className="rounded bg-primaria-50 px-1.5 py-0.5 text-[10px] font-semibold text-primaria-700"
             >
               {sigla}
             </span>
@@ -684,7 +684,7 @@ function QuadroCategoria({
             ))
           )}
         </tbody>
-        <tfoot className="border-t border-slate-200 bg-indigo-50/40 font-semibold text-slate-900">
+        <tfoot className="border-t border-slate-200 bg-primaria-50/40 font-semibold text-slate-900">
           <tr>
             <td className="px-4 py-3.5 sm:px-5" colSpan={2}>
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">

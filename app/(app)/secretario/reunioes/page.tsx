@@ -67,13 +67,7 @@ async function Conteudo({ mesParam }: { mesParam: string | string[] | undefined 
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Assistência às reuniões</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Médias = assistência total ÷ reuniões realizadas. A média do ano conta todas as reuniões do
-          ano de serviço.
-        </p>
-      </div>
+      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Assistência às reuniões</h1>
 
       {setembro && (
         <section className="space-y-2">
@@ -83,13 +77,17 @@ async function Conteudo({ mesParam }: { mesParam: string | string[] | undefined 
           <div className="grid gap-3 sm:grid-cols-2">
             <Metrica
               icone={<Users className="size-3.5" />}
-              rotulo={`Meio de semana · média ${rotuloAnoDeServico(anoAtual - 1)}`}
+              titulo="Meio de semana"
+              periodo="Média anual"
+              copia={`média do meio de semana em ${rotuloAnoDeServico(anoAtual - 1)}`}
               resumo={resumoDoAno(lista, anoAtual - 1, mds)}
               destaque
             />
             <Metrica
               icone={<Sun className="size-3.5" />}
-              rotulo={`Fim de semana · média ${rotuloAnoDeServico(anoAtual - 1)}`}
+              titulo="Fim de semana"
+              periodo="Média anual"
+              copia={`média do fim de semana em ${rotuloAnoDeServico(anoAtual - 1)}`}
               resumo={resumoDoAno(lista, anoAtual - 1, fds)}
               destaque
             />
@@ -100,29 +98,37 @@ async function Conteudo({ mesParam }: { mesParam: string | string[] | undefined 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Metrica
           icone={<Sun className="size-3.5" />}
-          rotulo={`Fim de semana · média de ${nomeMes}`}
+          titulo="Fim de semana"
+          periodo="Média mensal"
+          copia={`média do fim de semana de ${nomeMes}`}
           resumo={resumoDoMes(lista, mes, fds)}
         />
         <Metrica
           icone={<Users className="size-3.5" />}
-          rotulo={`Meio de semana · média de ${nomeMes}`}
+          titulo="Meio de semana"
+          periodo="Média mensal"
+          copia={`média do meio de semana de ${nomeMes}`}
           resumo={resumoDoMes(lista, mes, mds)}
         />
         <Metrica
           icone={<Users className="size-3.5" />}
-          rotulo={`Meio de semana · média ${rotuloAnoDeServico(anoMes)}`}
+          titulo="Meio de semana"
+          periodo="Média anual"
+          copia={`média do meio de semana em ${rotuloAnoDeServico(anoMes)}`}
           resumo={resumoDoAno(lista, anoMes, mds)}
         />
         <Metrica
           icone={<Sun className="size-3.5" />}
-          rotulo={`Fim de semana · média ${rotuloAnoDeServico(anoMes)}`}
+          titulo="Fim de semana"
+          periodo="Média anual"
+          copia={`média do fim de semana em ${rotuloAnoDeServico(anoMes)}`}
           resumo={resumoDoAno(lista, anoMes, fds)}
         />
       </div>
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-semibold text-slate-900">Lançar assistência</h2>
+          <h2 className="font-semibold text-slate-900">Relatório de Assistência</h2>
           <SeletorMes mes={mes} hoje={hoje} />
         </div>
         <FormAssistencia
@@ -138,32 +144,44 @@ async function Conteudo({ mesParam }: { mesParam: string | string[] | undefined 
   );
 }
 
+/**
+ * Cartão de média: reunião e período em duas linhas ("Fim de semana" /
+ * "Média mensal"), o número com o botão de copiar ao lado e o detalhe.
+ * `copia` é o nome completo, para a dica e o leitor de tela do botão.
+ */
 function Metrica({
   icone,
-  rotulo,
+  titulo,
+  periodo,
+  copia,
   resumo,
   destaque,
 }: {
   icone: React.ReactNode;
-  rotulo: string;
+  titulo: string;
+  periodo: string;
+  copia: string;
   resumo: Resumo;
   destaque?: boolean;
 }) {
   return (
-    <div className={destaque ? "rounded-2xl bg-indigo-600 p-4 text-white shadow-sm sm:p-5" : "card p-4 sm:p-5"}>
-      <div className="flex items-start justify-between gap-2">
-        <p
-          className={`flex items-center gap-1.5 text-xs font-medium ${destaque ? "text-indigo-100" : "text-slate-500"}`}
-        >
-          {icone}
-          {rotulo}
-        </p>
-        {resumo.media !== null && <CopiarBotao valor={resumo.media} rotulo={rotulo} claro={destaque} />}
-      </div>
-      <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
-        {resumo.media?.toLocaleString("pt-BR") ?? "—"}
+    <div className={destaque ? "rounded-2xl bg-primaria-600 p-4 text-white shadow-sm sm:p-5" : "card p-4 sm:p-5"}>
+      <p
+        className={`flex items-center gap-[11px] text-xs font-medium ${destaque ? "text-primaria-100" : "text-slate-500"}`}
+      >
+        <span className="shrink-0">{icone}</span>
+        <span>
+          {titulo}
+          <span className="block">{periodo}</span>
+        </span>
       </p>
-      <p className={`mt-1 text-xs ${destaque ? "text-indigo-100" : "text-slate-500"}`}>
+      <div className="mt-[13px] mb-[5px] flex items-center gap-2">
+        <p className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+          {resumo.media?.toLocaleString("pt-BR") ?? "—"}
+        </p>
+        {resumo.media !== null && <CopiarBotao valor={resumo.media} rotulo={copia} claro={destaque} />}
+      </div>
+      <p className={`mt-1 text-xs ${destaque ? "text-primaria-100" : "text-slate-500"}`}>
         {resumo.reunioes === 0
           ? "Nenhuma reunião lançada"
           : `${resumo.reunioes} ${resumo.reunioes === 1 ? "reunião" : "reuniões"} · total ${resumo.total.toLocaleString("pt-BR")}`}
@@ -224,7 +242,7 @@ function AnoDeServico({
   return (
     <section className="card overflow-hidden">
       <h2 className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 font-semibold text-slate-900 sm:px-5">
-        <CalendarDays className="size-4 text-indigo-600" />
+        <CalendarDays className="size-4 text-primaria-600" />
         Ano de serviço {rotuloAnoDeServico(ano)}
       </h2>
       <div className="overflow-x-auto">
@@ -241,12 +259,12 @@ function AnoDeServico({
           </thead>
           <tbody className="divide-y divide-slate-100">
             {meses.map((m) => (
-              <tr key={m} className={m === mesAtivo ? "bg-indigo-50/50" : m > hoje ? "text-slate-300" : ""}>
+              <tr key={m} className={m === mesAtivo ? "bg-primaria-50/50" : m > hoje ? "text-slate-300" : ""}>
                 <td className="px-4 py-2.5 sm:px-5">
                   {m > hoje ? (
                     rotuloMesTitulo(m)
                   ) : (
-                    <Link href={`/secretario/reunioes?mes=${m}`} className="hover:text-indigo-700 hover:underline">
+                    <Link href={`/secretario/reunioes?mes=${m}`} className="hover:text-primaria-700 hover:underline">
                       {rotuloMesTitulo(m)}
                     </Link>
                   )}

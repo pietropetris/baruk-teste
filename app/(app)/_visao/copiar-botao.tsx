@@ -32,7 +32,7 @@ export function CopiarBotao({
   }
 
   const cores = claro
-    ? "text-indigo-100 hover:bg-white/15 hover:text-white"
+    ? "text-primaria-100 hover:bg-white/15 hover:text-white"
     : "text-slate-400 hover:bg-slate-100 hover:text-slate-700";
 
   return (

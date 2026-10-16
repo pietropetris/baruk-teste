@@ -370,7 +370,7 @@ export function Importador({ existentes }: { existentes: PessoaExistente[] }) {
                     </td>
                     <td className="space-y-1 px-4 py-3 text-xs sm:px-5">
                       {l.destino === null ? (
-                        <span className="inline-flex rounded-full bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700 ring-1 ring-indigo-600/20">
+                        <span className="inline-flex rounded-full bg-primaria-50 px-2 py-0.5 font-medium text-primaria-700 ring-1 ring-primaria-600/20">
                           Cadastro novo{l.pessoa.cadastro ? "" : " (só o nome)"}
                         </span>
                       ) : (
@@ -401,7 +401,7 @@ export function Importador({ existentes }: { existentes: PessoaExistente[] }) {
                   type="checkbox"
                   checked={sobrescrever}
                   onChange={(e) => setSobrescrever(e.target.checked)}
-                  className="mt-0.5 size-4 accent-indigo-600"
+                  className="mt-0.5 size-4 accent-primaria-600"
                 />
                 <span>
                   Substituir pelo arquivo os {plural(totalConflitos, "mês que já tem", "meses que já têm")}{" "}

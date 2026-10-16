@@ -76,7 +76,7 @@ async function PainelPublicador({
       <section className="card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+            <span className="flex size-10 items-center justify-center rounded-xl bg-primaria-50 text-primaria-600">
               <CalendarDays className="size-5" />
             </span>
             <div>
@@ -126,7 +126,7 @@ async function PainelPublicador({
                 <span className="flex items-center gap-2">
                   <span>{rotuloMesTitulo(r.mes.slice(0, 7))}</span>
                   {r.tipo_servico !== "publicador" && (
-                    <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">
+                    <span className="rounded bg-primaria-50 px-1.5 py-0.5 text-[10px] font-semibold text-primaria-700">
                       {SIGLA_SERVICO[r.tipo_servico]}
                     </span>
                   )}
@@ -136,7 +136,7 @@ async function PainelPublicador({
                     <>
                       <Horas horas={r.horas} />
                       {r.horas_abono > 0 && (
-                        <span className="text-xs font-medium text-indigo-600">
+                        <span className="text-xs font-medium text-primaria-600">
                           {" "}
                           + {r.horas_abono} LDC
                         </span>
@@ -179,7 +179,7 @@ function SeletorMes({
             aria-current={ativo ? "page" : undefined}
             className={`flex items-center justify-center gap-2 rounded-2xl px-3 py-2 text-sm font-medium transition ${
               ativo
-                ? "bg-indigo-600 text-white shadow-sm"
+                ? "bg-primaria-600 text-white shadow-sm"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             }`}
           >

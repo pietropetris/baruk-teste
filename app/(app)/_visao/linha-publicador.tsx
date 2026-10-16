@@ -38,8 +38,8 @@ export function LinhaPublicador({
                 title={aberto ? "Ocultar observações" : "Ver observações"}
                 className={`-m-1 flex size-7 items-center justify-center rounded-md transition ${
                   aberto
-                    ? "bg-indigo-100 text-indigo-700"
-                    : "text-indigo-500 hover:bg-indigo-50 hover:text-indigo-700"
+                    ? "bg-primaria-100 text-primaria-700"
+                    : "text-primaria-500 hover:bg-primaria-50 hover:text-primaria-700"
                 }`}
               >
                 <MessageSquareText className="size-4" />

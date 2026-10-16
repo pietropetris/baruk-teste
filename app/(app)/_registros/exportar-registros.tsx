@@ -30,7 +30,7 @@ const FORMATOS: { valor: Formato; rotulo: string; descricao: string; botao: stri
 ];
 
 export const CHIP =
-  "flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition select-none hover:bg-slate-50 has-checked:border-indigo-400 has-checked:bg-indigo-50 has-checked:text-indigo-800 has-focus-visible:ring-2 has-focus-visible:ring-indigo-500/30";
+  "flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition select-none hover:bg-slate-50 has-checked:border-primaria-400 has-checked:bg-primaria-50 has-checked:text-primaria-800 has-focus-visible:ring-2 has-focus-visible:ring-primaria-500/30";
 
 const rotuloAno = (a: number) => `${a}–${a + 1}`;
 
@@ -91,12 +91,12 @@ export function ExportarRegistros({
   return (
     <section
       aria-label="Exportar registros"
-      className="card space-y-5 p-5 ring-2 ring-indigo-200 sm:p-6"
+      className="card space-y-5 p-5 ring-2 ring-primaria-200 sm:p-6"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 font-semibold text-slate-900">
-            <FileUp className="size-5 text-indigo-600" />
+            <FileUp className="size-5 text-primaria-600" />
             Exportar registros
           </h2>
           <p className="mt-0.5 text-sm text-slate-500">{opcao.descricao}</p>
@@ -208,7 +208,7 @@ export function ExportarRegistros({
                   <button
                     type="button"
                     onClick={() => setSelecionadas(new Set(pessoas.map((p) => p.id)))}
-                    className="text-indigo-600 hover:underline"
+                    className="text-primaria-600 hover:underline"
                   >
                     Marcar todas
                   </button>
@@ -229,7 +229,7 @@ export function ExportarRegistros({
                         type="checkbox"
                         checked={selecionadas.has(p.id)}
                         onChange={() => alternar(p.id)}
-                        className="size-4 accent-indigo-600"
+                        className="size-4 accent-primaria-600"
                       />
                       <span className={p.ativo ? "text-slate-800" : "text-slate-400"}>
                         {p.nome}

@@ -196,7 +196,7 @@ export async function Registro({
           <span className="whitespace-nowrap">
             {totalHoras} <span className="font-normal text-slate-500">hrs</span>
             {totalLdc > 0 && (
-              <span className="text-xs font-medium text-indigo-600"> ({totalLdc} LDC)</span>
+              <span className="text-xs font-medium text-primaria-600"> ({totalLdc} LDC)</span>
             )}
           </span>
         ) : (
@@ -253,7 +253,7 @@ export async function Registro({
             {integral && (
               <span
                 title={ROTULO_SERVICO[integral]}
-                className="rounded bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700"
+                className="rounded bg-primaria-50 px-2 py-0.5 text-xs font-semibold text-primaria-700"
               >
                 {SIGLA_SERVICO[integral]}
               </span>
@@ -510,16 +510,16 @@ function Cartao({
   destaque?: boolean;
 }) {
   return (
-    <div className={destaque ? "rounded-2xl bg-indigo-600 p-4 text-white shadow-sm sm:p-5" : "card p-4 sm:p-5"}>
+    <div className={destaque ? "rounded-2xl bg-primaria-600 p-4 text-white shadow-sm sm:p-5" : "card p-4 sm:p-5"}>
       <p
-        className={`flex items-center gap-1.5 text-xs font-medium ${destaque ? "text-indigo-100" : "text-slate-500"}`}
+        className={`flex items-center gap-1.5 text-xs font-medium ${destaque ? "text-primaria-100" : "text-slate-500"}`}
       >
         {icone}
         {rotulo}
       </p>
       <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{valor}</p>
       {detalhe && (
-        <p className={`mt-1 text-xs ${destaque ? "text-indigo-100" : "text-slate-500"}`}>{detalhe}</p>
+        <p className={`mt-1 text-xs ${destaque ? "text-primaria-100" : "text-slate-500"}`}>{detalhe}</p>
       )}
     </div>
   );

@@ -13,7 +13,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/80 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link href="/" className="flex min-w-0 items-center gap-2 font-semibold">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primaria-600 text-dourado">
               <LogoPena className="size-6" />
             </span>
             <span>Baruk</span>

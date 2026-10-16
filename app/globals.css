@@ -5,21 +5,39 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* Paleta do Baruk: verde principal (600 = #173D35), dourado da pena e fundo
+   marfim. Use "primaria-*" no lugar de cores como indigo nos componentes. */
+@theme {
+  --color-primaria-50: #f2f8f7;
+  --color-primaria-100: #e1efec;
+  --color-primaria-200: #c3dfd9;
+  --color-primaria-300: #95c6bb;
+  --color-primaria-400: #53a291;
+  --color-primaria-500: #2b6458;
+  --color-primaria-600: #173d35;
+  --color-primaria-700: #12302a;
+  --color-primaria-800: #0e2722;
+  --color-primaria-900: #0b1e1a;
+  --color-primaria-950: #071310;
+  --color-dourado: #d8c39a;
+  --color-marfim: #f5f0e5;
+}
+
 body {
-  @apply bg-slate-50 text-slate-900;
+  @apply bg-marfim text-slate-900;
 }
 
 @layer components {
   .input {
-    @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-xs transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50;
+    @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-xs transition placeholder:text-slate-400 focus:border-primaria-500 focus:ring-4 focus:ring-primaria-500/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50;
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-transparent bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus-visible:ring-4 focus-visible:ring-indigo-500/30 focus-visible:outline-none active:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-transparent bg-primaria-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primaria-500 focus-visible:ring-4 focus-visible:ring-primaria-500/30 focus-visible:outline-none active:bg-primaria-700 disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 hover:text-slate-900 focus-visible:ring-4 focus-visible:ring-indigo-500/20 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 hover:text-slate-900 focus-visible:ring-4 focus-visible:ring-primaria-500/20 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .btn-danger {

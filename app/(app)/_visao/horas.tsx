@@ -13,7 +13,7 @@ export function Horas({ horas, abono = 0 }: { horas: number; abono?: number }) {
       <span className="font-semibold text-slate-900">{horasContadas(horas, abono)}</span>{" "}
       <span className="text-slate-500">hrs</span>
       {abono > 0 && (
-        <span className="text-xs font-medium text-indigo-600"> ({ldc} LDC)</span>
+        <span className="text-xs font-medium text-primaria-600"> ({ldc} LDC)</span>
       )}
     </span>
   );

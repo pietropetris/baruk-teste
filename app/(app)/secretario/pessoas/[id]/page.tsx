@@ -135,7 +135,7 @@ async function Edicao({ id }: { id: string }) {
           href={`/secretario/registros/${pessoa.id}?ano=${anoDeServico(ultimoMesFechado())}&mes=${ultimoMesFechado()}`}
           className="flex items-center gap-3 p-5 transition hover:bg-slate-50 sm:px-6"
         >
-          <ClipboardPen className="size-5 shrink-0 text-indigo-600" />
+          <ClipboardPen className="size-5 shrink-0 text-primaria-600" />
           <div>
             <p className="font-medium text-slate-900">Registro de publicador</p>
             <p className="text-slate-500">Ver, lançar ou corrigir relatórios e observações.</p>

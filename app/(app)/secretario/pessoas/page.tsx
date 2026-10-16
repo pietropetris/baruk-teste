@@ -75,7 +75,7 @@ async function ListaPessoas({
             {pessoas.length} {mostrarInativos ? "cadastrados" : "ativos"} ·{" "}
             <Link
               href={mostrarInativos ? "/secretario/pessoas" : "/secretario/pessoas?inativos=1"}
-              className="font-medium text-indigo-600 hover:underline"
+              className="font-medium text-primaria-600 hover:underline"
             >
               {mostrarInativos ? "Ocultar desativados" : "Mostrar desativados"}
             </Link>
@@ -110,7 +110,7 @@ async function ListaPessoas({
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
                     {p.nome}
-                    {servicoIntegral(p) && <Selo cor="indigo">{SIGLA_SERVICO[servicoIntegral(p)!]}</Selo>}
+                    {servicoIntegral(p) && <Selo cor="primaria">{SIGLA_SERVICO[servicoIntegral(p)!]}</Selo>}
                     {p.funcoes.map((f) => (
                       <Selo key={f} cor="violet">
                         {ROTULO_FUNCAO[f]}
@@ -143,9 +143,9 @@ async function ListaPessoas({
   );
 }
 
-function Selo({ cor, children }: { cor: "indigo" | "violet" | "slate"; children: React.ReactNode }) {
+function Selo({ cor, children }: { cor: "primaria" | "violet" | "slate"; children: React.ReactNode }) {
   const cores = {
-    indigo: "bg-indigo-50 text-indigo-700",
+    primaria: "bg-primaria-50 text-primaria-700",
     violet: "bg-violet-50 text-violet-700",
     slate: "bg-slate-100 text-slate-600",
   }[cor];

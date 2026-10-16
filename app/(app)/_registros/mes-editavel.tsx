@@ -58,7 +58,7 @@ export function MesEditavel({
 
   return (
     <>
-      <tr className={`${esmaecida ? "text-slate-400" : ""} ${aberto ? "bg-indigo-50/40" : ""}`}>
+      <tr className={`${esmaecida ? "text-slate-400" : ""} ${aberto ? "bg-primaria-50/40" : ""}`}>
         {celulas}
         <td className="w-12 pr-3 text-right">
           <button
@@ -69,7 +69,7 @@ export function MesEditavel({
             title={aberto ? "Fechar" : "Editar mês"}
             className={`inline-flex size-8 items-center justify-center rounded-lg transition ${
               aberto
-                ? "bg-indigo-100 text-indigo-700"
+                ? "bg-primaria-100 text-primaria-700"
                 : "text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             }`}
           >
@@ -79,7 +79,7 @@ export function MesEditavel({
       </tr>
       {extras}
       {aberto && (
-        <tr className="bg-indigo-50/40">
+        <tr className="bg-primaria-50/40">
           <td colSpan={colunas} className="px-4 pt-1 pb-5 sm:px-5">
             <div className="grid gap-4 lg:grid-cols-2">
               <EditorRelatorio
