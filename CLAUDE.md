@@ -6,7 +6,10 @@ App de gestão de congregações (Testemunhas de Jeová). Começou pelos relató
 mensais de serviço de campo e deve crescer para partes, saídas de campo,
 territórios, discursos etc. Congregação em teste: **Rio do Campo (nº 78253)**.
 
-Pendências e decisões em aberto: [docs/roadmap.md](docs/roadmap.md).
+Gratuito, sem fins lucrativos e independente (não oficial); será software livre
+(AGPL), com uma instalação por congregação ou compartilhada entre algumas:
+princípios em [docs/decisoes.md](docs/decisoes.md). Pendências e decisões em
+aberto: [docs/roadmap.md](docs/roadmap.md).
 
 ## Stack
 
@@ -23,10 +26,15 @@ Pendências e decisões em aberto: [docs/roadmap.md](docs/roadmap.md).
 - **Regras importantes ficam também no banco** (RLS, constraints, triggers) —
   a UI decide o que mostrar, o banco garante. O publicador pode chamar a API
   do Supabase direto com a chave pública.
-- **Migrações**: `supabase/migrations/NNN_nome.sql`, numeradas, idempotentes e
-  em transação. O usuário as executa **manualmente** no SQL Editor do Supabase.
-  Após cada migração, atualize `supabase/schema.sql` (estado completo, para banco
-  novo). Última: **016**.
+- **Migrações**: `supabase/migrations/NNN_nome.sql`, numeradas, idempotentes.
+  Aplicadas pela **Supabase CLI**: o usuário roda `npx supabase db push` (a CLI
+  está ligada ao projeto e registra o que já foi aplicado; confira com
+  `npx supabase migration list`). A CLI já executa cada arquivo numa transação,
+  então não use `begin`/`commit` nas novas. `000_base.sql` é o estado completo
+  até a 016 (cria um banco novo); as antigas 002–016 ficam em
+  `supabase/migracoes-antigas/`, só como histórico. Após cada migração,
+  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **016**
+  (a próxima é a **017**).
 - Páginas com dados do usuário: componente async dentro de `<Suspense>`
   (exigência do `cacheComponents`); `params`/`searchParams` são Promises.
   Hooks como `usePathname` também precisam de `<Suspense>`.
@@ -34,6 +42,31 @@ Pendências e decisões em aberto: [docs/roadmap.md](docs/roadmap.md).
   valores enviados (o React 19 limpa o formulário após cada envio).
 - Commits só quando o usuário pedir; mensagem em português + linha
   `Co-Authored-By`.
+
+## Regras para código novo (instalações independentes)
+
+Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
+([docs/decisoes.md](docs/decisoes.md)):
+
+- **Sem dependência de uma hospedagem**: nada de recursos exclusivos da Vercel
+  (Cron, KV, Blob, Edge Config…). Agendamentos e filas ficam no Supabase
+  (pg_cron) ou em algo genérico.
+- **Configuração em variáveis de ambiente**: endereços, chaves e credenciais
+  nunca ficam fixos no código; toda variável nova entra no `.env.example`.
+  Nada específico de uma congregação no código (nome, número, cidade): isso
+  vem do banco.
+- **Recursos com custo ou serviço externo são opcionais** (IA, WhatsApp,
+  notificações, e-mail extra): sem credencial configurada, o recurso fica
+  desligado e escondido, e o resto do app funciona normalmente.
+- **Trocas entre congregações ou instalações** só por funções e formatos
+  versionados (como o JSON `baruk-registros`), com identificadores globais:
+  UUID da pessoa e número oficial da congregação, nunca ids locais de tabela.
+- **Nada de dados reais no repositório** (nomes, telefones, exportações,
+  backups), nem credenciais, nem formulários oficiais novos (S-88 etc.) —
+  o repositório será público.
+- **SQL portável**: migrações em SQL do Postgres, sem depender de recursos
+  pagos do Supabase; o que for específico do Supabase (Auth, `auth.uid()`)
+  fica concentrado nas funções de permissão.
 
 ## Estrutura
 

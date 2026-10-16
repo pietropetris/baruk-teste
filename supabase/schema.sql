@@ -1,7 +1,7 @@
 -- =====================================================================
--- Schema do Baruk (estado atual, equivalente às migrações 002–013)
--- Para um banco NOVO: execute este arquivo no Supabase Dashboard → SQL Editor.
--- Para um banco existente: rode apenas as migrações que ainda faltam.
+-- Schema do Baruk: estado completo atual (referência para leitura).
+-- As migrações ficam em supabase/migrations/ e são aplicadas pela Supabase CLI
+-- (`npx supabase db push`); um banco novo parte de 000_base.sql.
 -- =====================================================================
 
 -- Congregações --------------------------------------------------------

@@ -1,6 +1,7 @@
 # Roadmap do Baruk
 
-Atualizado em 15/10/2026. Regras e convenções em vigor: [CLAUDE.md](../CLAUDE.md).
+Atualizado em 16/10/2026. Regras e convenções em vigor: [CLAUDE.md](../CLAUDE.md);
+princípios do projeto: [decisoes.md](decisoes.md).
 
 ## Feito
 
@@ -14,6 +15,7 @@ Atualizado em 15/10/2026. Regras e convenções em vigor: [CLAUDE.md](../CLAUDE.
 - Registros de Publicador: lista com métricas (participações, horas e médias,
   inativo calculado), ficha anual, edição por mês e "Editar todos",
   observações do secretário, metas do pioneiro regular.
+- Migrações aplicadas pela Supabase CLI (`db push`), a partir da base 000.
 - Campos do S-21 no cadastro e exportação dos registros: S-21 em PDF, CSV
   (Excel) e JSON (migração entre instalações) — uma pessoa ou várias,
   período em anos de serviço.
@@ -36,10 +38,28 @@ Atualizado em 15/10/2026. Regras e convenções em vigor: [CLAUDE.md](../CLAUDE.
       (funções = privilégios no app; habilitações = designações possíveis).
 - [ ] **SMTP próprio** no Supabase (Resend, Brevo…) — o serviço padrão só
       entrega para e-mails da equipe do projeto.
-- [ ] **Projeto de desenvolvimento separado** no Supabase antes de entrarem
-      dados reais (o atual é o de produção).
+- [ ] **Banco real separado** quando o primeiro irmão que não é testador
+      começar a usar: o projeto atual do Supabase continua sendo o de
+      desenvolvimento e testes. O novo banco é criado com `npx supabase db push`
+      (parte de `000_base.sql`) e o `vercel --prod` passa a usá-lo.
 - [ ] Módulos futuros: partes das reuniões, saídas de campo, territórios,
       discursos em outras congregações; várias congregações usando o app.
+
+## Fase de distribuição (futuro)
+
+Só quando outras congregações forem instalar o Baruk ([decisoes.md](decisoes.md)):
+
+- Repositório público com histórico limpo, `LICENSE` (AGPL-3.0), README,
+  aviso de projeto não oficial e `SECURITY.md`.
+- Modelo do S-21 fornecido por cada instalação (não redistribuir o PDF oficial).
+- Configuração inicial sem SQL (congregação, primeiro secretário, modelos),
+  guia de instalação, botão de deploy e alternativa em Docker.
+- Instalação compartilhada: administrador da instalação (sem acesso aos dados
+  das congregações) e registro de uso para rateio de custos.
+- Federação entre instalações: chaves por instalação, mensagens assinadas e
+  com aceite, começando pela transferência de publicador.
+- Módulos opcionais: notificações, login por código ou biometria, IA,
+  WhatsApp, modo sem internet.
 
 ## Decisões em aberto
 
