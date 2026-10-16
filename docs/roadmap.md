@@ -15,7 +15,10 @@ princípios do projeto: [decisoes.md](decisoes.md).
 - Registros de Publicador: lista com métricas (participações, horas e médias,
   inativo calculado), ficha anual, edição por mês e "Editar todos",
   observações do secretário, metas do pioneiro regular.
-- Migrações aplicadas pela Supabase CLI (`db push`), a partir da base 000.
+- Migrações aplicadas pela Supabase CLI (`db push`), a partir da base 000;
+  a base foi testada num projeto vazio em 16/10/2026 (cria tabelas, funções
+  e RLS sem erros). Para aplicar num projeto que não é o ligado à CLI:
+  `npx supabase db push --db-url '<endereço do Session pooler>'`.
 - Campos do S-21 no cadastro e exportação dos registros: S-21 em PDF, CSV
   (Excel) e JSON (migração entre instalações) — uma pessoa ou várias,
   período em anos de serviço.
@@ -40,8 +43,14 @@ princípios do projeto: [decisoes.md](decisoes.md).
       entrega para e-mails da equipe do projeto.
 - [ ] **Banco real separado** quando o primeiro irmão que não é testador
       começar a usar: o projeto atual do Supabase continua sendo o de
-      desenvolvimento e testes. O novo banco é criado com `npx supabase db push`
-      (parte de `000_base.sql`) e o `vercel --prod` passa a usá-lo.
+      desenvolvimento e testes. O futuro banco real **já existe**: o projeto
+      vazio usado no teste da base (só estrutura, sem dados). Para ativá-lo:
+      reativar no painel se estiver pausado (projetos gratuitos pausam após
+      uma semana sem uso); aplicar as migrações pendentes com
+      `npx supabase db push --db-url '<endereço do Session pooler>'`; criar a
+      congregação e o primeiro secretário; configurar Auth (URL do app,
+      redirects, SMTP); e trocar as variáveis de **Production** na Vercel
+      para as chaves dele.
 - [ ] Módulos futuros: partes das reuniões, saídas de campo, territórios,
       discursos em outras congregações; várias congregações usando o app.
 
