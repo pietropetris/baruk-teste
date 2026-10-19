@@ -95,5 +95,5 @@ export function mensagemDoBanco(
 /** Para onde a página inicial encaminha o usuário. */
 export async function paginaInicial(): Promise<string> {
   const { secretario } = await getAcessos();
-  return secretario ? "/secretario" : "/publicador";
+  return secretario ? "/secretario" : "/horas";
 }

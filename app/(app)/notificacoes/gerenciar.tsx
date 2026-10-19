@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Bell, BellOff, CircleAlert, CircleCheck, LoaderCircle, Mail, Send, Smartphone } from "lucide-react";
 import { AVISOS, HORAS, type ChaveAviso, type EscolhaAviso, type EscolhasAvisos } from "@/lib/notificacoes/avisos";
 import { removerInscricao, salvarEscolhas, salvarInscricao, salvarPreferenciaEmail, testarNotificacao } from "./actions";
+import { registrarServiceWorker } from "@/lib/service-worker";
 
 // Ativação das notificações pela própria pessoa: neste aparelho (Web Push) e
 // por e-mail. A permissão do navegador só é pedida depois de um toque.
@@ -51,9 +52,7 @@ function descreverAparelho(): string {
   return `${sistema} · ${navegador}`;
 }
 
-async function registrar() {
-  return navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
-}
+const registrar = registrarServiceWorker;
 
 export function GerenciarNotificacoes({
   chavePublica,

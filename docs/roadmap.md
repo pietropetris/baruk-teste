@@ -42,6 +42,18 @@ princípios do projeto: [decisoes.md](decisoes.md).
 
 ## Próximos passos
 
+- [ ] **Minhas horas, próximos passos**: cronômetro; metas do mês (PA/PR);
+      assistência offline (fila de envio e contador na reunião).
+
+- [ ] **Publicar as notificações na Vercel** (`npx vercel --prod`): o pg_cron já
+      chama a rota de hora em hora (018), mas a versão publicada ainda é a de
+      envio diário, sem as escolhas e horários de cada pessoa. Conferir se o
+      `agendar_notificacoes` já foi rodado no banco.
+- [ ] **Testar o e-mail dos lembretes** (SMTP do cPanel): marcar "Receber por
+      e-mail" e simular um envio com `?dia=5&hora=22&referencia=AAAA-MM`;
+      apagar depois as linhas de teste de `notificacoes_enviadas`.
+- [ ] **Backup no repositório privado**: trocar `runs-on` para `ubuntu-24.04`,
+      como no modelo `docs/backup/backup.yml`.
 - [ ] **Testar a restauração do backup** num projeto descartável (o backup
       diário já roda: GitHub Actions num repositório privado → Google Drive,
       30 dias; ver [backup/LEIAME.md](backup/LEIAME.md)).

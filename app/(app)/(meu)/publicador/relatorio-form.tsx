@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Bell,
@@ -11,10 +11,12 @@ import {
   Clock,
   Footprints,
   LoaderCircle,
+  NotebookPen,
   Send,
 } from "lucide-react";
 import type { ServicoIntegral } from "@/lib/types";
-import { CampoAbono } from "../_visao/campo-abono";
+import { lerDiario, totaisDoMes, type TotaisMes } from "@/lib/diario";
+import { CampoAbono } from "../../_visao/campo-abono";
 import { enviarRelatorio, type RelatorioState } from "./actions";
 
 const initialState: RelatorioState = { status: "idle" };
@@ -22,7 +24,8 @@ const initialState: RelatorioState = { status: "idle" };
 type Props = {
   /** Mês do relatório, "YYYY-MM". */
   mes: string;
-  /** Pioneiros relatam horas; os demais marcam "Participei no ministério". */
+  /** Para ler o diário de Registrar horas deste aparelho. */
+  pessoaId: string;
   /** Serviço de tempo integral do cadastro (PR, especial ou missionário), se houver. */
   servicoIntegral: ServicoIntegral | null;
   /** O relatório já enviado foi como pioneiro auxiliar. */
@@ -40,6 +43,7 @@ type Props = {
 
 export function RelatorioForm({
   mes,
+  pessoaId,
   servicoIntegral,
   auxiliar: auxiliarInicial,
   horas,
@@ -53,6 +57,18 @@ export function RelatorioForm({
   const [state, formAction, pending] = useActionState(enviarRelatorio, initialState);
   const [auxiliar, setAuxiliar] = useState(auxiliarInicial);
   const pioneiro = servicoIntegral !== null || auxiliar;
+  const campoHoras = useRef<HTMLInputElement>(null);
+
+  // Diário de Registrar horas (só neste aparelho): sugere as horas do mês e, se o
+  // mês foi marcado lá como pioneiro auxiliar, já marca aqui (antes do envio).
+  const [diario, setDiario] = useState<TotaisMes | null>(null);
+  useEffect(() => {
+    const d = lerDiario(pessoaId);
+    const totais = totaisDoMes(d.lancamentos, mes);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lê o localStorage só no navegador
+    setDiario(totais.campo.minutos + totais.ldc.minutos > 0 ? totais : null);
+    if (!jaEnviado && servicoIntegral === null && d.auxiliar.includes(mes)) setAuxiliar(true);
+  }, [pessoaId, mes, jaEnviado, servicoIntegral]);
 
   return (
     <form action={formAction} className="space-y-5">
@@ -83,6 +99,7 @@ export function RelatorioForm({
             icone={<Clock className="size-5" />}
             defaultValue={horas}
             max={744}
+            inputRef={campoHoras}
           />
         ) : (
           <Participacao defaultChecked={participou} />
@@ -96,6 +113,30 @@ export function RelatorioForm({
           max={999}
         />
       </div>
+
+      {pioneiro && diario && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primaria-100 bg-primaria-50/60 px-3 py-2.5 text-sm text-primaria-800">
+          <span className="flex items-center gap-2">
+            <NotebookPen className="size-4 shrink-0" />
+            <span>
+              Horas registradas: <strong>{diario.campo.horas} h</strong>
+              {diario.ldc.horas > 0 && servicoIntegral === "pioneiro_regular" && <> + {diario.ldc.horas} h LDC</>}
+              {diario.campo.sobra > 0 && (
+                <span className="text-primaria-700"> ({diario.campo.sobra} min passam para o mês seguinte)</span>
+              )}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              if (campoHoras.current) campoHoras.current.value = String(diario.campo.horas);
+            }}
+            className="font-medium underline hover:text-primaria-950"
+          >
+            Usar
+          </button>
+        </div>
+      )}
 
       {/* Abono (LDC) é só de pioneiros regulares. */}
       {servicoIntegral === "pioneiro_regular" && (
@@ -164,6 +205,7 @@ function Campo({
   icone,
   defaultValue,
   max,
+  inputRef,
 }: {
   id: string;
   label: string;
@@ -171,6 +213,7 @@ function Campo({
   icone: React.ReactNode;
   defaultValue?: number;
   max: number;
+  inputRef?: React.Ref<HTMLInputElement>;
 }) {
   return (
     <label
@@ -182,6 +225,7 @@ function Campo({
         {label}
       </span>
       <input
+        ref={inputRef}
         id={id}
         name={id}
         type="number"

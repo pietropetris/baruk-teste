@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
-import { CalendarDays, ChevronLeft, ChevronRight, Sun, Users } from "lucide-react";
+import { CalendarDays, Sun, Users } from "lucide-react";
 import {
   REUNIOES,
   resumoDoAno,
@@ -23,7 +24,12 @@ import {
 import { leituraIaDisponivel } from "@/lib/ia/folha-assistencia";
 import { exigirSecretario } from "@/lib/permissoes";
 import { CopiarBotao } from "../../_visao/copiar-botao";
+import { SeletorMes } from "../../_visao/seletor-mes";
+import { ExportarS88 } from "./exportar-s88";
 import { FormAssistencia } from "./form-assistencia";
+import { infoModelo } from "./modelo";
+import { COOKIE_MEDIAS_ANUAIS, lerMediasAnuais } from "./medias-anuais";
+import { OpcoesMedias } from "./opcoes-medias";
 
 export const metadata: Metadata = { title: "Reuniões" };
 
@@ -44,7 +50,11 @@ async function Conteudo({ mesParam }: { mesParam: string | string[] | undefined 
   const pedido = typeof mesParam === "string" && mesValido(mesParam) && mesParam <= hoje ? mesParam : null;
   const setembro = hoje.endsWith("-09");
   const inicio = Math.min(pedido ? anoDeServico(pedido) : anoAtual, anoAtual - 1);
+  // Médias anuais no topo: sempre, nunca ou só em setembro (preferência do aparelho).
+  const mediasAnuais = lerMediasAnuais((await cookies()).get(COOKIE_MEDIAS_ANUAIS)?.value);
+  const mostrarAnuais = mediasAnuais === "sempre" || (mediasAnuais === "setembro" && setembro);
 
+  const modeloS88 = infoModelo(supabase, pessoa.congregacao_id);
   const { data, error } = await supabase
     .from("assistencias")
     .select("mes, reuniao, semana, assistencia, nota")
@@ -68,22 +78,23 @@ async function Conteudo({ mesParam }: { mesParam: string | string[] | undefined 
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Assistência às reuniões</h1>
+      <div className="flex items-start justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Assistência às reuniões</h1>
+        <OpcoesMedias valor={mediasAnuais} />
+      </div>
 
-      {setembro && (
+      <SeletorMes
+        mes={mes}
+        anterior={`/secretario/reunioes?mes=${deslocarMes(mes, -1)}`}
+        proximo={deslocarMes(mes, 1) <= hoje ? `/secretario/reunioes?mes=${deslocarMes(mes, 1)}` : null}
+      />
+
+      {setembro && mostrarAnuais && (
         <section className="space-y-2">
           <h2 className="text-sm font-medium text-slate-700">
             Ano de serviço {rotuloAnoDeServico(anoAtual - 1)} — acabou de fechar
           </h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Metrica
-              icone={<Users className="size-3.5" />}
-              titulo="Meio de semana"
-              periodo="Média anual"
-              copia={`média do meio de semana em ${rotuloAnoDeServico(anoAtual - 1)}`}
-              resumo={resumoDoAno(lista, anoAtual - 1, mds)}
-              destaque
-            />
+          <div className="grid grid-cols-2 gap-3">
             <Metrica
               icone={<Sun className="size-3.5" />}
               titulo="Fim de semana"
@@ -92,11 +103,21 @@ async function Conteudo({ mesParam }: { mesParam: string | string[] | undefined 
               resumo={resumoDoAno(lista, anoAtual - 1, fds)}
               destaque
             />
+            <Metrica
+              icone={<Users className="size-3.5" />}
+              titulo="Meio de semana"
+              periodo="Média anual"
+              copia={`média do meio de semana em ${rotuloAnoDeServico(anoAtual - 1)}`}
+              resumo={resumoDoAno(lista, anoAtual - 1, mds)}
+              destaque
+            />
           </div>
         </section>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Celular: mensais na 1ª linha e anuais na 2ª, cada reunião na mesma
+          coluna. Tela larga: as quatro numa linha (fim de semana anual no fim). */}
+      <div className={`grid grid-cols-2 gap-3 ${mostrarAnuais ? "lg:grid-cols-4" : ""}`}>
         <Metrica
           icone={<Sun className="size-3.5" />}
           titulo="Fim de semana"
@@ -111,27 +132,29 @@ async function Conteudo({ mesParam }: { mesParam: string | string[] | undefined 
           copia={`média do meio de semana de ${nomeMes}`}
           resumo={resumoDoMes(lista, mes, mds)}
         />
-        <Metrica
-          icone={<Users className="size-3.5" />}
-          titulo="Meio de semana"
-          periodo="Média anual"
-          copia={`média do meio de semana em ${rotuloAnoDeServico(anoMes)}`}
-          resumo={resumoDoAno(lista, anoMes, mds)}
-        />
-        <Metrica
-          icone={<Sun className="size-3.5" />}
-          titulo="Fim de semana"
-          periodo="Média anual"
-          copia={`média do fim de semana em ${rotuloAnoDeServico(anoMes)}`}
-          resumo={resumoDoAno(lista, anoMes, fds)}
-        />
+        {mostrarAnuais && (
+          <>
+            <Metrica
+              icone={<Sun className="size-3.5" />}
+              titulo="Fim de semana"
+              periodo="Média anual"
+              copia={`média do fim de semana em ${rotuloAnoDeServico(anoMes)}`}
+              resumo={resumoDoAno(lista, anoMes, fds)}
+              className="lg:order-last"
+            />
+            <Metrica
+              icone={<Users className="size-3.5" />}
+              titulo="Meio de semana"
+              periodo="Média anual"
+              copia={`média do meio de semana em ${rotuloAnoDeServico(anoMes)}`}
+              resumo={resumoDoAno(lista, anoMes, mds)}
+            />
+          </>
+        )}
       </div>
 
       <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-semibold text-slate-900">Relatório de Assistência</h2>
-          <SeletorMes mes={mes} hoje={hoje} />
-        </div>
+        <h2 className="font-semibold text-slate-900">Relatório de Assistência</h2>
         <FormAssistencia
           key={mes}
           mes={mes}
@@ -141,7 +164,9 @@ async function Conteudo({ mesParam }: { mesParam: string | string[] | undefined 
         />
       </section>
 
-      <AnoDeServico lista={lista} ano={anoMes} hoje={hoje} mesAtivo={mes} />
+      <AnoDeServico lista={lista} ano={anoMes} hoje={hoje} mesAtivo={mes}>
+        <ExportarS88 ano={anoMes} modelo={await modeloS88} />
+      </AnoDeServico>
     </div>
   );
 }
@@ -158,6 +183,7 @@ function Metrica({
   copia,
   resumo,
   destaque,
+  className = "",
 }: {
   icone: React.ReactNode;
   titulo: string;
@@ -165,9 +191,12 @@ function Metrica({
   copia: string;
   resumo: Resumo;
   destaque?: boolean;
+  className?: string;
 }) {
   return (
-    <div className={destaque ? "rounded-2xl bg-primaria-600 p-4 text-white shadow-sm sm:p-5" : "card p-4 sm:p-5"}>
+    <div
+      className={`${destaque ? "rounded-2xl bg-primaria-600 p-4 text-white shadow-sm sm:p-5" : "card p-4 sm:p-5"} ${className}`}
+    >
       <p
         className={`flex items-center gap-[11px] text-xs font-medium ${destaque ? "text-primaria-100" : "text-slate-500"}`}
       >
@@ -192,41 +221,20 @@ function Metrica({
   );
 }
 
-function SeletorMes({ mes, hoje }: { mes: string; hoje: string }) {
-  const anterior = deslocarMes(mes, -1);
-  const proximo = deslocarMes(mes, 1);
-  const botao =
-    "flex size-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-900";
-  return (
-    <div className="card flex items-center gap-1 p-1">
-      <Link href={`/secretario/reunioes?mes=${anterior}`} className={botao} aria-label="Mês anterior">
-        <ChevronLeft className="size-4" />
-      </Link>
-      <span className="min-w-36 px-2 text-center text-sm font-medium">{rotuloMesTitulo(mes)}</span>
-      {proximo <= hoje ? (
-        <Link href={`/secretario/reunioes?mes=${proximo}`} className={botao} aria-label="Próximo mês">
-          <ChevronRight className="size-4" />
-        </Link>
-      ) : (
-        <span className={`${botao} pointer-events-none opacity-30`} aria-hidden>
-          <ChevronRight className="size-4" />
-        </span>
-      )}
-    </div>
-  );
-}
-
 /** Resumo do ano de serviço, mês a mês (como o verso do S-88). */
 function AnoDeServico({
   lista,
   ano,
   hoje,
   mesAtivo,
+  children,
 }: {
   lista: Assistencia[];
   ano: number;
   hoje: string;
   mesAtivo: string;
+  /** Rodapé do card (exportar o S-88). */
+  children?: React.ReactNode;
 }) {
   const meses = mesesDoAnoDeServico(ano);
   const celula = (r: Resumo) =>
@@ -291,6 +299,7 @@ function AnoDeServico({
           </tfoot>
         </table>
       </div>
+      {children}
     </section>
   );
 }

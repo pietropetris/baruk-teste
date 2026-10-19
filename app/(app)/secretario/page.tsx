@@ -44,7 +44,7 @@ async function PainelSecretario({
       hoje={hoje}
       modo={modoDaUrl(params.modo)}
       base="/secretario"
-      rotulo="Visão Congregacional"
+      rotulo={null}
       congregacaoId={pessoa.congregacao_id}
       mostrarObservacoes
       permiteLancar

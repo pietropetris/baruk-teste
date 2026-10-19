@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Bell, BookUser, ClipboardPen, LogOut, Users, UsersRound } from "lucide-react";
+import { Bell, BookUser, ClipboardPen, Users, UsersRound } from "lucide-react";
 import { LogoPena } from "@/app/logo-pena";
 import { NavLink } from "./nav-link";
+import { BotaoSair, RegistrarServiceWorker } from "./service-worker";
 import { sair } from "@/app/auth/actions";
 import { getPessoa } from "@/lib/pessoa";
 import { canaisNotificacao } from "@/lib/notificacoes/config";
@@ -17,10 +18,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primaria-600 text-dourado">
               <LogoPena className="size-6" />
             </span>
-            <span>Baruk</span>
-            <Suspense>
-              <NomeCongregacao />
-            </Suspense>
+            {/* Baruk em cima e a congregação embaixo (a partir de "sm"). */}
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span>Baruk</span>
+              <Suspense>
+                <NomeCongregacao />
+              </Suspense>
+            </span>
           </Link>
           <Suspense fallback={<div className="skeleton h-8 w-40" />}>
             <MenuUsuario />
@@ -30,6 +34,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
         {children}
       </main>
+      <RegistrarServiceWorker />
     </>
   );
 }
@@ -39,9 +44,7 @@ async function NomeCongregacao() {
   if (!pessoa?.congregacao) return null;
 
   return (
-    <span className="hidden truncate font-normal text-slate-500 sm:inline">
-      – {pessoa.congregacao.nome}
-    </span>
+    <span className="hidden truncate text-xs font-normal text-slate-500 sm:block">{pessoa.congregacao.nome}</span>
   );
 }
 
@@ -55,7 +58,7 @@ async function MenuUsuario() {
   return (
     <nav className="flex items-center gap-1 text-sm sm:gap-2">
       {pessoa && (
-        <NavLink href="/publicador" title="Meu Relatório">
+        <NavLink href="/horas" ativoEm={["/horas", "/publicador"]} title="Meu Relatório">
           <ClipboardPen className="size-4" />
           <span className="sr-only sm:not-sr-only">Meu Relatório</span>
         </NavLink>
@@ -86,7 +89,7 @@ async function MenuUsuario() {
           <span className="sr-only">Notificações</span>
         </NavLink>
       )}
-      <span className="hidden max-w-40 truncate px-2 text-slate-500 md:inline">
+      <span className="hidden max-w-40 truncate px-2 text-slate-500 lg:inline">
         {pessoa?.nome ?? (
           <span className="text-amber-600" title="Este login não está ligado a um cadastro ativo">
             Sem cadastro
@@ -94,14 +97,7 @@ async function MenuUsuario() {
         )}
       </span>
       <form action={sair}>
-        <button
-          type="submit"
-          title="Sair"
-          className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-        >
-          <LogOut className="size-4" />
-          <span className="hidden sm:inline">Sair</span>
-        </button>
+        <BotaoSair />
       </form>
     </nav>
   );

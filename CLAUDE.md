@@ -33,8 +33,8 @@ aberto: [docs/roadmap.md](docs/roadmap.md).
   então não use `begin`/`commit` nas novas. `000_base.sql` é o estado completo
   até a 016 (cria um banco novo); as antigas 002–016 ficam em
   `supabase/migracoes-antigas/`, só como histórico. Após cada migração,
-  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **018**
-  (a próxima é a **019**).
+  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **019**
+  (a próxima é a **020**).
 - Páginas com dados do usuário: componente async dentro de `<Suspense>`
   (exigência do `cacheComponents`); `params`/`searchParams` são Promises.
   Hooks como `usePathname` também precisam de `<Suspense>`.
@@ -81,7 +81,10 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
 ## Estrutura
 
 - `app/(app)/` — área logada (layout com menu):
-  - `publicador/` — "Meu relatório" (mês anterior ou atual).
+  - `(meu)/` — área "Meu Relatório" do cabeçalho, com abas (barra inferior no
+    celular, `_visao/abas-area.tsx`, a mesma do secretário): `horas/`
+    "Registrar horas" (diário, só no aparelho; abre offline; é a página inicial
+    de quem não é secretário) e `publicador/` "Meu relatório" (mês anterior ou atual).
   - `secretario/` — área do secretário com abas: Relatórios (Visão
     Congregacional), Reuniões (assistência, `secretario/reunioes`), Registros,
     Pessoas (Pessoas da Congregação) e Grupos (Grupos de Campo);
@@ -246,6 +249,14 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   No celular, menu "Tirar foto" (`capture`) / "Escolher da galeria".
   Limites de tempo: 30 s por chamada à IA com 1 nova tentativa (pior caso
   2 min) e 150 s de espera no navegador — nunca fica "Lendo a folha…" sem fim.
+- **Exportar S-88 (PDF)**, no rodapé do card "Ano de serviço"
+  (`secretario/reunioes/exportar/route.ts`, `lib/s88/gerar.ts`): preenche o
+  formulário do modelo (campos nomeados, mapeamento no gerador) e achata. A
+  folha tem dois anos: o anterior, se tiver lançamentos, e o escolhido. Mês sem
+  reunião realizada fica em branco; "Assistência média por mês" = média anual
+  da aba (total ÷ reuniões). O **modelo oficial não está no repositório**: o
+  secretário envia o PDF uma vez (tabela `modelos_formularios`, migração 019,
+  bytea; conferido pelos nomes dos campos).
 - Topo: médias do **mês escolhido** e do ano de serviço dele; em **setembro**,
   também as do ano que acabou de fechar. Sem `?mes=`, abre no mês atual se já
   tem lançamentos; senão, no último mês lançado.
@@ -275,8 +286,27 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   de teste recentes não contam para meses anteriores). Depois, apague de
   `notificacoes_enviadas` as linhas do teste, senão os avisos reais daquele mês
   não saem.
-- Service worker em `public/sw.js` (sem cache, `next.config.ts`); ícone da
+- Service worker em `public/sw.js` (o arquivo é servido sem cache, `next.config.ts`); ícone da
   barra `public/icones/badge-96.png` (gerado por `scripts/icones/gerar.mjs`).
 - Web Push exige **HTTPS**: no celular, teste pelo endereço da Vercel (o
   `http://<IP>` da rede local não recebe notificações). No iPhone, só com o
   Baruk instalado na tela de início.
+
+## Registrar horas (diário) e modo offline
+
+- `/horas`: lançamentos do dia a dia (texto `1:30`, `1h30`, `2` = horas,
+  `45min`; botões − e + de 15 min; nota; LDC para PR). Para PR/PE/MC sempre;
+  publicador só no mês marcado "Estou de pioneiro auxiliar" (marca local).
+- **Só no aparelho** (`localStorage`, chave por pessoa; `lib/diario.ts`): nada
+  vai ao servidor, nem o secretário vê. Cópia manual pelo menu ⋮ (Exportar /
+  Importar JSON `baruk-diario`, juntando pelo id).
+- **Horas inteiras para o relatório**: total = lançado no mês + sobra do mês
+  anterior; o resto (minutos) passa para o seguinte, também por meses sem
+  lançamento; campo e LDC em separado. "Meu relatório" mostra o total e o
+  botão "Usar", e já marca PA se o mês foi marcado no diário (antes do envio).
+- **Offline** (`public/sw.js`, só em produção: registrado como
+  `/sw.js?offline=1` por `lib/service-worker.ts`): guarda `/_next/static` e
+  `/icones`; `/horas` é rede primeiro e, sem rede, a última cópia; outras
+  páginas sem rede mostram "Sem conexão" com atalho para Registrar horas. Ao sair,
+  o cache de páginas é apagado. Para testar: build de produção, abrir
+  `/horas` uma vez e então parar o servidor.

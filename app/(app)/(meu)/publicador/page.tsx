@@ -14,9 +14,9 @@ import {
 import { servicoIntegral, SIGLA_SERVICO, type Relatorio } from "@/lib/types";
 import { canaisNotificacao } from "@/lib/notificacoes/config";
 import { RelatorioForm } from "./relatorio-form";
-import { Horas } from "../_visao/horas";
-import { CadastroIndisponivel } from "../_visao/cadastro-indisponivel";
-import { StatusPendente } from "../_visao/status-pendente";
+import { Horas } from "../../_visao/horas";
+import { CadastroIndisponivel } from "../../_visao/cadastro-indisponivel";
+import { StatusPendente } from "../../_visao/status-pendente";
 
 export const metadata: Metadata = { title: "Meu relatório" };
 
@@ -113,6 +113,7 @@ async function PainelPublicador({
           <RelatorioForm
             key={mes}
             mes={mes}
+            pessoaId={pessoa.id}
             servicoIntegral={servicoIntegral(pessoa)}
             auxiliar={atual?.tipo_servico === "pioneiro_auxiliar"}
             horas={atual?.horas}

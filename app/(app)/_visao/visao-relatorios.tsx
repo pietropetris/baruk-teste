@@ -1,8 +1,6 @@
 import Link from "next/link";
 import {
   BookOpen,
-  ChevronLeft,
-  ChevronRight,
   CircleCheck,
   Clock,
   Footprints,
@@ -10,6 +8,7 @@ import {
 } from "lucide-react";
 import { getPessoa } from "@/lib/pessoa";
 import { nomeDoGrupo } from "@/lib/grupos";
+import { SeletorMes } from "./seletor-mes";
 import {
   anoDeServico,
   deslocarMes,
@@ -17,7 +16,6 @@ import {
   mesEmAndamento,
   mesValido,
   paraData,
-  rotuloMesTitulo,
   ultimoMesFechado,
 } from "@/lib/mes";
 import {
@@ -95,8 +93,8 @@ export async function VisaoRelatorios({
   modo: ModoVisao;
   /** Rota da página, usada pelo seletor de mês e pelo alternador de modo. */
   base: string;
-  /** Texto acima do título. Sem valor: os nomes dos grupos exibidos. */
-  rotulo?: string;
+  /** Linha acima do título; sem ela, os nomes dos grupos; `null` = nenhuma. */
+  rotulo?: string | null;
   congregacaoId: number;
   /** Restringe a estes grupos. Sem filtro: todos, incluindo "Sem grupo". */
   grupos?: Grupo[];
@@ -178,14 +176,20 @@ export async function VisaoRelatorios({
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-slate-500">
-            {rotulo ?? gruposExibidos.map(nomeExibido).join(" · ")}
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+          {rotulo !== null && (
+            <p className="mb-1 text-sm text-slate-500">
+              {rotulo ?? gruposExibidos.map(nomeExibido).join(" · ")}
+            </p>
+          )}
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
             Relatórios do mês
           </h1>
         </div>
-        <SeletorMes base={base} mes={mes} hoje={hoje} modo={modo} />
+        <SeletorMes
+          mes={mes}
+          anterior={urlVisao(base, deslocarMes(mes, -1), modo)}
+          proximo={deslocarMes(mes, 1) <= hoje ? urlVisao(base, deslocarMes(mes, 1), modo) : null}
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -310,43 +314,6 @@ export function AlternadorModo({
           );
         })}
       </nav>
-    </div>
-  );
-}
-
-function SeletorMes({
-  base,
-  mes,
-  hoje,
-  modo,
-}: {
-  base: string;
-  mes: string;
-  hoje: string;
-  modo: ModoVisao;
-}) {
-  const anterior = deslocarMes(mes, -1);
-  const proximo = deslocarMes(mes, 1);
-  const botao =
-    "flex size-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-900";
-
-  return (
-    <div className="card flex items-center gap-1 p-1">
-      <Link href={urlVisao(base, anterior, modo)} className={botao} aria-label="Mês anterior">
-        <ChevronLeft className="size-4" />
-      </Link>
-      <span className="min-w-36 px-2 text-center text-sm font-medium">
-        {rotuloMesTitulo(mes)}
-      </span>
-      {proximo <= hoje ? (
-        <Link href={urlVisao(base, proximo, modo)} className={botao} aria-label="Próximo mês">
-          <ChevronRight className="size-4" />
-        </Link>
-      ) : (
-        <span className={`${botao} pointer-events-none opacity-30`} aria-hidden>
-          <ChevronRight className="size-4" />
-        </span>
-      )}
     </div>
   );
 }
