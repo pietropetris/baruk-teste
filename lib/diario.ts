@@ -225,3 +225,6 @@ export function hojeLocal(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+
+/** Avisa a tela de Registrar horas aberta que o diário mudou (ex.: pelo assistente de voz). */
+export const EVENTO_DIARIO = "baruk:diario-alterado";

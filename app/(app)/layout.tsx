@@ -8,6 +8,8 @@ import { sair } from "@/app/auth/actions";
 import { getPessoa } from "@/lib/pessoa";
 import { canaisNotificacao } from "@/lib/notificacoes/config";
 import { getAcessos } from "@/lib/permissoes";
+import { assistenteDisponivel } from "@/lib/ia/comandos";
+import { Assistente } from "./_assistente/assistente";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -31,9 +33,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </Suspense>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
+      {/* Com o assistente de voz, espaço embaixo para o botão flutuante não cobrir o fim da página. */}
+      <main
+        className={`mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10 ${assistenteDisponivel() ? "pb-24 sm:pb-24" : ""}`}
+      >
         {children}
       </main>
+      <Suspense>
+        <Assistente />
+      </Suspense>
       <RegistrarServiceWorker />
     </>
   );

@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { CircleAlert, CircleCheck, Hash, LoaderCircle, PencilLine, Save, StickyNote } from "lucide-react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { CircleAlert, CircleCheck, Hash, LoaderCircle, Mic, PencilLine, Save, StickyNote } from "lucide-react";
+import { EVENTO_ENTREGA, tomarAssistencia } from "@/lib/comandos/entrega";
 import { REUNIOES, resumir, SEMANAS, type Assistencia, type Reuniao } from "@/lib/assistencia";
 import type { LeituraFolha } from "@/lib/ia/folha-assistencia";
 import { salvarAssistencias, type AssistenciaState, type Celula, type ValoresMes } from "./actions";
@@ -48,12 +49,15 @@ export function FormAssistencia({
   const [leitura, setLeitura] = useState<LeituraFolha | null>(null);
   // Campos preenchidos pela leitura, destacados até serem editados ou salvos.
   const [lidas, setLidas] = useState<Set<string>>(new Set());
+  /** Aviso do assistente de voz sobre a semana que ele preencheu. */
+  const [porVoz, setPorVoz] = useState<string | null>(null);
   const [estado, salvar, salvando] = useActionState(async (prev: AssistenciaState, fd: FormData) => {
     const r = await salvarAssistencias(prev, fd);
     // Em erro, mantém o que foi digitado (o React limpa o formulário após o envio).
     if (r.valores) setValores(r.valores);
     if (r.status === "sucesso") {
       setLidas(new Set());
+      setPorVoz(null);
       // Volta para leitura, a não ser que o mês tenha ficado sem nenhum lançamento.
       const preenchido = [...fd.entries()].some(([k, v]) => k.startsWith("valor_") && String(v).trim() !== "");
       setEditando(!preenchido);
@@ -62,6 +66,7 @@ export function FormAssistencia({
   }, inicial);
 
   function cancelar() {
+    setPorVoz(null);
     setValores(valoresIniciais(lancadas));
     setLidas(new Set());
     setEditando(false);
@@ -76,6 +81,30 @@ export function FormAssistencia({
       return nova;
     });
   }
+
+  // Semana falada no assistente de voz (ao abrir ou com a tela já aberta):
+  // preenche, destaca e espera "Salvar mês".
+  const valoresAtuais = useRef(valores);
+  useEffect(() => {
+    valoresAtuais.current = valores;
+  });
+  useEffect(() => {
+    const receber = () => {
+      const a = tomarAssistencia(mes);
+      if (!a) return;
+      const chave = `${a.reuniao}_${a.semana}` as keyof ValoresMes;
+      const antes = valoresAtuais.current[chave];
+      setValores((v) => ({ ...v, [chave]: { modo: "numero", valor: String(a.assistencia) } }));
+      setLidas(new Set([chave]));
+      setEditando(true);
+      const rotulo = REUNIOES.find((r) => r.valor === a.reuniao)!.rotulo;
+      const anterior = antes.valor && antes.valor !== String(a.assistencia) ? ` (antes: ${antes.valor})` : "";
+      setPorVoz(`Pelo assistente: ${rotulo.toLowerCase()}, semana ${a.semana}, ${a.assistencia}${anterior}. Confira e toque em Salvar mês.`);
+    };
+    receber();
+    window.addEventListener(EVENTO_ENTREGA, receber);
+    return () => window.removeEventListener(EVENTO_ENTREGA, receber);
+  }, [mes]);
 
   const analise = leitura ? analisar(leitura, valores) : null;
 
@@ -200,6 +229,12 @@ export function FormAssistencia({
             <PencilLine className="size-4" />
             Editar assistência
           </button>
+        )}
+        {porVoz && editando && (
+          <p role="status" className="flex basis-full items-start gap-2 text-sm text-primaria-800">
+            <Mic className="mt-0.5 size-4 shrink-0" />
+            {porVoz}
+          </p>
         )}
         {leituraIa && <BotaoLerFoto onLida={setLeitura} desativado={salvando} />}
         {estado.status !== "idle" && estado.mensagem && (

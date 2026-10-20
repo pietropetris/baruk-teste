@@ -51,3 +51,18 @@ export function resumoDoMes(lista: Assistencia[], mes: string, reuniao: Reuniao)
 export function resumoDoAno(lista: Assistencia[], ano: number, reuniao: Reuniao): Resumo {
   return resumir(lista.filter((a) => a.reuniao === reuniao && anoDeServico(a.mes) === ano));
 }
+
+/**
+ * Semana do S-88 de uma reunião: a 1.ª semana é a primeira vez que aquele
+ * dia da semana aparece no mês ("2026-10-18", domingo → semana 3).
+ */
+export function semanaDaData(data: string): { mes: string; semana: number } {
+  return { mes: data.slice(0, 7), semana: Math.ceil(Number(data.slice(8, 10)) / 7) };
+}
+
+/** Reunião pelo dia da semana: sábado e domingo = fim de semana. */
+export function reuniaoDoDia(data: string): Reuniao {
+  const [a, m, d] = data.split("-").map(Number);
+  const dia = new Date(Date.UTC(a, m - 1, d)).getUTCDay();
+  return dia === 0 || dia === 6 ? "fim_semana" : "meio_semana";
+}

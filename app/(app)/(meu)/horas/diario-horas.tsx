@@ -20,6 +20,7 @@ import {
   duracaoParaCampo,
   formatarDuracao,
   FORMATO_COPIA,
+  EVENTO_DIARIO,
   gravarDiario,
   hojeLocal,
   juntarDiarios,
@@ -64,6 +65,10 @@ export function DiarioHoras({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- lê o localStorage só no navegador
     setDiario(lerDiario(pessoaId));
     setCarregado(true);
+    // Lançamentos feitos pelo assistente de voz com esta tela aberta.
+    const recarregar = () => setDiario(lerDiario(pessoaId));
+    window.addEventListener(EVENTO_DIARIO, recarregar);
+    return () => window.removeEventListener(EVENTO_DIARIO, recarregar);
   }, [pessoaId]);
 
   function salvar(novo: Diario): boolean {

@@ -122,3 +122,30 @@ export function horaAtual(): number {
     new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, hour: "numeric", hourCycle: "h23" }).format(new Date()),
   );
 }
+
+/** Data de hoje no horário de Brasília, "AAAA-MM-DD". */
+export function dataAtual(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit" }).format(
+    new Date(),
+  );
+}
+
+/** "AAAA-MM-DD" válida (dia existente no mês)? */
+export function dataValida(valor: unknown): valor is string {
+  if (typeof valor !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
+  const [a, m, d] = valor.split("-").map(Number);
+  const data = new Date(Date.UTC(a, m - 1, d));
+  return data.getUTCFullYear() === a && data.getUTCMonth() === m - 1 && data.getUTCDate() === d;
+}
+
+/** "2026-10-20" → "20/10/2026". */
+export function formatarDia(data: string): string {
+  const [a, m, d] = data.split("-");
+  return `${d}/${m}/${a}`;
+}
+
+/** "2026-10-20" → "terça-feira". */
+export function diaDaSemana(data: string): string {
+  const [a, m, d] = data.split("-").map(Number);
+  return new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(a, m - 1, d)));
+}

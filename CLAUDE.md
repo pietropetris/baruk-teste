@@ -93,7 +93,9 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   - `registros/` — Registros de Publicador para coordenador, SS, SG e o
     próprio publicador (o secretário usa a aba dele).
   - `grupo/` — "Meu Grupo" (superintendente de grupo).
-  - `_visao/` e `_registros/` — componentes compartilhados (pastas privadas).
+  - `_visao/` e `_registros/` — componentes compartilhados (pastas privadas);
+    `_visao/captura-voz.tsx` é a captura de voz comum aos microfones.
+  - `_assistente/` — assistente de voz (microfone flutuante, no layout).
 - `app/login`, `app/auth/confirmar` (link de convite), `app/definir-senha`.
 - `lib/` — `permissoes.ts` (regras de acesso), `pessoa.ts` (pessoa logada),
   `mes.ts` (meses e ano de serviço), `registro.ts` (metas do PR e métricas),
@@ -102,7 +104,9 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   (lista de contatos e seus PDF/CSV/Word; `zip.ts` monta o .docx), `importacao/`
   (leitores de JSON e CSV, casamento de pessoas), `ia/` (IA opcional, só no servidor:
   `config.ts` lê o provedor e os modelos do ambiente, `provedor.ts` é a camada
-  única de chamada, `folha-assistencia.ts` a leitura da folha),
+  única de chamada, `folha-assistencia.ts` a leitura da folha, `comandos.ts`
+  os pedidos do assistente), `comandos/` (catálogo do assistente de voz,
+  resolução de nomes e datas, entrega para a tela aberta),
   `notificacoes/` (config dos canais, envio por Web Push e SMTP, lembretes),
   `supabase/` (clientes; `admin.ts` usa a chave secreta, só no servidor).
 - `proxy.ts` — renova a sessão e protege rotas (antigo middleware). Ficam fora
@@ -312,6 +316,42 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   confirmar ("Não, só participei" desmarca e marca a participação). Horas
   fracionadas viram inteiras; LDC só para PR; observação nova é somada à
   existente. Testado com 10 frases (Haiku), todas certas.
+
+## Assistente de voz (IA, opcional)
+
+- Microfone flutuante no canto inferior direito de toda a área logada (acima
+  da barra de abas no celular), só com a IA configurada, cadastro ativo e
+  navegador com reconhecimento de fala. Um toque já ouve (4 s de silêncio ou
+  45 s encerram); a captura é a mesma do relatório (`_visao/captura-voz.tsx`).
+- Fluxo: navegador transcreve → Server Action `interpretarPedido`
+  (`app/(app)/_assistente/actions.ts`) → `lib/ia/comandos.ts` (texto +
+  **só os comandos e destinos do papel logado** + data de hoje → comando e
+  campos, ou uma pergunta curta) → `lib/comandos/resolver.ts` devolve o que
+  fazer (`lib/comandos/tipos.ts`): executar, confirmar, "Qual delas?",
+  pergunta (a próxima fala responde a ela) ou erro.
+- Catálogo em `lib/comandos/catalogo.ts`: comandos (descrição para a IA,
+  papéis, como executa, campos zod comuns) e destinos de "ir para". Papéis:
+  publicador (todos), superintendente, comissao, secretario. Comando novo =
+  entrada no catálogo + caso no resolver + frases de teste.
+- **Nomes e datas no código, não na IA**: a IA devolve o nome como foi falado
+  e a data (AAAA-MM-DD); `lib/comandos/pessoas.ts` procura no cadastro
+  (acentos, "irmã", erros pequenos; nome idêntico vence; vários = "Qual
+  delas?"; o SG só procura no próprio grupo). Semana do S-88 = enésima vez
+  que aquele dia da semana aparece no mês (`semanaDaData`); sábado/domingo =
+  fim de semana se a reunião não foi dita.
+- **Confirmação em tudo que grava ou baixa** (diário, S-21, S-88); navegar
+  e abrir tela preenchida são diretos e a pessoa salva na tela. O que vai
+  para a tela aberta passa pelo `sessionStorage` (`lib/comandos/entrega.ts`,
+  nunca no endereço), com evento para a tela que já está aberta:
+  "fazer relatório" entrega a fala ao microfone de Meu relatório (que a
+  interpreta como sempre); "lançar assistência" preenche a semana em Reuniões
+  e avisa o valor anterior. Diário do publicador só no mês marcado PA.
+  Downloads são buscados pelo navegador para mostrar o erro da rota, se houver.
+- Comandos: ir para uma tela; registrar horas no diário; fazer o relatório;
+  lançar assistência; exportar S-21 (pessoa ou todos, ano de serviço);
+  exportar S-88; abrir ficha ou registro de uma pessoa. Testado com 26 frases
+  (Haiku): 25 certas e "quantos não enviaram?" abre a Visão Congregacional
+  (perguntas sobre dados ainda não existem).
 
 ## Registrar horas (diário) e modo offline
 

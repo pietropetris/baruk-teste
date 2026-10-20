@@ -53,6 +53,12 @@ princípios do projeto: [decisoes.md](decisoes.md).
 - Reuniões: médias em grade no celular e opção de esconder as anuais (ou só em
   setembro); seletor de mês compartilhado; abas e cabeçalho ajustados para
   celular e tablet.
+- Assistente de voz (IA opcional): microfone flutuante em toda a área logada;
+  a IA recebe só os comandos do papel logado e devolve comando e dados; nomes
+  e datas resolvidos no código; confirmação em tudo que grava ou baixa. Abre
+  telas, registra horas no diário, abre Meu relatório preenchido e Reuniões
+  com a semana preenchida, exporta S-21 e S-88, abre ficha ou registro de
+  uma pessoa (20/10/2026).
 
 ## Próximos passos
 
@@ -62,28 +68,13 @@ princípios do projeto: [decisoes.md](decisoes.md).
 - [ ] **Testar Registrar horas offline no celular** pelo endereço da Vercel
       (HTTPS): abrir uma vez com internet e depois sem conexão; no iPhone, com o
       app instalado na tela de início.
-- [ ] **Assistente de voz (próximo, combinado em 20/10/2026)**: microfone
-      flutuante no canto inferior direito (todas as telas, só com IA
-      configurada); a pessoa pede e o Baruk abre o lugar certo ou executa.
-      - Catálogo de comandos em `lib/comandos/` (o que faz, dados de que precisa
-        em zod, **papéis que podem usar** — a IA só recebe os do papel logado —
-        e como executa: navegar, abrir tela pré-preenchida, baixar arquivo ou
-        ação local); interpretação em `lib/ia/comandos.ts` (texto + comandos
-        permitidos + data de hoje → comando e dados, ou uma pergunta curta).
-      - Nomes de pessoas e datas resolvidos **no código**, não na IA (a lista da
-        congregação não vai ao provedor): a IA devolve o nome falado e uma data;
-        o Baruk procura o cadastro (pergunta "Qual delas?" se houver dúvida) e
-        converte a data em mês e semana como na aba Reuniões.
-      - **Confirmação** em tudo que grava ou baixa; só navegar é direto.
-      - Primeira versão: ir para uma tela; registrar horas no diário; fazer o
-        relatório do mês (abre Meu relatório preenchido); lançar assistência
-        (abre Reuniões com a semana preenchida, a pessoa toca em Salvar);
-        exportar S-21 de uma pessoa ou de todos; exportar S-88; abrir a ficha
-        de uma pessoa. Testar com frases por comando antes de liberar.
-      - A captura de voz sai de `microfone-relatorio.tsx` para uma peça comum;
-        o microfone de Meu relatório **continua** existindo.
-      - Depois (decidir à parte): perguntas sobre os dados ("quantos não
-        enviaram?"), que mandam números da congregação à IA.
+- [ ] **Assistente de voz, próximos passos**: testar no celular pelo endereço
+      da Vercel (Android e iPhone), com voz de verdade (no PC só foi testado com
+      reconhecimento simulado); conferir um lançamento no diário por voz com um
+      pioneiro (o caminho de confirmação do diário não foi exercitado na tela).
+      Depois (decidir à parte): perguntas sobre os dados ("quantos não
+      enviaram?"), que mandam números da congregação à IA; mais comandos
+      (ex.: marcar PA no diário, abrir um mês da Visão Congregacional).
 - [ ] **Relatório por voz no celular**: testar pelo endereço da Vercel (HTTPS)
       no Android e no iPhone; depois, voz também em Registrar horas.
 - [ ] **WhatsApp (futuro)**: relatório por mensagem ou áudio pela API oficial
