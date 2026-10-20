@@ -1,6 +1,6 @@
 # Roadmap do Baruk
 
-Atualizado em 20/10/2026. Regras e convenções em vigor: [CLAUDE.md](../CLAUDE.md);
+Atualizado em 20/10/2026 (fim do dia). Regras e convenções em vigor: [CLAUDE.md](../CLAUDE.md);
 princípios do projeto: [decisoes.md](decisoes.md).
 
 ## Feito
@@ -62,6 +62,28 @@ princípios do projeto: [decisoes.md](decisoes.md).
 - [ ] **Testar Registrar horas offline no celular** pelo endereço da Vercel
       (HTTPS): abrir uma vez com internet e depois sem conexão; no iPhone, com o
       app instalado na tela de início.
+- [ ] **Assistente de voz (próximo, combinado em 20/10/2026)**: microfone
+      flutuante no canto inferior direito (todas as telas, só com IA
+      configurada); a pessoa pede e o Baruk abre o lugar certo ou executa.
+      - Catálogo de comandos em `lib/comandos/` (o que faz, dados de que precisa
+        em zod, **papéis que podem usar** — a IA só recebe os do papel logado —
+        e como executa: navegar, abrir tela pré-preenchida, baixar arquivo ou
+        ação local); interpretação em `lib/ia/comandos.ts` (texto + comandos
+        permitidos + data de hoje → comando e dados, ou uma pergunta curta).
+      - Nomes de pessoas e datas resolvidos **no código**, não na IA (a lista da
+        congregação não vai ao provedor): a IA devolve o nome falado e uma data;
+        o Baruk procura o cadastro (pergunta "Qual delas?" se houver dúvida) e
+        converte a data em mês e semana como na aba Reuniões.
+      - **Confirmação** em tudo que grava ou baixa; só navegar é direto.
+      - Primeira versão: ir para uma tela; registrar horas no diário; fazer o
+        relatório do mês (abre Meu relatório preenchido); lançar assistência
+        (abre Reuniões com a semana preenchida, a pessoa toca em Salvar);
+        exportar S-21 de uma pessoa ou de todos; exportar S-88; abrir a ficha
+        de uma pessoa. Testar com frases por comando antes de liberar.
+      - A captura de voz sai de `microfone-relatorio.tsx` para uma peça comum;
+        o microfone de Meu relatório **continua** existindo.
+      - Depois (decidir à parte): perguntas sobre os dados ("quantos não
+        enviaram?"), que mandam números da congregação à IA.
 - [ ] **Relatório por voz no celular**: testar pelo endereço da Vercel (HTTPS)
       no Android e no iPhone; depois, voz também em Registrar horas.
 - [ ] **WhatsApp (futuro)**: relatório por mensagem ou áudio pela API oficial
