@@ -1,6 +1,6 @@
 # Roadmap do Baruk
 
-Atualizado em 16/10/2026. Regras e convenções em vigor: [CLAUDE.md](../CLAUDE.md);
+Atualizado em 20/10/2026. Regras e convenções em vigor: [CLAUDE.md](../CLAUDE.md);
 princípios do projeto: [decisoes.md](decisoes.md).
 
 ## Feito
@@ -39,16 +39,28 @@ princípios do projeto: [decisoes.md](decisoes.md).
   de ambiente.
 - Importação de registros (JSON do Baruk e CSV) com prévia, casamento de
   pessoas e conflitos; gravação numa transação, com rastro em `importacoes`.
+- Código no GitHub (repositório privado `baruk-dev`) com a Vercel ligada a ele:
+  cada `git push` na `main` publica em produção (17/10/2026).
+- Registrar horas (`/horas`): diário do dia a dia só no aparelho, sobra de
+  minutos para o mês seguinte, opção de pioneiro auxiliar, cópia em JSON e
+  total sugerido em Meu relatório; abre sem internet (service worker). Fica
+  com Meu relatório numa área com abas (19/10/2026).
+- Exportação do S-88 em PDF na aba Reuniões; o modelo oficial é enviado pelo
+  secretário e guardado no banco (migração 019), fora do repositório (19/10/2026).
+- Reuniões: médias em grade no celular e opção de esconder as anuais (ou só em
+  setembro); seletor de mês compartilhado; abas e cabeçalho ajustados para
+  celular e tablet.
 
 ## Próximos passos
 
-- [ ] **Minhas horas, próximos passos**: cronômetro; metas do mês (PA/PR);
+- [ ] **Conferir a publicação na Vercel** depois do push de 779b6fb (notificações
+      de hora em hora, Registrar horas, S-88) e se o `agendar_notificacoes` já
+      foi rodado no banco.
+- [ ] **Testar Registrar horas offline no celular** pelo endereço da Vercel
+      (HTTPS): abrir uma vez com internet e depois sem conexão; no iPhone, com o
+      app instalado na tela de início.
+- [ ] **Registrar horas, próximos passos**: cronômetro; metas do mês (PA/PR);
       assistência offline (fila de envio e contador na reunião).
-
-- [ ] **Publicar as notificações na Vercel** (`npx vercel --prod`): o pg_cron já
-      chama a rota de hora em hora (018), mas a versão publicada ainda é a de
-      envio diário, sem as escolhas e horários de cada pessoa. Conferir se o
-      `agendar_notificacoes` já foi rodado no banco.
 - [ ] **Testar o e-mail dos lembretes** (SMTP do cPanel): marcar "Receber por
       e-mail" e simular um envio com `?dia=5&hora=22&referencia=AAAA-MM`;
       apagar depois as linhas de teste de `notificacoes_enviadas`.
@@ -100,7 +112,9 @@ Só quando outras congregações forem instalar o Baruk ([decisoes.md](decisoes.
 
 - Repositório público com histórico limpo, `LICENSE` (AGPL-3.0), README,
   aviso de projeto não oficial e `SECURITY.md`.
-- Modelo do S-21 fornecido por cada instalação (não redistribuir o PDF oficial).
+- Modelo do S-21 fornecido por cada instalação (não redistribuir o PDF oficial):
+  usar a mesma tabela `modelos_formularios` do S-88 e tirar `lib/s21/S-21_T.pdf`
+  do repositório.
 - Configuração inicial sem SQL (congregação, primeiro secretário, modelos),
   guia de instalação, botão de deploy e alternativa em Docker.
 - Instalação compartilhada: administrador da instalação (sem acesso aos dados
@@ -132,8 +146,15 @@ Só quando outras congregações forem instalar o Baruk ([decisoes.md](decisoes.
 - **Contatos para o SG e na exportação** — hoje só o secretário vê telefone,
   endereço e contato de emergência; o SG precisaria deles? Levar no JSON de
   migração? Preencher o endereço pelo CEP (serviço externo, ex.: ViaCEP)?
-- **Assistência para a comissão** — hoje só o secretário vê e lança. O
-  coordenador ou quem conta a assistência deveria lançar? Exportar o S-88?
+- **Assistência para a comissão** — hoje só o secretário vê, lança e exporta o
+  S-88. O coordenador ou quem conta a assistência deveria lançar?
+- **Página inicial do publicador** — quem não é secretário abre em Registrar
+  horas; para o publicador que não é pioneiro, talvez Meu relatório seja melhor.
+- **Média anual no S-88** — o campo "Assistência média por mês" sai com a média
+  anual da aba (total ÷ reuniões). Confirmar se é o que o formulário pede ou se
+  é a média das médias mensais.
+- **Documentos próprios** (como os do TSWimp) — montar os formulários no app em
+  vez de preencher os PDFs oficiais.
 - **Desfazer uma importação** — os dados guardam `importacao_id`; falta a
   tela (e decidir o que fazer com meses editados depois).
 - **Corrigir mês antigo de quem hoje é PR** — confirmar que o comportamento atual
