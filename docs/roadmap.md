@@ -47,6 +47,9 @@ princípios do projeto: [decisoes.md](decisoes.md).
   com Meu relatório numa área com abas (19/10/2026).
 - Exportação do S-88 em PDF na aba Reuniões; o modelo oficial é enviado pelo
   secretário e guardado no banco (migração 019), fora do repositório (19/10/2026).
+- Relatório por voz em Meu relatório (IA opcional): fala transcrita pelo
+  navegador, IA preenche participação, horas, estudos e observações, com
+  confirmação de pioneiro auxiliar; nada é enviado sem conferir (20/10/2026).
 - Reuniões: médias em grade no celular e opção de esconder as anuais (ou só em
   setembro); seletor de mês compartilhado; abas e cabeçalho ajustados para
   celular e tablet.
@@ -59,6 +62,11 @@ princípios do projeto: [decisoes.md](decisoes.md).
 - [ ] **Testar Registrar horas offline no celular** pelo endereço da Vercel
       (HTTPS): abrir uma vez com internet e depois sem conexão; no iPhone, com o
       app instalado na tela de início.
+- [ ] **Relatório por voz no celular**: testar pelo endereço da Vercel (HTTPS)
+      no Android e no iPhone; depois, voz também em Registrar horas.
+- [ ] **WhatsApp (futuro)**: relatório por mensagem ou áudio pela API oficial
+      (WhatsApp Cloud API: conta Meta Business, número próprio, webhook);
+      reaproveita a interpretação de `lib/ia/relatorio-falado.ts`.
 - [ ] **Registrar horas, próximos passos**: cronômetro; metas do mês (PA/PR);
       assistência offline (fila de envio e contador na reunião).
 - [ ] **Testar o e-mail dos lembretes** (SMTP do cPanel): marcar "Receber por

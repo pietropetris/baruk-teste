@@ -292,6 +292,23 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   `http://<IP>` da rede local não recebe notificações). No iPhone, só com o
   Baruk instalado na tela de início.
 
+## Relatório por voz (IA, opcional)
+
+- "Falar o relatório" em Meu relatório (só com a IA configurada e navegador
+  com reconhecimento de fala: Chrome/Android, Safari/iPhone; precisa de HTTPS
+  e internet). O navegador transcreve; a pessoa corrige o texto se quiser; a
+  Server Action `interpretarRelatorioFalado` chama `lib/ia/relatorio-falado.ts`
+  (texto só, `gerarObjeto` da camada de IA), que devolve participação, horas,
+  LDC, estudos, PA, mês e observações (comentários como "passei uma semana
+  gripado", sem a palavra observação). **Preenche o formulário; nada é
+  enviado sem a pessoa tocar em Enviar.**
+- Regras na tela: vale o mês do formulário aberto (padrão: o anterior; "esse
+  mês" sem o nome não troca); se falou de outro mês, não preenche e oferece
+  abrir o outro. Publicador que fala em horas é marcado PA e precisa
+  confirmar ("Não, só participei" desmarca e marca a participação). Horas
+  fracionadas viram inteiras; LDC só para PR; observação nova é somada à
+  existente. Testado com 10 frases (Haiku), todas certas.
+
 ## Registrar horas (diário) e modo offline
 
 - `/horas`: lançamentos do dia a dia (texto `1:30`, `1h30`, `2` = horas,

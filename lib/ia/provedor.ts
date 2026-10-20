@@ -31,26 +31,37 @@ export class ErroIA extends Error {
 
 export type TipoImagem = "image/jpeg" | "image/png" | "image/webp";
 
-export type PedidoImagem<T> = {
+export type PedidoObjeto<T> = {
   modelo: string;
   instrucoes: string;
+  texto: string;
+  esquema: z.ZodType<T>;
+  /** Imagem em base64, quando o pedido inclui uma (ex.: foto da folha). */
+  imagem?: { dados: string; tipo: TipoImagem };
+};
+
+export type PedidoImagem<T> = Omit<PedidoObjeto<T>, "imagem"> & {
   /** Imagem em base64. */
   imagem: string;
   tipo: TipoImagem;
-  texto: string;
-  esquema: z.ZodType<T>;
 };
 
 /**
- * Pede ao modelo uma resposta no formato do esquema a partir de uma imagem.
- * Devolve null quando a resposta não veio completa ou não segue o esquema
- * (quem chama decide se tenta outro modelo); erros de serviço viram ErroIA.
+ * Pede ao modelo uma resposta no formato do esquema (a partir de texto e,
+ * opcionalmente, uma imagem). Devolve null quando a resposta não veio completa
+ * ou não segue o esquema (quem chama decide se tenta outro modelo); erros de
+ * serviço viram ErroIA.
  */
-export async function gerarObjetoComImagem<T>(config: ConfigIA, pedido: PedidoImagem<T>): Promise<T | null> {
+export async function gerarObjeto<T>(config: ConfigIA, pedido: PedidoObjeto<T>): Promise<T | null> {
   return config.provedor === "anthropic" ? viaAnthropic(config, pedido) : viaAiSdk(config, pedido);
 }
 
-async function viaAnthropic<T>(config: ConfigIA, p: PedidoImagem<T>): Promise<T | null> {
+/** Atalho para pedidos com uma imagem. */
+export async function gerarObjetoComImagem<T>(config: ConfigIA, { imagem, tipo, ...resto }: PedidoImagem<T>): Promise<T | null> {
+  return gerarObjeto(config, { ...resto, imagem: { dados: imagem, tipo } });
+}
+
+async function viaAnthropic<T>(config: ConfigIA, p: PedidoObjeto<T>): Promise<T | null> {
   const cliente = new Anthropic({ apiKey: config.chave, timeout: TEMPO_POR_CHAMADA_MS, maxRetries: NOVAS_TENTATIVAS });
   try {
     const resposta = await cliente.beta.messages.parse({
@@ -65,8 +76,10 @@ async function viaAnthropic<T>(config: ConfigIA, p: PedidoImagem<T>): Promise<T 
         {
           role: "user",
           content: [
-            { type: "image", source: { type: "base64", media_type: p.tipo, data: p.imagem } },
-            { type: "text", text: p.texto },
+            ...(p.imagem
+              ? [{ type: "image" as const, source: { type: "base64" as const, media_type: p.imagem.tipo, data: p.imagem.dados } }]
+              : []),
+            { type: "text" as const, text: p.texto },
           ],
         },
       ],
@@ -80,7 +93,7 @@ async function viaAnthropic<T>(config: ConfigIA, p: PedidoImagem<T>): Promise<T 
     if (e instanceof Anthropic.RateLimitError) throw erroLimite();
     if (e instanceof Anthropic.BadRequestError) {
       console.error("[IA] Pedido recusado pela Anthropic:", e.message);
-      throw erroRecusa();
+      throw erroRecusa(p);
     }
     if (e instanceof Anthropic.APIError) {
       console.error("[IA] Erro da Anthropic:", e.status, e.message);
@@ -108,7 +121,7 @@ function modeloAiSdk(config: ConfigIA, modelo: string): LanguageModel {
   }
 }
 
-async function viaAiSdk<T>(config: ConfigIA, p: PedidoImagem<T>): Promise<T | null> {
+async function viaAiSdk<T>(config: ConfigIA, p: PedidoObjeto<T>): Promise<T | null> {
   try {
     const resultado = await generateText({
       model: modeloAiSdk(config, p.modelo),
@@ -120,8 +133,8 @@ async function viaAiSdk<T>(config: ConfigIA, p: PedidoImagem<T>): Promise<T | nu
         {
           role: "user",
           content: [
-            { type: "file", mediaType: p.tipo, data: p.imagem },
-            { type: "text", text: p.texto },
+            ...(p.imagem ? [{ type: "file" as const, mediaType: p.imagem.tipo, data: p.imagem.dados }] : []),
+            { type: "text" as const, text: p.texto },
           ],
         },
       ],
@@ -137,7 +150,7 @@ async function viaAiSdk<T>(config: ConfigIA, p: PedidoImagem<T>): Promise<T | nu
       if (status === 429) throw erroLimite();
       if (status === 400) {
         console.error("[IA] Pedido recusado pelo provedor:", erro.message);
-        throw erroRecusa();
+        throw erroRecusa(p);
       }
       console.error("[IA] Erro do provedor:", status, erro.message);
       throw erroIndisponivel();
@@ -151,5 +164,6 @@ async function viaAiSdk<T>(config: ConfigIA, p: PedidoImagem<T>): Promise<T | nu
 const erroTempo = () => new ErroIA("tempo", "A IA demorou demais para responder. Tente de novo.");
 const erroChave = () => new ErroIA("chave", "A chave da IA não foi aceita. Confira a configuração da IA.");
 const erroLimite = () => new ErroIA("limite", "Limite de uso da IA atingido. Tente de novo em alguns minutos.");
-const erroRecusa = () => new ErroIA("recusa", "A IA não aceitou esta imagem. Tente outra foto.");
+const erroRecusa = (p: PedidoObjeto<unknown>) =>
+  new ErroIA("recusa", p.imagem ? "A IA não aceitou esta imagem. Tente outra foto." : "A IA não aceitou este pedido.");
 const erroIndisponivel = () => new ErroIA("indisponivel", "O serviço de IA está indisponível agora. Tente mais tarde.");

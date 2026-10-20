@@ -12,10 +12,14 @@ import {
   Footprints,
   LoaderCircle,
   NotebookPen,
+  WandSparkles,
   Send,
 } from "lucide-react";
 import type { ServicoIntegral } from "@/lib/types";
 import { lerDiario, totaisDoMes, type TotaisMes } from "@/lib/diario";
+import type { InterpretacaoRelatorio } from "@/lib/ia/relatorio-falado";
+import { rotuloMes } from "@/lib/mes";
+import { MicrofoneRelatorio } from "./microfone-relatorio";
 import { CampoAbono } from "../../_visao/campo-abono";
 import { enviarRelatorio, type RelatorioState } from "./actions";
 
@@ -39,6 +43,22 @@ type Props = {
   jaEnviado: boolean;
   /** Notificações disponíveis e ainda não ativadas: convida após o envio. */
   convidarLembretes?: boolean;
+  /** IA configurada: mostra "Falar o relatório". */
+  vozDisponivel?: boolean;
+  /** Meses que podem ser enviados: [anterior, atual]. */
+  abertos: [string, string];
+};
+
+/** Valores dos campos (iniciais ou preenchidos pela voz). */
+type Valores = { horas?: number; abono?: number; estudos?: number; participou?: boolean; observacoes: string };
+
+/** Resultado da voz mostrado acima do formulário. */
+type AvisoVoz = {
+  avisos: string[];
+  /** Publicador falou em horas: marcado como PA, falta confirmar. */
+  confirmarPA: number | null;
+  /** Falou de outro mês: nada foi preenchido (null = mês que não pode ser enviado). */
+  outroMes: string | null | undefined;
 };
 
 export function RelatorioForm({
@@ -53,11 +73,87 @@ export function RelatorioForm({
   observacoes,
   jaEnviado,
   convidarLembretes,
+  vozDisponivel,
+  abertos,
 }: Props) {
   const [state, formAction, pending] = useActionState(enviarRelatorio, initialState);
   const [auxiliar, setAuxiliar] = useState(auxiliarInicial);
   const pioneiro = servicoIntegral !== null || auxiliar;
   const campoHoras = useRef<HTMLInputElement>(null);
+  const formulario = useRef<HTMLFormElement>(null);
+
+  // A voz troca os valores e remonta os campos (key), preservando o que a
+  // pessoa já tinha digitado nos campos que a voz não mencionou.
+  const [valores, setValores] = useState<Valores>({
+    horas,
+    abono,
+    estudos,
+    participou,
+    observacoes: observacoes ?? "",
+  });
+  const [versao, setVersao] = useState(0);
+  const [avisoVoz, setAvisoVoz] = useState<AvisoVoz | null>(null);
+
+  function aplicarVoz(r: InterpretacaoRelatorio) {
+    const mesFalado = r.mes === "anterior" ? abertos[0] : r.mes === "atual" ? abertos[1] : null;
+    if (r.mes === "outro" || (mesFalado && mesFalado !== mes)) {
+      setAvisoVoz({ avisos: [], confirmarPA: null, outroMes: mesFalado });
+      return;
+    }
+
+    // Parte do que está no formulário agora (a pessoa pode ter digitado algo).
+    const numero = (v: FormDataEntryValue | null) => (v === null || v === "" ? undefined : Number(v));
+    const fd = formulario.current ? new FormData(formulario.current) : null;
+    const novos: Valores = fd
+      ? {
+          horas: numero(fd.get("horas")) ?? valores.horas,
+          abono: numero(fd.get("horas_abono")) ?? valores.abono,
+          estudos: numero(fd.get("estudos")),
+          participou: pioneiro ? valores.participou : fd.has("participou"),
+          observacoes: String(fd.get("observacoes") ?? ""),
+        }
+      : { ...valores };
+    const avisos: string[] = [];
+    let confirmarPA: number | null = null;
+    let auxiliarNovo = auxiliar;
+
+    const horasFaladas = r.horas !== null ? Math.floor(r.horas) : null;
+    if (r.horas !== null && r.horas % 1 !== 0) {
+      avisos.push(`O relatório usa horas inteiras: ${String(r.horas).replace(".", ",")} h ficaram ${horasFaladas} h.`);
+    }
+
+    // Publicador que fala em horas: marca pioneiro auxiliar e pede confirmação.
+    if (servicoIntegral === null) {
+      if (r.pioneiro_auxiliar === "sim") auxiliarNovo = true;
+      else if (r.pioneiro_auxiliar === "nao") auxiliarNovo = false;
+      else if (horasFaladas && !auxiliar) {
+        auxiliarNovo = true;
+        confirmarPA = horasFaladas;
+      }
+      if (!auxiliarNovo && horasFaladas) {
+        avisos.push("Publicadores não relatam horas (só como pioneiro auxiliar); marquei a participação.");
+      }
+    }
+
+    if (horasFaladas !== null) novos.horas = horasFaladas;
+    if (r.estudos !== null) novos.estudos = r.estudos;
+    if (r.participou !== "nao_mencionado") novos.participou = r.participou === "sim";
+    if (horasFaladas || r.estudos) novos.participou = true;
+    if (r.horas_ldc !== null) {
+      if (servicoIntegral === "pioneiro_regular") novos.abono = Math.floor(r.horas_ldc);
+      else avisos.push("O abono (LDC) é só de pioneiros regulares; não foi incluído.");
+    }
+    if (r.observacoes) {
+      const atual = novos.observacoes.trim();
+      novos.observacoes = (atual && !atual.includes(r.observacoes) ? `${atual} ${r.observacoes}` : r.observacoes).slice(0, 500);
+    }
+    avisos.push(...r.duvidas);
+
+    setAuxiliar(auxiliarNovo);
+    setValores(novos);
+    setVersao((v) => v + 1);
+    setAvisoVoz({ avisos, confirmarPA, outroMes: undefined });
+  }
 
   // Diário de Registrar horas (só neste aparelho): sugere as horas do mês e, se o
   // mês foi marcado lá como pioneiro auxiliar, já marca aqui (antes do envio).
@@ -71,8 +167,26 @@ export function RelatorioForm({
   }, [pessoaId, mes, jaEnviado, servicoIntegral]);
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form ref={formulario} action={formAction} className="space-y-5">
       <input type="hidden" name="mes" value={mes} />
+
+      {vozDisponivel && <MicrofoneRelatorio mes={mes} onInterpretado={aplicarVoz} />}
+
+      {avisoVoz && (
+        <AvisoDaVoz
+          aviso={avisoVoz}
+          mes={mes}
+          onConfirmarPA={(foi) => {
+            if (!foi) {
+              setValores((v) => ({ ...v, participou: true }));
+              setAuxiliar(false);
+              setVersao((x) => x + 1);
+            }
+            setAvisoVoz((a) => (a ? { ...a, confirmarPA: null } : a));
+          }}
+          onFechar={() => setAvisoVoz(null)}
+        />
+      )}
 
       {servicoIntegral === null && (
         <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 text-sm transition select-none hover:bg-slate-50 has-checked:border-primaria-300 has-checked:bg-primaria-50/60">
@@ -93,23 +207,25 @@ export function RelatorioForm({
       <div className="grid gap-4 sm:grid-cols-2">
         {pioneiro ? (
           <Campo
+            key={`horas-${versao}`}
             id="horas"
             label="Horas"
             ajuda="Horas no ministério"
             icone={<Clock className="size-5" />}
-            defaultValue={horas}
+            defaultValue={valores.horas}
             max={744}
             inputRef={campoHoras}
           />
         ) : (
-          <Participacao defaultChecked={participou} />
+          <Participacao key={`participou-${versao}`} defaultChecked={valores.participou} />
         )}
         <Campo
+          key={`estudos-${versao}`}
           id="estudos"
           label="Estudos bíblicos"
           ajuda="Estudos diferentes dirigidos"
           icone={<BookOpen className="size-5" />}
-          defaultValue={estudos}
+          defaultValue={valores.estudos}
           max={999}
         />
       </div>
@@ -140,7 +256,7 @@ export function RelatorioForm({
 
       {/* Abono (LDC) é só de pioneiros regulares. */}
       {servicoIntegral === "pioneiro_regular" && (
-        <CampoAbono id="horas_abono" valorInicial={abono} />
+        <CampoAbono key={`abono-${versao}`} id="horas_abono" valorInicial={valores.abono} />
       )}
 
       <div className="space-y-1.5">
@@ -148,11 +264,12 @@ export function RelatorioForm({
           Observações <span className="font-normal text-slate-400">(opcional)</span>
         </label>
         <textarea
+          key={`observacoes-${versao}`}
           id="observacoes"
           name="observacoes"
           rows={3}
           maxLength={500}
-          defaultValue={observacoes ?? ""}
+          defaultValue={valores.observacoes}
           placeholder="Algum comentário para o secretário?"
           className="input resize-none"
         />
@@ -273,5 +390,75 @@ function Participacao({ defaultChecked }: { defaultChecked?: boolean }) {
         Marque se participou em alguma forma de pregação este mês
       </span>
     </label>
+  );
+}
+
+/** Resultado do "Falar o relatório": confirmação de PA, avisos e dúvidas. */
+function AvisoDaVoz({
+  aviso,
+  mes,
+  onConfirmarPA,
+  onFechar,
+}: {
+  aviso: AvisoVoz;
+  mes: string;
+  onConfirmarPA: (foi: boolean) => void;
+  onFechar: () => void;
+}) {
+  if (aviso.outroMes !== undefined) {
+    const outro = aviso.outroMes;
+    return (
+      <div role="alert" className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+        <p className="flex items-start gap-2">
+          <CircleAlert className="mt-0.5 size-4 shrink-0" />
+          <span>
+            {outro ? `Você falou do relatório de ${rotuloMes(outro)}` : "Você falou de um mês que não pode mais ser enviado"},
+            mas este formulário é de {rotuloMes(mes)}. Nada foi preenchido.{" "}
+            {outro && (
+              <Link href={`/publicador?mes=${outro}`} className="font-medium underline">
+                Abrir {rotuloMes(outro).split(" ")[0]}
+              </Link>
+            )}
+          </span>
+        </p>
+        <button type="button" onClick={onFechar} className="text-xs underline">
+          Fechar
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div role="status" className="space-y-2.5 rounded-lg border border-primaria-200 bg-primaria-50/60 px-3 py-2.5 text-sm text-primaria-900">
+      <p className="flex items-start gap-2">
+        <WandSparkles className="mt-0.5 size-4 shrink-0" />
+        <span>
+          Preenchi o formulário com o que você falou. <strong>Confira os campos</strong> e toque em Enviar.
+        </span>
+      </p>
+      {aviso.confirmarPA !== null && (
+        <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
+          <p>
+            Você falou em {aviso.confirmarPA} {aviso.confirmarPA === 1 ? "hora" : "horas"}. Publicadores relatam horas só
+            como pioneiro auxiliar, então marquei <strong>Fui pioneiro auxiliar neste mês</strong>. Está certo?
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => onConfirmarPA(true)} className="btn-primary py-1.5">
+              Sim, fui pioneiro auxiliar
+            </button>
+            <button type="button" onClick={() => onConfirmarPA(false)} className="btn-secondary py-1.5">
+              Não, só participei
+            </button>
+          </div>
+        </div>
+      )}
+      {aviso.avisos.length > 0 && (
+        <ul className="list-disc space-y-0.5 pl-5 text-primaria-800">
+          {aviso.avisos.map((a) => (
+            <li key={a}>{a}</li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

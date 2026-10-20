@@ -13,6 +13,7 @@ import {
 } from "@/lib/mes";
 import { servicoIntegral, SIGLA_SERVICO, type Relatorio } from "@/lib/types";
 import { canaisNotificacao } from "@/lib/notificacoes/config";
+import { relatorioFaladoDisponivel } from "@/lib/ia/relatorio-falado";
 import { RelatorioForm } from "./relatorio-form";
 import { Horas } from "../../_visao/horas";
 import { CadastroIndisponivel } from "../../_visao/cadastro-indisponivel";
@@ -123,6 +124,8 @@ async function PainelPublicador({
             observacoes={atual?.observacoes}
             jaEnviado={Boolean(atual)}
             convidarLembretes={convidarLembretes}
+            vozDisponivel={relatorioFaladoDisponivel()}
+            abertos={abertos}
           />
         </div>
       </section>
