@@ -382,8 +382,11 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   quase nunca carrega `/horas` como página inteira (abre em "/" e troca de
   tela sem recarregar), cada abertura logada pede ao service worker
   (mensagem `guardar-offline`) para baixar `/horas` e os arquivos
-  `/_next/static` citados nela. Outras páginas sem rede mostram "Sem conexão",
-  com atalho para Registrar horas **só se houver cópia guardada** (senão,
-  explica que é preciso abrir o app uma vez com internet e login). Ao sair, o
-  cache de páginas é apagado. Para testar: build de produção, abrir qualquer
-  tela logado e então parar o servidor.
+  `/_next/static` citados nela. **Sem rede, qualquer página vai para a cópia
+  de Registrar horas**: carga inteira → redirecionamento para `/horas`; troca
+  de tela dentro do app (pedido RSC, que o Next 16 deixaria esperando a rede
+  voltar) → resposta não RSC, e o Next carrega a página inteira. Sem cópia,
+  aviso "Sem conexão" explicando que é preciso abrir o app uma vez com
+  internet e login. A cópia **continua ao sair** (dá para registrar horas
+  offline sem login; o próximo login a substitui). Para testar: build de
+  produção, abrir qualquer tela logado e então parar o servidor.

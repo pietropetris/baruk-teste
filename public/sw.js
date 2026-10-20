@@ -6,12 +6,15 @@
 // em produção):
 // - /_next/static e /icones: guardados ao carregar (os nomes mudam a cada versão);
 // - páginas de PAGINAS_OFFLINE: rede primeiro; sem rede, a última cópia guardada;
-// - outras páginas sem rede: aviso "Sem conexão" com atalho para Registrar horas.
+// - outras páginas sem rede: vão para Registrar horas (a cópia guardada); sem
+//   cópia, aviso "Sem conexão". A cópia fica mesmo depois de sair (sem internet,
+//   dá para registrar horas sem login, desde que o app já tenha sido aberto
+//   logado neste aparelho).
 // Nada mais passa pelo service worker (dados, Server Actions, Supabase).
 
 const OFFLINE = new URL(self.location.href).searchParams.get("offline") === "1";
 const CACHE_ESTATICOS = "baruk-estaticos-v1";
-const CACHE_PAGINAS = "baruk-paginas-v1"; // apagado ao sair (app/(app)/service-worker.tsx)
+const CACHE_PAGINAS = "baruk-paginas-v1";
 const PAGINAS_OFFLINE = ["/horas"];
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -39,14 +42,31 @@ self.addEventListener("fetch", (evento) => {
     evento.respondWith(primeiroCache(req));
     return;
   }
-  if (req.mode !== "navigate") return;
+  if (req.mode !== "navigate") {
+    // Troca de tela dentro do app (dados RSC). Sem rede, o Next espera a
+    // conexão voltar e a tela não muda; uma resposta que não é RSC faz o Next
+    // carregar a página inteira, que cai em semRede (Registrar horas).
+    // Pré-carregamentos ficam de fora (falham em silêncio).
+    if (req.headers.get("RSC") === "1" && !req.headers.has("Next-Router-Prefetch")) {
+      evento.respondWith(
+        fetch(req).catch(() => new Response("", { status: 503, headers: { "Content-Type": "text/plain" } })),
+      );
+    }
+    return;
+  }
 
   if (PAGINAS_OFFLINE.includes(url.pathname)) {
     evento.respondWith(primeiroRede(evento));
     return;
   }
-  evento.respondWith(fetch(req).catch(() => paginaSemConexao()));
+  evento.respondWith(fetch(req).catch(() => semRede()));
 });
+
+/** Página sem rede: encaminha para a cópia de Registrar horas, se houver. */
+async function semRede() {
+  const temHoras = await (await caches.open(CACHE_PAGINAS)).match("/horas");
+  return temHoras ? Response.redirect(new URL("/horas", self.location.origin).href, 302) : paginaSemConexao();
+}
 
 // A página logada pede para guardar as páginas offline (app/(app)/service-worker.tsx).
 // Necessário porque o app quase nunca carrega /horas como página inteira: abre
@@ -111,22 +131,14 @@ async function primeiroRede(evento) {
   }
 }
 
-/**
- * Aviso sem conexão. O atalho para Registrar horas só aparece se há uma cópia
- * guardada (sem ela, o atalho abriria este mesmo aviso de novo).
- */
-async function paginaSemConexao() {
-  const temHoras = Boolean(await (await caches.open(CACHE_PAGINAS)).match("/horas"));
-  const corpo = temHoras
-    ? `<p>Esta parte do Baruk precisa de internet. As suas horas podem ser registradas mesmo sem conexão.</p>
-<a href="/horas">Abrir Registrar horas</a>`
-    : `<p>O Baruk precisa de internet agora.</p>
+/** Aviso sem conexão, quando não há cópia de Registrar horas neste aparelho. */
+function paginaSemConexao() {
+  const corpo = `<p>O Baruk precisa de internet agora.</p>
 <p>Para registrar horas sem conexão, abra o Baruk uma vez com internet e com o login feito: depois disso, Registrar horas abre mesmo sem internet neste aparelho.</p>`;
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Sem conexão · Baruk</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f0e5;color:#0f172a;font-family:system-ui,sans-serif;padding:24px}
-main{max-width:360px;text-align:center}h1{font-size:1.25rem}p{color:#475569;line-height:1.5}
-a{display:inline-block;margin-top:8px;background:#173d35;color:#fff;text-decoration:none;padding:10px 16px;border-radius:10px;font-weight:600}</style></head>
+main{max-width:360px;text-align:center}h1{font-size:1.25rem}p{color:#475569;line-height:1.5}</style></head>
 <body><main><h1>Sem conexão</h1>${corpo}</main></body></html>`;
   return new Response(html, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } });
 }

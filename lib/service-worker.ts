@@ -5,9 +5,6 @@
 
 export const SW_URL = process.env.NODE_ENV === "production" ? "/sw.js?offline=1" : "/sw.js";
 
-/** Caches com páginas da pessoa logada; apagados ao sair. */
-export const CACHE_PAGINAS = "baruk-paginas-v1";
-
 export function registrarServiceWorker() {
   return navigator.serviceWorker.register(SW_URL, { scope: "/", updateViaCache: "none" });
 }
