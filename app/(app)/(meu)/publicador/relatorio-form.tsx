@@ -12,7 +12,7 @@ import {
   Footprints,
   LoaderCircle,
   NotebookPen,
-  WandSparkles,
+  TriangleAlert,
   Send,
 } from "lucide-react";
 import type { ServicoIntegral } from "@/lib/types";
@@ -93,6 +93,15 @@ export function RelatorioForm({
   });
   const [versao, setVersao] = useState(0);
   const [avisoVoz, setAvisoVoz] = useState<AvisoVoz | null>(null);
+  /** O formulário foi preenchido pela voz: pede conferência antes de enviar. */
+  const [porVoz, setPorVoz] = useState(false);
+  const dadosPreenchidos = useRef<HTMLDivElement>(null);
+
+  // No celular, rola até os campos preenchidos pela voz.
+  useEffect(() => {
+    if (versao === 0 || window.innerWidth >= 640) return;
+    dadosPreenchidos.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [versao]);
 
   function aplicarVoz(r: InterpretacaoRelatorio) {
     const mesFalado = r.mes === "anterior" ? abertos[0] : r.mes === "atual" ? abertos[1] : null;
@@ -153,6 +162,7 @@ export function RelatorioForm({
     setValores(novos);
     setVersao((v) => v + 1);
     setAvisoVoz({ avisos, confirmarPA, outroMes: undefined });
+    setPorVoz(true);
   }
 
   // Diário de Registrar horas (só neste aparelho): sugere as horas do mês e, se o
@@ -172,62 +182,65 @@ export function RelatorioForm({
 
       {vozDisponivel && <MicrofoneRelatorio mes={mes} onInterpretado={aplicarVoz} />}
 
-      {avisoVoz && (
-        <AvisoDaVoz
-          aviso={avisoVoz}
-          mes={mes}
-          onConfirmarPA={(foi) => {
-            if (!foi) {
-              setValores((v) => ({ ...v, participou: true }));
-              setAuxiliar(false);
-              setVersao((x) => x + 1);
-            }
-            setAvisoVoz((a) => (a ? { ...a, confirmarPA: null } : a));
-          }}
-          onFechar={() => setAvisoVoz(null)}
-        />
-      )}
-
-      {servicoIntegral === null && (
-        <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 text-sm transition select-none hover:bg-slate-50 has-checked:border-primaria-300 has-checked:bg-primaria-50/60">
-          <input
-            type="checkbox"
-            name="auxiliar"
-            checked={auxiliar}
-            onChange={(e) => setAuxiliar(e.target.checked)}
-            className="size-4 accent-primaria-600"
+      <div ref={dadosPreenchidos} className="scroll-mt-20 space-y-5">
+        {avisoVoz && (
+          <AvisoDaVoz
+            aviso={avisoVoz}
+            mes={mes}
+            onConfirmarPA={(foi) => {
+              if (!foi) {
+                setValores((v) => ({ ...v, participou: true }));
+                setAuxiliar(false);
+                setVersao((x) => x + 1);
+              }
+              setAvisoVoz((a) => (a ? { ...a, confirmarPA: null } : a));
+            }}
+            onFechar={() => setAvisoVoz(null)}
           />
-          <span>
-            <span className="font-medium text-slate-900">Fui pioneiro auxiliar neste mês</span>
-            <span className="block text-xs text-slate-500">Marque para relatar horas</span>
-          </span>
-        </label>
-      )}
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        {pioneiro ? (
-          <Campo
-            key={`horas-${versao}`}
-            id="horas"
-            label="Horas"
-            ajuda="Horas no ministério"
-            icone={<Clock className="size-5" />}
-            defaultValue={valores.horas}
-            max={744}
-            inputRef={campoHoras}
-          />
-        ) : (
-          <Participacao key={`participou-${versao}`} defaultChecked={valores.participou} />
         )}
-        <Campo
-          key={`estudos-${versao}`}
-          id="estudos"
-          label="Estudos bíblicos"
-          ajuda="Estudos diferentes dirigidos"
-          icone={<BookOpen className="size-5" />}
-          defaultValue={valores.estudos}
-          max={999}
-        />
+
+        {servicoIntegral === null && (
+          <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 text-sm transition select-none hover:bg-slate-50 has-checked:border-primaria-300 has-checked:bg-primaria-50/60">
+            <input
+              type="checkbox"
+              name="auxiliar"
+              checked={auxiliar}
+              onChange={(e) => setAuxiliar(e.target.checked)}
+              className="size-4 accent-primaria-600"
+            />
+            <span>
+              <span className="font-medium text-slate-900">Fui pioneiro auxiliar neste mês</span>
+              <span className="block text-xs text-slate-500">Marque para relatar horas</span>
+            </span>
+          </label>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          {pioneiro ? (
+            <Campo
+              key={`horas-${versao}`}
+              id="horas"
+              label="Horas"
+              ajuda="Horas no ministério"
+              icone={<Clock className="size-5" />}
+              defaultValue={valores.horas}
+              max={744}
+              inputRef={campoHoras}
+            />
+          ) : (
+            <Participacao key={`participou-${versao}`} defaultChecked={valores.participou} />
+          )}
+          <Campo
+            key={`estudos-${versao}`}
+            id="estudos"
+            label="Estudos bíblicos"
+            ajuda="Estudos diferentes dirigidos"
+            icone={<BookOpen className="size-5" />}
+            defaultValue={valores.estudos}
+            max={999}
+          />
+        </div>
+
       </div>
 
       {pioneiro && diario && (
@@ -301,6 +314,13 @@ export function RelatorioForm({
           <Bell className="size-4 shrink-0" />
           Quer ser lembrado no mês que vem? <span className="font-medium underline">Ativar lembretes</span>
         </Link>
+      )}
+
+      {porVoz && state.status !== "sucesso" && (
+        <p className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-medium text-amber-800">
+          <TriangleAlert className="size-4 shrink-0" />
+          Confira se seu relatório está correto antes de enviar.
+        </p>
       )}
 
       <button type="submit" disabled={pending} className="btn-primary w-full sm:w-auto">
@@ -428,16 +448,12 @@ function AvisoDaVoz({
     );
   }
 
+  if (aviso.confirmarPA === null && aviso.avisos.length === 0) return null;
+
   return (
-    <div role="status" className="space-y-2.5 rounded-lg border border-primaria-200 bg-primaria-50/60 px-3 py-2.5 text-sm text-primaria-900">
-      <p className="flex items-start gap-2">
-        <WandSparkles className="mt-0.5 size-4 shrink-0" />
-        <span>
-          Preenchi o formulário com o que você falou. <strong>Confira os campos</strong> e toque em Enviar.
-        </span>
-      </p>
+    <div role="status" className="space-y-2.5 text-sm">
       {aviso.confirmarPA !== null && (
-        <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
+        <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-900">
           <p>
             Você falou em {aviso.confirmarPA} {aviso.confirmarPA === 1 ? "hora" : "horas"}. Publicadores relatam horas só
             como pioneiro auxiliar, então marquei <strong>Fui pioneiro auxiliar neste mês</strong>. Está certo?
@@ -453,7 +469,7 @@ function AvisoDaVoz({
         </div>
       )}
       {aviso.avisos.length > 0 && (
-        <ul className="list-disc space-y-0.5 pl-5 text-primaria-800">
+        <ul className="list-disc space-y-0.5 pl-5 text-slate-600">
           {aviso.avisos.map((a) => (
             <li key={a}>{a}</li>
           ))}

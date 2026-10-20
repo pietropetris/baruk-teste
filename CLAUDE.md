@@ -296,12 +296,16 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
 
 - "Falar o relatório" em Meu relatório (só com a IA configurada e navegador
   com reconhecimento de fala: Chrome/Android, Safari/iPhone; precisa de HTTPS
-  e internet). O navegador transcreve; a pessoa corrige o texto se quiser; a
+  e internet). Ouve até a pessoa tocar em Parar, 8 s de silêncio ou 2 min (o
+  navegador encerra nas pausas e o app religa, juntando os trechos), com ondas
+  na tela. O navegador transcreve e, ao parar, a
   Server Action `interpretarRelatorioFalado` chama `lib/ia/relatorio-falado.ts`
   (texto só, `gerarObjeto` da camada de IA), que devolve participação, horas,
   LDC, estudos, PA, mês e observações (comentários como "passei uma semana
-  gripado", sem a palavra observação). **Preenche o formulário; nada é
-  enviado sem a pessoa tocar em Enviar.**
+  gripado", sem a palavra observação). **Preenche os campos direto (sem
+  etapa de conferir o texto), rola até eles no celular e mostra "Confira se
+  seu relatório está correto antes de enviar"; nada é enviado sem a pessoa
+  tocar em Enviar.**
 - Regras na tela: vale o mês do formulário aberto (padrão: o anterior; "esse
   mês" sem o nome não troca); se falou de outro mês, não preenche e oferece
   abrir o outro. Publicador que fala em horas é marcado PA e precisa
