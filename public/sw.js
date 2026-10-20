@@ -48,9 +48,47 @@ self.addEventListener("fetch", (evento) => {
   evento.respondWith(fetch(req).catch(() => paginaSemConexao()));
 });
 
+// A página logada pede para guardar as páginas offline (app/(app)/service-worker.tsx).
+// Necessário porque o app quase nunca carrega /horas como página inteira: abre
+// em "/" e troca de tela sem recarregar, e só a carga inteira passa por primeiroRede.
+self.addEventListener("message", (evento) => {
+  if (!OFFLINE || evento.data?.tipo !== "guardar-offline") return;
+  evento.waitUntil(guardarPaginasOffline());
+});
+
+/** Baixa as páginas de PAGINAS_OFFLINE e os arquivos /_next/static que elas usam. */
+async function guardarPaginasOffline() {
+  const paginas = await caches.open(CACHE_PAGINAS);
+  const estaticos = await caches.open(CACHE_ESTATICOS);
+  for (const caminho of PAGINAS_OFFLINE) {
+    try {
+      const resposta = await fetch(caminho, { credentials: "same-origin", cache: "no-store" });
+      // Sem login, o servidor redireciona: não guarda.
+      if (!resposta.ok || resposta.redirected) continue;
+      const html = await resposta.clone().text();
+      await paginas.put(caminho, resposta);
+      // Scripts e estilos aparecem no HTML e nos dados da página ("static/chunks/…").
+      const arquivos = new Set();
+      for (const [achado] of html.matchAll(/(?:\/_next\/)?static\/(?:chunks|css|media)\/[^"'\\\s)]+/g)) {
+        arquivos.add(achado.startsWith("/") ? achado : `/_next/${achado}`);
+      }
+      await Promise.all(
+        [...arquivos].map(async (arquivo) => {
+          if (await estaticos.match(arquivo, { ignoreSearch: true })) return;
+          const r = await fetch(arquivo);
+          if (r.ok) await estaticos.put(arquivo, r);
+        }),
+      );
+    } catch {
+      // Sem rede: fica a cópia anterior.
+    }
+  }
+}
+
 async function primeiroCache(req) {
   const cache = await caches.open(CACHE_ESTATICOS);
-  const guardada = await cache.match(req);
+  // Os nomes dos arquivos já mudam a cada versão; a consulta (?dpl=…) não importa.
+  const guardada = await cache.match(req, { ignoreSearch: true });
   if (guardada) return guardada;
   const resposta = await fetch(req);
   if (resposta.ok) cache.put(req, resposta.clone());
@@ -73,14 +111,23 @@ async function primeiroRede(evento) {
   }
 }
 
-function paginaSemConexao() {
+/**
+ * Aviso sem conexão. O atalho para Registrar horas só aparece se há uma cópia
+ * guardada (sem ela, o atalho abriria este mesmo aviso de novo).
+ */
+async function paginaSemConexao() {
+  const temHoras = Boolean(await (await caches.open(CACHE_PAGINAS)).match("/horas"));
+  const corpo = temHoras
+    ? `<p>Esta parte do Baruk precisa de internet. As suas horas podem ser registradas mesmo sem conexão.</p>
+<a href="/horas">Abrir Registrar horas</a>`
+    : `<p>O Baruk precisa de internet agora.</p>
+<p>Para registrar horas sem conexão, abra o Baruk uma vez com internet e com o login feito: depois disso, Registrar horas abre mesmo sem internet neste aparelho.</p>`;
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Sem conexão · Baruk</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f0e5;color:#0f172a;font-family:system-ui,sans-serif;padding:24px}
 main{max-width:360px;text-align:center}h1{font-size:1.25rem}p{color:#475569;line-height:1.5}
 a{display:inline-block;margin-top:8px;background:#173d35;color:#fff;text-decoration:none;padding:10px 16px;border-radius:10px;font-weight:600}</style></head>
-<body><main><h1>Sem conexão</h1><p>Esta parte do Baruk precisa de internet. As suas horas podem ser registradas mesmo sem conexão.</p>
-<a href="/horas">Abrir Registrar horas</a></main></body></html>`;
+<body><main><h1>Sem conexão</h1>${corpo}</main></body></html>`;
   return new Response(html, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
 

@@ -8,9 +8,16 @@ import { CACHE_PAGINAS, registrarServiceWorker } from "@/lib/service-worker";
 export function RegistrarServiceWorker() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
-    registrarServiceWorker().catch(() => {
-      // Sem service worker o app funciona normalmente, só não abre offline.
-    });
+    registrarServiceWorker()
+      .then(() => navigator.serviceWorker.ready)
+      .then((reg) => {
+        // Guarda Registrar horas para abrir sem internet (em /horas a própria
+        // carga já guarda). Roda a cada abertura do app, logado.
+        if (location.pathname !== "/horas") reg.active?.postMessage({ tipo: "guardar-offline" });
+      })
+      .catch(() => {
+        // Sem service worker o app funciona normalmente, só não abre offline.
+      });
   }, []);
   return null;
 }
