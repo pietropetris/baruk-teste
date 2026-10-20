@@ -11,7 +11,6 @@ import {
   Minus,
   Pencil,
   Plus,
-  Smartphone,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -145,13 +144,12 @@ export function DiarioHoras({
 
   return (
     <div className="space-y-5">
-      <div className="flex items-start justify-between gap-3">
+      {/* Celular: título e ⋮ na 1ª linha, seletor de mês embaixo. A partir de
+          "sm": título, ⋮ e seletor na mesma linha (seletor no canto direito). */}
+      <div className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-4 sm:grid-cols-[1fr_auto_auto] sm:gap-x-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Registrar horas</h1>
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500">
-            <Smartphone className="size-4 shrink-0" />
-            Ficam só neste aparelho, e funcionam sem internet.
-          </p>
+          <p className="mt-1 text-sm text-slate-500">As horas registradas ficam apenas neste aparelho.</p>
         </div>
         <MenuAcoes
           rotulo="Cópia das horas"
@@ -171,17 +169,18 @@ export function DiarioHoras({
             if (f) void importar(f);
           }}
         />
+        <div className="col-span-2 sm:col-span-1">
+          <SeletorMesLocal
+            mes={mes}
+            onMudar={(m) => {
+              setMes(m);
+              setEditando(null);
+              setAviso(null);
+            }}
+            temProximo={mes < hoje}
+          />
+        </div>
       </div>
-
-      <SeletorMesLocal
-        mes={mes}
-        onMudar={(m) => {
-          setMes(m);
-          setEditando(null);
-          setAviso(null);
-        }}
-        temProximo={mes < hoje}
-      />
 
       {servicoIntegral === null && carregado && (
         <label className="card flex cursor-pointer items-center gap-3 px-4 py-3.5 text-sm transition select-none hover:bg-slate-50 has-checked:border-primaria-300 has-checked:bg-primaria-50/60">
@@ -308,7 +307,7 @@ function Resumo({ mes, campo, ldc }: { mes: string; campo: TotalMes; ldc: TotalM
       <div>
         <p className="flex items-center gap-2 text-sm font-medium text-slate-500">
           <Clock className="size-4 text-primaria-600" />
-          Para o relatório
+          Total do relatório atual
         </p>
         <p className="mt-1 text-4xl font-semibold tracking-tight tabular-nums">
           {campo.horas} <span className="text-xl text-slate-500">h</span>
@@ -387,9 +386,9 @@ function FormLancamento({
 
   return (
     <form onSubmit={enviar} className="card space-y-4 p-5 sm:p-6">
-      <h2 className="font-semibold text-slate-900">{editando ? "Alterar lançamento" : "Lançar horas"}</h2>
+      <h2 className="font-semibold text-slate-900">{editando ? "Alterar lançamento" : "Registrar horas"}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
-        <CampoData id="data" name="data" rotulo="Dia" valorInicial={dataInicial} />
+        <CampoData id="data" name="data" rotulo="Dia" valorInicial={dataInicial} porExtenso />
         <div className="space-y-1.5">
           <label htmlFor="tempo" className="label">
             Tempo
@@ -464,7 +463,7 @@ function FormLancamento({
       <div className="flex flex-wrap gap-2">
         <button type="submit" className="btn-primary">
           {editando ? <Pencil className="size-4" /> : <Plus className="size-4" />}
-          {editando ? "Salvar alteração" : "Lançar"}
+          {editando ? "Salvar alteração" : "Registrar"}
         </button>
         {editando && (
           <button type="button" onClick={onCancelar} className="btn-secondary">

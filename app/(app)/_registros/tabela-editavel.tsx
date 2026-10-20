@@ -2,27 +2,14 @@
 
 import { Fragment, useActionState, useId, useState } from "react";
 import { CircleAlert, CircleCheck, FileUp, LoaderCircle, PencilLine, Save } from "lucide-react";
-import {
-  ehPioneiro,
-  ROTULO_SERVICO,
-  TIPOS_SERVICO,
-  type ServicoIntegral,
-  type TipoServico,
-} from "@/lib/types";
+import type { ServicoIntegral } from "@/lib/types";
 import { MenuAcoes } from "../_visao/menu-acoes";
+import { CamposRelatorio, type RelatorioMes } from "./campos-relatorio";
 import { salvarRelatoriosEmMassa, type EdicaoState } from "./actions";
 import { ExportarRegistros } from "./exportar-registros";
 import { MesEditavel } from "./mes-editavel";
 
 const inicial: EdicaoState = { status: "idle" };
-
-type RelatorioMes = {
-  tipo_servico: TipoServico;
-  horas: number;
-  horas_abono: number;
-  estudos: number;
-  participou_ministerio: boolean;
-};
 
 export type LinhaRegistro = {
   mes: string;
@@ -208,12 +195,6 @@ export function TabelaEditavel({
 
 /** Um mês no modo "Editar todos". Os campos pertencem ao formulário pelo atributo form. */
 function LinhaEmMassa({ linha, formId }: { linha: LinhaRegistro; formId: string }) {
-  const r = linha.relatorio;
-  const [tipo, setTipo] = useState<TipoServico | "">(r?.tipo_servico ?? "");
-  // Abono (LDC) escondido atrás do "+ LDC"; já aberto se o mês tem abono.
-  const [comAbono, setComAbono] = useState(Boolean(r?.horas_abono));
-  const campo = "input px-2.5 py-1.5 tabular-nums";
-
   if (linha.futuro) {
     return (
       <tr className="text-slate-400">
@@ -228,101 +209,8 @@ function LinhaEmMassa({ linha, formId }: { linha: LinhaRegistro; formId: string 
   return (
     <tr>
       <td className="px-4 py-2 font-medium whitespace-nowrap sm:px-5">{linha.rotulo}</td>
-      <td className="px-2 py-2 text-xs text-slate-500">{r ? "Enviado" : "—"}</td>
-      <td className="px-2 py-2">
-        <select
-          form={formId}
-          name={`tipo_${linha.mes}`}
-          value={tipo}
-          onChange={(e) => setTipo(e.target.value as TipoServico | "")}
-          aria-label={`Serviço em ${linha.rotulo}`}
-          className="input min-w-36 px-2.5 py-1.5"
-        >
-          {/* Relatórios não são excluídos: "sem relatório" só para meses vazios. */}
-          {!r && <option value="">Sem relatório</option>}
-          {TIPOS_SERVICO.map((t) => (
-            <option key={t} value={t}>
-              {ROTULO_SERVICO[t]}
-            </option>
-          ))}
-        </select>
-      </td>
-      <td className="px-2 py-2">
-        {tipo === "" ? (
-          <span className="text-slate-300">—</span>
-        ) : ehPioneiro(tipo) ? (
-          <span className="flex items-center gap-2">
-            <input
-              form={formId}
-              name={`horas_${linha.mes}`}
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={744}
-              step={1}
-              defaultValue={r?.horas || undefined}
-              placeholder="Horas"
-              aria-label={`Horas em ${linha.rotulo}`}
-              className={`${campo} w-20`}
-            />
-            {tipo !== "pioneiro_regular" ? null : comAbono ? (
-              <input
-                form={formId}
-                name={`abono_${linha.mes}`}
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={744}
-                step={1}
-                defaultValue={r?.horas_abono || undefined}
-                placeholder="LDC"
-                title="Abono de horas (LDC)"
-                aria-label={`Abono de horas (LDC) em ${linha.rotulo}`}
-                autoFocus={!r?.horas_abono}
-                className={`${campo} w-20 border-primaria-200 bg-primaria-50/40`}
-              />
-            ) : (
-              <button
-                type="button"
-                onClick={() => setComAbono(true)}
-                // Fora da sequência do Tab: o fluxo segue Horas → Estudos.
-                tabIndex={-1}
-                title="Registrar abono de horas (LDC)"
-                className="rounded-full px-2 py-1 text-xs font-medium whitespace-nowrap text-primaria-600 transition hover:bg-primaria-50"
-              >
-                + LDC
-              </button>
-            )}
-          </span>
-        ) : (
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm select-none">
-            <input
-              form={formId}
-              name={`participou_${linha.mes}`}
-              type="checkbox"
-              defaultChecked={r?.participou_ministerio}
-              className="size-4 accent-emerald-600"
-            />
-            Participou
-          </label>
-        )}
-      </td>
-      <td className="px-4 py-2 text-right sm:px-5">
-        <input
-          form={formId}
-          name={`estudos_${linha.mes}`}
-          type="number"
-          inputMode="numeric"
-          min={0}
-          max={999}
-          step={1}
-          defaultValue={r?.estudos || undefined}
-          placeholder="0"
-          disabled={tipo === ""}
-          aria-label={`Estudos em ${linha.rotulo}`}
-          className={`${campo} ml-auto w-20 text-right`}
-        />
-      </td>
+      <td className="px-2 py-2 text-xs text-slate-500">{linha.relatorio ? "Enviado" : "—"}</td>
+      <CamposRelatorio formId={formId} chave={linha.mes} rotulo={`em ${linha.rotulo}`} relatorio={linha.relatorio} />
       <td />
     </tr>
   );

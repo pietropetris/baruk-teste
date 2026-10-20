@@ -27,6 +27,46 @@ function lerAlvo(formData: FormData) {
   return { pessoaId, mes };
 }
 
+type CamposRelatorio = {
+  tipo_servico: TipoServico;
+  horas: number;
+  horas_abono: number;
+  estudos: number;
+  participou_ministerio: boolean;
+};
+
+/**
+ * Lê um relatório dos campos tipo_<chave>, horas_<chave>, abono_<chave>,
+ * participou_<chave> e estudos_<chave>. Tipo vazio = sem relatório (null);
+ * erro = mensagem começando por `nome`.
+ */
+function lerRelatorio(formData: FormData, chave: string, nome: string): CamposRelatorio | null | string {
+  const tipoTexto = String(formData.get(`tipo_${chave}`) ?? "");
+  if (tipoTexto === "") return null;
+
+  const tipo = tipoTexto as TipoServico;
+  if (!TIPOS_SERVICO.includes(tipo)) return `${nome}: escolha o serviço no mês.`;
+
+  const estudos = inteiro(formData.get(`estudos_${chave}`), 999);
+  if (estudos === null) return `${nome}: estudos devem ser um número inteiro.`;
+
+  if (!ehPioneiro(tipo)) {
+    return {
+      tipo_servico: tipo,
+      horas: 0,
+      horas_abono: 0,
+      estudos,
+      participou_ministerio: formData.get(`participou_${chave}`) === "on",
+    };
+  }
+  const horas = inteiro(formData.get(`horas_${chave}`), 744);
+  if (horas === null) return `${nome}: horas devem ser um número inteiro entre 0 e 744.`;
+  // Abono (LDC) é só de pioneiros regulares.
+  const abono = tipo === "pioneiro_regular" ? inteiro(formData.get(`abono_${chave}`), 744) : 0;
+  if (abono === null) return `${nome}: o abono deve ser um número inteiro de horas.`;
+  return { tipo_servico: tipo, horas, horas_abono: abono, estudos, participou_ministerio: horas > 0 };
+}
+
 /**
  * "Editar todos": grava de uma vez os meses preenchidos na tabela do registro
  * (ex.: histórico de quem veio de outra congregação). Os campos de cada mês
@@ -48,42 +88,9 @@ export async function salvarRelatoriosEmMassa(
 
   const linhas = [];
   for (const mes of meses) {
-    const tipoTexto = String(formData.get(`tipo_${mes}`) ?? "");
-    if (tipoTexto === "") continue; // mês deixado sem relatório
-    const nomeMes = rotuloMesTitulo(mes);
-
-    const tipo = tipoTexto as TipoServico;
-    if (!TIPOS_SERVICO.includes(tipo)) return erro(`${nomeMes}: escolha o serviço no mês.`);
-
-    const estudos = inteiro(formData.get(`estudos_${mes}`), 999);
-    if (estudos === null) return erro(`${nomeMes}: estudos devem ser um número inteiro.`);
-
-    let horas = 0;
-    let abono = 0;
-    let participou: boolean;
-    if (ehPioneiro(tipo)) {
-      const valor = inteiro(formData.get(`horas_${mes}`), 744);
-      if (valor === null) return erro(`${nomeMes}: horas devem ser um número inteiro entre 0 e 744.`);
-      // Abono (LDC) é só de pioneiros regulares.
-      const valorAbono =
-        tipo === "pioneiro_regular" ? inteiro(formData.get(`abono_${mes}`), 744) : 0;
-      if (valorAbono === null) return erro(`${nomeMes}: o abono deve ser um número inteiro de horas.`);
-      horas = valor;
-      abono = valorAbono;
-      participou = horas > 0;
-    } else {
-      participou = formData.get(`participou_${mes}`) === "on";
-    }
-
-    linhas.push({
-      publicador_id: pessoaId,
-      mes: paraData(mes),
-      tipo_servico: tipo,
-      horas,
-      horas_abono: abono,
-      estudos,
-      participou_ministerio: participou,
-    });
+    const lido = lerRelatorio(formData, mes, rotuloMesTitulo(mes));
+    if (typeof lido === "string") return erro(lido);
+    if (lido) linhas.push({ publicador_id: pessoaId, mes: paraData(mes), ...lido });
   }
 
   if (linhas.length === 0) return erro("Nenhum mês preenchido.");
@@ -106,6 +113,45 @@ export async function salvarRelatoriosEmMassa(
   return {
     status: "sucesso",
     mensagem: `${linhas.length} ${linhas.length === 1 ? "mês salvo" : "meses salvos"}.`,
+  };
+}
+
+/**
+ * "Editar relatórios do mês" (Visão Congregacional): grava de uma vez o mês
+ * das pessoas de um grupo. Campos por pessoa com a chave = id da pessoa;
+ * tipo vazio = continua sem relatório. Um único upsert (tudo ou nada), sem
+ * tocar nas observações do publicador.
+ */
+export async function salvarMesEmMassa(_prev: EdicaoState, formData: FormData): Promise<EdicaoState> {
+  const mes = String(formData.get("mes") ?? "");
+  if (!mesValido(mes) || mes > mesAtual()) return erro("Mês inválido.");
+  const pessoas = formData.getAll("pessoas").map(String);
+  if (pessoas.length === 0 || pessoas.length > 500 || pessoas.some((id) => !UUID.test(id))) {
+    return erro("Pessoas inválidas.");
+  }
+
+  const linhas = [];
+  for (const id of pessoas) {
+    const nome = String(formData.get(`nome_${id}`) ?? "Publicador").slice(0, 120);
+    const lido = lerRelatorio(formData, id, nome);
+    if (typeof lido === "string") return erro(lido);
+    if (lido) linhas.push({ publicador_id: id, mes: paraData(mes), ...lido });
+  }
+  if (linhas.length === 0) return erro("Nenhum relatório preenchido.");
+
+  const ctx = await secretarioDaAcao();
+  if (!ctx) return erro("Apenas o secretário pode editar relatórios.");
+
+  const { error } = await ctx.supabase.from("relatorios").upsert(linhas, { onConflict: "publicador_id,mes" });
+  if (error) {
+    console.error("Erro ao salvar relatórios do mês:", error);
+    return erro(mensagemDoBanco(error, "Não foi possível salvar. Nenhum relatório foi alterado."));
+  }
+
+  refresh();
+  return {
+    status: "sucesso",
+    mensagem: `${linhas.length} ${linhas.length === 1 ? "relatório salvo" : "relatórios salvos"}.`,
   };
 }
 

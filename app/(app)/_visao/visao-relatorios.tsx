@@ -16,6 +16,7 @@ import {
   mesEmAndamento,
   mesValido,
   paraData,
+  rotuloMes,
   ultimoMesFechado,
 } from "@/lib/mes";
 import {
@@ -29,6 +30,7 @@ import {
   type Relatorio,
   type TipoServico,
 } from "@/lib/types";
+import { CartaoGrupoEditavel } from "./cartao-grupo";
 import { CopiarBotao } from "./copiar-botao";
 import { Horas } from "./horas";
 import { LinhaPublicador as Linha } from "./linha-publicador";
@@ -39,7 +41,7 @@ import { StatusPendente } from "./status-pendente";
 
 type RelatorioResumo = Pick<
   Relatorio,
-  "publicador_id" | "tipo_servico" | "horas" | "estudos" | "participou_ministerio" | "observacoes"
+  "publicador_id" | "tipo_servico" | "horas" | "horas_abono" | "estudos" | "participou_ministerio" | "observacoes"
 >;
 
 type PessoaResumo = Pick<
@@ -55,8 +57,11 @@ type GrupoComPublicadores = {
   publicadores: LinhaPublicador[];
 };
 
-/** "geral": todos em ordem alfabética; "categoria": separados em PR, PA e publicadores. */
-export type ModoVisao = "geral" | "categoria";
+/**
+ * "geral": todos em ordem alfabética; "status": igual, com os pendentes no
+ * topo; "categoria": separados em PR, PA e publicadores.
+ */
+export type ModoVisao = "geral" | "status" | "categoria";
 
 /**
  * Mês da URL, limitado a meses válidos que não estejam no futuro.
@@ -69,12 +74,12 @@ export function mesDaUrl(valor: string | string[] | undefined): { mes: string; h
 }
 
 export function modoDaUrl(valor: string | string[] | undefined): ModoVisao {
-  return valor === "categoria" ? "categoria" : "geral";
+  return valor === "categoria" || valor === "status" ? valor : "geral";
 }
 
 /** Monta a URL da página preservando mês e modo. */
 function urlVisao(base: string, mes: string, modo: ModoVisao) {
-  return modo === "categoria" ? `${base}?mes=${mes}&modo=categoria` : `${base}?mes=${mes}`;
+  return modo === "geral" ? `${base}?mes=${mes}` : `${base}?mes=${mes}&modo=${modo}`;
 }
 
 export async function VisaoRelatorios({
@@ -128,8 +133,8 @@ export async function VisaoRelatorios({
       .from("relatorios")
       .select(
         mostrarObservacoes
-          ? "publicador_id, tipo_servico, horas, estudos, participou_ministerio, observacoes"
-          : "publicador_id, tipo_servico, horas, estudos, participou_ministerio",
+          ? "publicador_id, tipo_servico, horas, horas_abono, estudos, participou_ministerio, observacoes"
+          : "publicador_id, tipo_servico, horas, horas_abono, estudos, participou_ministerio",
       )
       .eq("congregacao_id", congregacaoId)
       .eq("mes", paraData(mes))
@@ -166,11 +171,13 @@ export async function VisaoRelatorios({
 
   const totalPublicadores = linhas.length;
   const enviados = linhas.filter((l) => l.relatorio).length;
-  const participaram = contarParticipacao(linhas);
-  const totalHoras = soma(linhas, "horas");
-  const totalEstudos = soma(linhas, "estudos");
   const percentual = totalPublicadores ? Math.round((enviados / totalPublicadores) * 100) : 0;
   const emAberto = mesEmAndamento(mes);
+  // Cards por categoria: relatórios enviados no mês com aquele serviço.
+  const daCategoria = (tipo: TipoServico) => linhas.filter((l) => l.relatorio?.tipo_servico === tipo);
+  const pr = daCategoria("pioneiro_regular");
+  const pa = daCategoria("pioneiro_auxiliar");
+  const publicadores = daCategoria("publicador");
 
   return (
     <div className="space-y-6">
@@ -193,40 +200,52 @@ export async function VisaoRelatorios({
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Resumo
-          icone={<Users className="size-4" />}
-          rotulo="Relatórios enviados"
-          valor={enviados}
-          sufixo={`/${totalPublicadores}`}
-          detalhe={
-            <>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                <div
-                  className="h-full rounded-full bg-emerald-500"
-                  style={{ width: `${percentual}%` }}
-                />
-              </div>
-              <p className="mt-1.5 text-xs text-slate-500">
-                {totalPublicadores - enviados} {emAberto ? "em aberto" : "pendente(s)"}
-              </p>
-            </>
-          }
-        />
-        <Resumo
-          icone={<Footprints className="size-4" />}
-          rotulo="Participaram"
-          valor={participaram}
-        />
-        <Resumo
+        {/* O card inteiro leva à exibição por Status (pendentes no topo). */}
+        <Link
+          href={urlVisao(base, mes, "status")}
+          className="card p-4 transition hover:border-primaria-200 hover:bg-primaria-50/30 sm:p-5"
+        >
+          <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+            <Users className="size-4" />
+            Relatórios enviados
+          </p>
+          <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+            {enviados}
+            <span className="text-lg font-medium text-slate-400">/{totalPublicadores}</span>
+          </p>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${percentual}%` }} />
+          </div>
+          <p className="mt-1.5 text-xs text-slate-500">
+            {totalPublicadores - enviados} {emAberto ? "em aberto" : "pendente(s)"}
+          </p>
+        </Link>
+        <CardCategoria
           icone={<Clock className="size-4" />}
-          rotulo="Total de Horas"
-          valor={totalHoras}
+          titulo="Pioneiros regulares"
+          valores={[
+            { rotulo: "Relatando", valor: pr.length, copia: "quantidade de pioneiros regulares" },
+            { rotulo: "Horas", valor: soma(pr, "horas"), copia: "horas dos pioneiros regulares" },
+            { rotulo: "Estudos", valor: soma(pr, "estudos"), copia: "estudos dos pioneiros regulares" },
+          ]}
           destaque
         />
-        <Resumo
-          icone={<BookOpen className="size-4" />}
-          rotulo="Total de Estudos Bíblicos"
-          valor={totalEstudos}
+        <CardCategoria
+          icone={<Clock className="size-4" />}
+          titulo="Pioneiros auxiliares"
+          valores={[
+            { rotulo: "Relatando", valor: pa.length, copia: "quantidade de pioneiros auxiliares" },
+            { rotulo: "Horas", valor: soma(pa, "horas"), copia: "horas dos pioneiros auxiliares" },
+            { rotulo: "Estudos", valor: soma(pa, "estudos"), copia: "estudos dos pioneiros auxiliares" },
+          ]}
+        />
+        <CardCategoria
+          icone={<Footprints className="size-4" />}
+          titulo="Publicadores"
+          valores={[
+            { rotulo: "Relatando", valor: publicadores.length, copia: "quantidade de publicadores" },
+            { rotulo: "Estudos", valor: soma(publicadores, "estudos"), copia: "estudos dos publicadores" },
+          ]}
         />
       </div>
 
@@ -240,6 +259,7 @@ export async function VisaoRelatorios({
             modo={modo}
             hrefs={{
               geral: urlVisao(base, mes, "geral"),
+              status: urlVisao(base, mes, "status"),
               categoria: urlVisao(base, mes, "categoria"),
             }}
           />
@@ -252,6 +272,7 @@ export async function VisaoRelatorios({
               mesLancamento={permiteLancar ? mes : undefined}
             />
           ))}
+          {grupos.length > 1 && <Totais linhas={linhas} />}
         </div>
       )}
     </div>
@@ -277,23 +298,30 @@ function contarParticipacao(linhas: LinhaPublicador[]) {
   return linhas.filter((l) => l.relatorio?.participou_ministerio).length;
 }
 
-/** "Modo de exibição: [Geral | Por categoria]". `hrefs` dá o link de cada modo. */
+/**
+ * "Exibir por: [Geral | Status | Categoria de serviço]". `hrefs` dá o link de
+ * cada modo; modos sem link não aparecem (os Registros não têm Status). No
+ * celular estreito, as opções descem para a linha de baixo.
+ */
 export function AlternadorModo({
   modo,
   hrefs,
 }: {
   modo: ModoVisao;
-  hrefs: Record<ModoVisao, string>;
+  hrefs: Partial<Record<ModoVisao, string>>;
 }) {
-  const opcoes: { valor: ModoVisao; rotulo: string }[] = [
-    { valor: "geral", rotulo: "Geral" },
-    { valor: "categoria", rotulo: "Por categoria" },
-  ];
+  const opcoes = (
+    [
+      { valor: "geral", rotulo: "Geral" },
+      { valor: "status", rotulo: "Status" },
+      { valor: "categoria", rotulo: "Categoria de serviço" },
+    ] as const
+  ).filter((o) => hrefs[o.valor]);
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <span id="rotulo-modo" className="text-sm font-medium text-slate-600">
-        Modo de exibição:
+        Exibir por:
       </span>
       <nav aria-labelledby="rotulo-modo" className="card flex items-center gap-1 p-1">
         {opcoes.map((o) => {
@@ -301,9 +329,9 @@ export function AlternadorModo({
           return (
             <Link
               key={o.valor}
-              href={hrefs[o.valor]}
+              href={hrefs[o.valor]!}
               aria-current={ativo ? "page" : undefined}
-              className={`rounded-2xl px-3 py-2 text-sm font-medium transition ${
+              className={`rounded-2xl px-3 py-2 text-sm font-medium whitespace-nowrap transition ${
                 ativo
                   ? "bg-primaria-600 text-white shadow-sm"
                   : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
@@ -318,50 +346,71 @@ export function AlternadorModo({
   );
 }
 
-function Resumo({
+/**
+ * Card de uma categoria de serviço: quantidade relatando, horas e estudos,
+ * cada valor com o próprio botão de copiar.
+ */
+function CardCategoria({
   icone,
-  rotulo,
-  valor,
-  sufixo,
-  detalhe,
+  titulo,
+  valores,
   destaque,
 }: {
   icone: React.ReactNode;
-  rotulo: string;
-  valor: number;
-  sufixo?: string;
-  detalhe?: React.ReactNode;
+  titulo: string;
+  /** `copia`: nome do valor para a dica do botão de copiar. */
+  valores: { rotulo: string; valor: number; copia: string }[];
   destaque?: boolean;
 }) {
   return (
-    <div
-      className={
-        destaque
-          ? "rounded-2xl bg-primaria-600 p-4 text-white shadow-sm sm:p-5"
-          : "card p-4 sm:p-5"
-      }
-    >
-      <div className="flex items-start justify-between gap-2">
-        <p
-          className={`flex items-center gap-1.5 text-xs font-medium ${destaque ? "text-primaria-100" : "text-slate-500"}`}
-        >
-          {icone}
-          {rotulo}
-        </p>
-        <CopiarBotao valor={valor} rotulo={rotulo} claro={destaque} />
-      </div>
-      <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
-        {valor.toLocaleString("pt-BR")}
-        {sufixo && (
-          <span
-            className={`text-lg font-medium ${destaque ? "text-primaria-200" : "text-slate-400"}`}
-          >
-            {sufixo}
-          </span>
-        )}
+    <div className={destaque ? "rounded-2xl bg-primaria-600 p-4 text-white shadow-sm sm:p-5" : "card p-4 sm:p-5"}>
+      <p className={`flex items-center gap-1.5 text-xs font-medium ${destaque ? "text-primaria-100" : "text-slate-500"}`}>
+        {icone}
+        {titulo}
       </p>
-      {detalhe}
+      {/* Número e nome numa linha ("2 Relatando"), copiar no canto direito. */}
+      <ul className="mt-2 space-y-1">
+        {valores.map((v) => (
+          <li key={v.rotulo} className="flex items-center justify-between gap-2">
+            <span className="flex items-baseline gap-2">
+              <span className="min-w-[2ch] text-lg font-semibold tracking-tight tabular-nums sm:text-xl">
+                {v.valor.toLocaleString("pt-BR")}
+              </span>
+              <span className={`text-xs ${destaque ? "text-primaria-100" : "text-slate-500"}`}>{v.rotulo}</span>
+            </span>
+            <CopiarBotao valor={v.valor} rotulo={v.copia} claro={destaque} />
+          </li>
+        ))}
+      </ul>
     </div>
+  );
+}
+
+/** Totais da congregação (com mais de um grupo), abaixo do último grupo. */
+function Totais({ linhas }: { linhas: LinhaPublicador[] }) {
+  const valores = [
+    { rotulo: "Participaram", valor: contarParticipacao(linhas), icone: Footprints },
+    { rotulo: "Horas", valor: soma(linhas, "horas"), icone: Clock },
+    { rotulo: "Estudos bíblicos", valor: soma(linhas, "estudos"), icone: BookOpen },
+  ];
+  return (
+    <section className="card overflow-hidden">
+      <h2 className="border-b border-slate-100 bg-slate-50/60 px-4 py-3 font-semibold sm:px-5">Totais</h2>
+      <dl className="grid grid-cols-3 divide-x divide-slate-100">
+        {valores.map(({ rotulo, valor, icone: Icone }) => (
+          <div key={rotulo} className="px-4 py-3 sm:px-5">
+            <dt className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+              <Icone className="hidden size-4 sm:block" />
+              {rotulo}
+            </dt>
+            <dd className="mt-1 flex items-center gap-2">
+              <span className="text-xl font-semibold tracking-tight tabular-nums">{valor.toLocaleString("pt-BR")}</span>
+              <CopiarBotao valor={valor} rotulo={`total de ${rotulo.toLowerCase()}`} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -525,7 +574,7 @@ function TabelaGrupo({
   const linhaTotal = (
     <tr className="font-semibold">
       <td className="px-4 py-3 sm:px-5" colSpan={2}>
-        {modo === "geral" ? (
+        {modo !== "categoria" ? (
           "Subtotal"
         ) : (
           <>
@@ -543,25 +592,24 @@ function TabelaGrupo({
     </tr>
   );
 
-  return (
-    <section className="card overflow-hidden">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/60 px-4 py-3 sm:px-5">
-        <h2 className="font-semibold">{grupo.nome}</h2>
-        <span className="text-xs text-slate-500">
-          {enviados} de {grupo.publicadores.length} enviaram
-        </span>
-      </header>
+  // Status: pendentes no topo, cada parte em ordem alfabética (a lista já vem por nome).
+  const ordenados =
+    modo === "status"
+      ? [...grupo.publicadores.filter((p) => !p.relatorio), ...grupo.publicadores.filter((p) => p.relatorio)]
+      : grupo.publicadores;
+  const resumo = `${enviados} de ${grupo.publicadores.length} enviaram`;
 
-      {grupo.publicadores.length === 0 ? (
+  const conteudo =
+      grupo.publicadores.length === 0 ? (
         <p className="px-5 py-6 text-center text-sm text-slate-500">
           Nenhum publicador neste grupo.
         </p>
-      ) : modo === "geral" ? (
+      ) : modo !== "categoria" ? (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <CabecalhoColunas />
             <tbody className="divide-y divide-slate-100">
-              {grupo.publicadores.map((p) => (
+              {ordenados.map((p) => (
                 <LinhaTabela
                   key={p.id}
                   linha={p}
@@ -599,7 +647,40 @@ function TabelaGrupo({
             </table>
           </div>
         </>
-      )}
+      );
+
+  // Secretário: menu ⋮ com "Editar relatórios do mês".
+  if (mesLancamento) {
+    return (
+      <CartaoGrupoEditavel
+        nome={grupo.nome}
+        resumo={resumo}
+        mes={mesLancamento}
+        rotuloMes={rotuloMes(mesLancamento)}
+        pessoas={grupo.publicadores.map((p) => ({
+          id: p.id,
+          nome: p.nome,
+          relatorio: p.relatorio && {
+            tipo_servico: p.relatorio.tipo_servico,
+            horas: p.relatorio.horas,
+            horas_abono: p.relatorio.horas_abono,
+            estudos: p.relatorio.estudos,
+            participou_ministerio: p.relatorio.participou_ministerio,
+          },
+        }))}
+      >
+        {conteudo}
+      </CartaoGrupoEditavel>
+    );
+  }
+
+  return (
+    <section className="card overflow-hidden">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/60 px-4 py-3 sm:px-5">
+        <h2 className="font-semibold">{grupo.nome}</h2>
+        <span className="text-xs text-slate-500">{resumo}</span>
+      </header>
+      {conteudo}
     </section>
   );
 }

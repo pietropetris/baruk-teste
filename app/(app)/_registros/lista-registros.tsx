@@ -65,7 +65,8 @@ export async function ListaRegistros({
   if (registros === "proprio") redirect(`/registros/${pessoa.id}`);
 
   const params = await searchParams;
-  const modo = modoDaUrl(params.modo);
+  // Os Registros têm só Geral e Categoria de serviço.
+  const modo: ModoVisao = modoDaUrl(params.modo) === "categoria" ? "categoria" : "geral";
   const mostrarInativos = params.inativos === "1";
   const supervisionados = registros === "grupo" ? await getGruposSupervisionados() : null;
 
@@ -145,31 +146,33 @@ export async function ListaRegistros({
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-sm text-slate-500">
-          {registros === "grupo" ? secoes.map((s) => s.nome).join(" · ") : "Congregação"}
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-          Registros de Publicador
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {pessoas.length} {mostrarInativos ? "pessoas" : "cadastros ativos"} ·{" "}
-          <Link
-            href={url(modo, !mostrarInativos)}
-            className="font-medium text-primaria-600 hover:underline"
-          >
-            {mostrarInativos ? "Ocultar desativados" : "Mostrar desativados"}
-          </Link>
-        </p>
+      {/* Exportar e Importar no canto direito a partir de "sm"; no celular, embaixo do título. */}
+      <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-start">
+        <div>
+          <p className="text-sm text-slate-500">
+            {registros === "grupo" ? secoes.map((s) => s.nome).join(" · ") : "Congregação"}
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+            Registros de Publicador
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            {pessoas.length} {mostrarInativos ? "pessoas" : "cadastros ativos"} ·{" "}
+            <Link
+              href={url(modo, !mostrarInativos)}
+              className="font-medium text-primaria-600 hover:underline"
+            >
+              {mostrarInativos ? "Ocultar desativados" : "Mostrar desativados"}
+            </Link>
+          </p>
+        </div>
+        {exportavel && (
+          <BotaoExportar
+            anoMinimo={await anoMaisAntigo(supabase, pessoa.congregacao_id, anoAtual)}
+            anoAtual={anoAtual}
+            pessoas={pessoas.map((p) => ({ id: p.id, nome: p.nome, ativo: p.ativo }))}
+          />
+        )}
       </div>
-
-      {exportavel && (
-        <BotaoExportar
-          anoMinimo={await anoMaisAntigo(supabase, pessoa.congregacao_id, anoAtual)}
-          anoAtual={anoAtual}
-          pessoas={pessoas.map((p) => ({ id: p.id, nome: p.nome, ativo: p.ativo }))}
-        />
-      )}
 
       <div className="space-y-5">
         <AlternadorModo

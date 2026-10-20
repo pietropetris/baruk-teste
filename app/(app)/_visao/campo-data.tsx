@@ -30,6 +30,19 @@ function textoParaIso(texto: string): string | null {
   return `${m[3]}-${m[2]}-${m[1]}`;
 }
 
+/** "2026-10-20" → "Terça-feira, 20 de outubro de 2026". */
+function porExtensoIso(iso: string): string {
+  const [a, m, d] = iso.split("-").map(Number);
+  const texto = new Intl.DateTimeFormat("pt-BR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(a, m - 1, d)));
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
 /** Mantém só dígitos e insere as barras: "15031985" → "15/03/1985". */
 function mascarar(valor: string): string {
   const n = valor.replace(/\D/g, "").slice(0, 8);
@@ -48,6 +61,8 @@ function hojeIso(): string {
  * O input nativo de data segue o idioma do navegador; este não.
  * Envia ao formulário a data em ISO ("YYYY-MM-DD") no campo `name`;
  * texto incompleto é enviado como inválido para o servidor recusar.
+ * `porExtenso`: fora da digitação, mostra a data escrita ("Terça-feira, 20
+ * de outubro de 2026"); ao tocar no campo, volta para dd/mm/aaaa.
  */
 export function CampoData({
   id,
@@ -56,6 +71,7 @@ export function CampoData({
   valorInicial,
   opcional,
   permitirFuturo = false,
+  porExtenso = false,
 }: {
   id: string;
   name: string;
@@ -64,8 +80,10 @@ export function CampoData({
   valorInicial?: string | null;
   opcional?: boolean;
   permitirFuturo?: boolean;
+  porExtenso?: boolean;
 }) {
   const [texto, setTexto] = useState(isoParaTexto(valorInicial));
+  const [digitando, setDigitando] = useState(false);
   const [aberto, setAberto] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
   const idDica = useId();
@@ -73,6 +91,7 @@ export function CampoData({
   const iso = textoParaIso(texto);
   const hoje = hojeIso();
   const invalida = texto !== "" && (iso === null || (!permitirFuturo && iso > hoje));
+  const mostrarExtenso = porExtenso && !digitando && iso !== null && !invalida;
 
   // Mês exibido no calendário: o da data escolhida ou o atual.
   const base = iso ?? hoje;
@@ -123,9 +142,11 @@ export function CampoData({
     <div ref={raiz} className="relative space-y-1.5">
       <label htmlFor={id} className="label">
         {rotulo}{" "}
-        <span className="font-normal text-slate-400">
-          (dd/mm/aaaa{opcional ? ", opcional" : ""})
-        </span>
+        {!porExtenso && (
+          <span className="font-normal text-slate-400">
+            (dd/mm/aaaa{opcional ? ", opcional" : ""})
+          </span>
+        )}
       </label>
       <div className="relative">
         <input
@@ -134,11 +155,13 @@ export function CampoData({
           inputMode="numeric"
           autoComplete="off"
           placeholder="dd/mm/aaaa"
-          value={texto}
+          value={mostrarExtenso ? porExtensoIso(iso) : texto}
+          onFocus={() => setDigitando(true)}
+          onBlur={() => setDigitando(false)}
           onChange={(e) => setTexto(mascarar(e.target.value))}
           aria-invalid={invalida || undefined}
           aria-describedby={invalida ? idDica : undefined}
-          className={`input pr-10 tabular-nums ${invalida ? "border-red-300 focus:border-red-400 focus:ring-red-500/15" : ""}`}
+          className={`input pr-10 ${mostrarExtenso ? "" : "tabular-nums"} ${invalida ? "border-red-300 focus:border-red-400 focus:ring-red-500/15" : ""}`}
         />
         <button
           type="button"

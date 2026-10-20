@@ -180,7 +180,17 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
 - **Exibição**
   - Congregação com um só grupo: o grupo aparece como "Grupo <congregação>".
   - Datas na UI: dd/mm/aaaa (campo próprio com calendário em português; o
-    input nativo segue o idioma do navegador).
+    input nativo segue o idioma do navegador). Em Registrar horas o campo
+    mostra a data por extenso ("Terça-feira, 20 de outubro de 2026") e volta
+    para dd/mm/aaaa ao digitar.
+  - Relatórios do mês (Visão Congregacional e Meu Grupo): cards Relatórios
+    enviados (o card abre a exibição por Status), Pioneiros regulares,
+    Pioneiros auxiliares e Publicadores ("Relatando" = relatórios enviados com
+    aquele serviço; cada valor copiável). "Exibir por": Geral, Status
+    (pendentes no topo) e Categoria de serviço. Com mais de um grupo, card
+    Totais (participaram, horas, estudos) abaixo do último. Secretário: menu ⋮
+    de cada grupo → "Editar relatórios do mês" (todas as pessoas do grupo de
+    uma vez; `salvarMesEmMassa`, mesmos campos do "Editar todos" do registro).
 
 ## S-21 (Registro de Publicador de Congregação)
 
@@ -263,7 +273,8 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   bytea; conferido pelos nomes dos campos).
 - Topo: médias do **mês escolhido** e do ano de serviço dele; em **setembro**,
   também as do ano que acabou de fechar. Sem `?mes=`, abre no mês atual se já
-  tem lançamentos; senão, no último mês lançado.
+  tem lançamentos; senão, no último mês lançado. As médias anuais ficam
+  **escondidas por padrão, exceto em setembro** (menu ⋮ muda; cookie do aparelho).
 
 ## Notificações
 
@@ -367,7 +378,12 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   botão "Usar", e já marca PA se o mês foi marcado no diário (antes do envio).
 - **Offline** (`public/sw.js`, só em produção: registrado como
   `/sw.js?offline=1` por `lib/service-worker.ts`): guarda `/_next/static` e
-  `/icones`; `/horas` é rede primeiro e, sem rede, a última cópia; outras
-  páginas sem rede mostram "Sem conexão" com atalho para Registrar horas. Ao sair,
-  o cache de páginas é apagado. Para testar: build de produção, abrir
-  `/horas` uma vez e então parar o servidor.
+  `/icones`; `/horas` é rede primeiro e, sem rede, a última cópia. Como o app
+  quase nunca carrega `/horas` como página inteira (abre em "/" e troca de
+  tela sem recarregar), cada abertura logada pede ao service worker
+  (mensagem `guardar-offline`) para baixar `/horas` e os arquivos
+  `/_next/static` citados nela. Outras páginas sem rede mostram "Sem conexão",
+  com atalho para Registrar horas **só se houver cópia guardada** (senão,
+  explica que é preciso abrir o app uma vez com internet e login). Ao sair, o
+  cache de páginas é apagado. Para testar: build de produção, abrir qualquer
+  tela logado e então parar o servidor.

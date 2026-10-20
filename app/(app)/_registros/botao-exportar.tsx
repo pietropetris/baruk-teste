@@ -7,7 +7,9 @@ import { ExportarRegistros, type PessoaExportavel } from "./exportar-registros";
 
 /**
  * Botões "Exportar" (abre o painel de exportação) e "Importar" (página de
- * importação) da lista de registros do secretário.
+ * importação) da lista de registros do secretário. Ficam no cabeçalho (canto
+ * direito a partir de "sm"); o painel abre embaixo, na largura toda (o
+ * cabeçalho é uma grade e o painel ocupa as duas colunas).
  */
 export function BotaoExportar({
   anoMinimo,
@@ -20,26 +22,27 @@ export function BotaoExportar({
 }) {
   const [aberto, setAberto] = useState(false);
 
-  if (aberto) {
-    return (
-      <ExportarRegistros
-        anoMinimo={anoMinimo}
-        anoAtual={anoAtual}
-        pessoas={pessoas}
-        onFechar={() => setAberto(false)}
-      />
-    );
-  }
   return (
-    <div className="flex flex-wrap gap-2">
-      <button type="button" onClick={() => setAberto(true)} className="btn-secondary">
-        <FileUp className="size-4" />
-        Exportar
-      </button>
-      <Link href="/secretario/registros/importar" className="btn-secondary">
-        <FileDown className="size-4" />
-        Importar
-      </Link>
-    </div>
-  );
-}
+    <>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => setAberto((a) => !a)} aria-expanded={aberto} className="btn-secondary">
+          <FileUp className="size-4" />
+          Exportar
+        </button>
+        <Link href="/secretario/registros/importar" className="btn-secondary">
+          <FileDown className="size-4" />
+          Importar
+        </Link>
+      </div>
+      {aberto && (
+        <div className="sm:col-span-2">
+          <ExportarRegistros
+            anoMinimo={anoMinimo}
+            anoAtual={anoAtual}
+            pessoas={pessoas}
+            onFechar={() => setAberto(false)}
+          />
+        </div>
+      )}
+    </>
+  );}

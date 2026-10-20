@@ -74,13 +74,11 @@ async function PainelPublicador({
 
   const atual = doMes(mes);
   const historico = relatorios.filter((r) => !abertos.includes(r.mes.slice(0, 7)));
-  const primeiroNome = pessoa.nome.split(" ")[0];
 
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-sm text-slate-500">Olá{primeiroNome ? `, ${primeiroNome}` : ""} 👋</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
           Meu relatório
         </h1>
       </div>
@@ -219,10 +217,7 @@ function SeletorMes({
 function Carregando() {
   return (
     <div className="space-y-6">
-      <div className="space-y-2">
-        <div className="skeleton h-4 w-24" />
-        <div className="skeleton h-8 w-72 max-w-full" />
-      </div>
+      <div className="skeleton h-8 w-72 max-w-full" />
       <div className="skeleton h-12 rounded-2xl" />
       <div className="card space-y-5 p-6">
         <div className="skeleton h-10 w-48" />

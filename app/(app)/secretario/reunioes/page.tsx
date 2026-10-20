@@ -78,16 +78,19 @@ async function Conteudo({ mesParam }: { mesParam: string | string[] | undefined 
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-3">
+      {/* Celular: título e ⋮ na 1ª linha, seletor de mês embaixo. A partir de
+          "sm": título, ⋮ e seletor na mesma linha (seletor no canto direito). */}
+      <div className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-4 sm:grid-cols-[1fr_auto_auto]">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Assistência às reuniões</h1>
         <OpcoesMedias valor={mediasAnuais} />
+        <div className="col-span-2 sm:col-span-1">
+          <SeletorMes
+            mes={mes}
+            anterior={`/secretario/reunioes?mes=${deslocarMes(mes, -1)}`}
+            proximo={deslocarMes(mes, 1) <= hoje ? `/secretario/reunioes?mes=${deslocarMes(mes, 1)}` : null}
+          />
+        </div>
       </div>
-
-      <SeletorMes
-        mes={mes}
-        anterior={`/secretario/reunioes?mes=${deslocarMes(mes, -1)}`}
-        proximo={deslocarMes(mes, 1) <= hoje ? `/secretario/reunioes?mes=${deslocarMes(mes, 1)}` : null}
-      />
 
       {setembro && mostrarAnuais && (
         <section className="space-y-2">

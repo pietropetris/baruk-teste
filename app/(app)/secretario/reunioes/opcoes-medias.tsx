@@ -41,7 +41,7 @@ export function OpcoesMedias({ valor }: { valor: MediasAnuais }) {
   const item = "flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-sm text-slate-700 transition hover:bg-slate-50";
 
   return (
-    <div ref={raiz} className="relative -mr-2 shrink-0">
+    <div ref={raiz} className="relative -mr-2 shrink-0 sm:mr-0">
       <button
         type="button"
         onClick={() => setAberto((a) => !a)}
