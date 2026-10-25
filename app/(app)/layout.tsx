@@ -91,7 +91,8 @@ async function MenuUsuario() {
           <span className="sr-only sm:not-sr-only">Visão Congregacional</span>
         </NavLink>
       )}
-      {coordenador && (
+      {/* O secretário vê a administração no fim de Pessoas da Congregação. */}
+      {coordenador && !secretario && (
         <NavLink href="/administracao" title="Administração">
           <ShieldCheck className="size-4" />
           <span className="sr-only">Administração</span>

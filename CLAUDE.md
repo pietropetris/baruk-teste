@@ -93,7 +93,11 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   - `registros/` — Registros de Publicador para coordenador, SS, SG e o
     próprio publicador (o secretário usa a aba dele).
   - `grupo/` — "Meu Grupo" (superintendente de grupo).
-  - `administracao/` — Administração do coordenador (abas Funções e Acessos).
+  - `_administracao/` — seção Administração (funções, SGs, histórico), no fim
+    de Pessoas da Congregação (botão "Administração" no topo rola até ela).
+  - `administracao/` — a mesma seção para o coordenador que **não** é
+    secretário (escudo no menu; abas Funções e Acessos); o secretário que
+    abre `/administracao` vai para `/secretario/pessoas#administracao`.
   - `instalacao/` — administrador da instalação (congregações e coordenadores).
   - `_visao/` e `_registros/` — componentes compartilhados (pastas privadas);
     `_visao/captura-voz.tsx` é a captura de voz comum aos microfones.
@@ -167,10 +171,12 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
     dados das congregações**: só nome, número, coordenador e quantas pessoas
     ativas (`congregacoes_da_instalacao`). Pode não ter cadastro em congregação
     (a página inicial dele é `/instalacao`).
-  - **Coordenador** (`/administracao`): designa secretário e SS
+  - **Coordenador** (fim de Pessoas da Congregação, ou `/administracao` se não
+    for secretário): designa secretário e SS
     (`designar_funcao`; quem tinha deixa a função; o secretário só é trocado,
     o SS pode ficar vazio) e os SGs (`designar_superintendente_grupo`, anciãos
-    e servos). O secretário também troca os SGs na aba Grupos. Coordenador e
+    e servos). O secretário vê as funções sem editar e também troca os SGs
+    (na seção e na aba Grupos). Coordenador e
     secretário convidam e removem acessos (o coordenador na aba Acessos).
   - **Acumular funções** (congregação muito pequena) exige confirmação: sem
     `acumular`, o banco responde o erro `BK001` com a pergunta e a tela mostra

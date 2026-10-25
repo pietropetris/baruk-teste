@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookUser, ChevronRight, KeyRound, UserPlus } from "lucide-react";
+import { BookUser, ChevronRight, KeyRound, ShieldCheck, UserPlus } from "lucide-react";
 import { exigirSecretario } from "@/lib/permissoes";
 import { nomeDoGrupo } from "@/lib/grupos";
+import { SecaoAdministracao } from "../../_administracao/secao";
 import {
   ROTULO_DESIGNACAO,
   ROTULO_FUNCAO,
@@ -82,6 +83,11 @@ async function ListaPessoas({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {/* A lista pode ser longa: atalho para a administração, no fim da página. */}
+          <a href="#administracao" className="btn-secondary">
+            <ShieldCheck className="size-4" />
+            Administração
+          </a>
           <Link href="/secretario/pessoas/contatos" className="btn-secondary">
             <BookUser className="size-4" />
             Lista de contatos
@@ -139,6 +145,19 @@ async function ListaPessoas({
           ))}
         </ul>
       )}
+
+      <section id="administracao" className="scroll-mt-20 space-y-5 pt-4">
+        <div>
+          <h2 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+            <ShieldCheck className="size-5 text-primaria-600" />
+            Administração da congregação
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">Funções, superintendentes de grupo e histórico.</p>
+        </div>
+        <Suspense fallback={<div className="skeleton h-64 rounded-2xl" />}>
+          <SecaoAdministracao supabase={supabase} pessoa={pessoa} />
+        </Suspense>
+      </section>
     </div>
   );
 }
