@@ -118,6 +118,25 @@ princípios do projeto: [decisoes.md](decisoes.md).
 - [ ] **Administração, próximos passos**: assistente de voz com os destinos
       Administração e Instalação; remover o administrador da instalação pelo
       app (hoje só por SQL); decidir se o SG continua também com o secretário.
+- [ ] **Ferramentas do Claude Code, próximos passos** (já existem: hooks de
+      commit e push, skill `/migracao`, agente `revisor-rls`; ver CLAUDE.md).
+      Criar quando a hora chegar:
+      - hook de **início de sessão** (`SessionStart`): `git fetch` e aviso se a
+        `main` está atrás/à frente do GitHub ou se há migração pendente — quando
+        a alternância entre os dois PCs voltar a causar esquecimento de pull;
+      - hook de **cores**: avisar classe de cor fora do bloco do modo escuro ou uso
+        de `dark:` — na próxima tela com cor de status nova;
+      - skill **`/verificar`** (tsc, eslint, build, produção na 3005, limpar
+        `.next/dev` se o dev servir arquivo antigo) e **`/celular`** (produção e
+        IP do Wi-Fi para testar no celular) — quando os testes manuais pesarem;
+      - skill **`/publicar`** (pull, verificação, migrações, commit, push e
+        conferência das notificações) — junto com a anterior;
+      - skill **`/teste-ia`** — ao fazer o "Teste padrão da IA no projeto" acima;
+      - agente **revisor de privacidade (LGPD)**: confere se `/privacidade`
+        precisa mudar quando o app passa a guardar ou enviar dados novos — no
+        próximo recurso com serviço externo (ex.: WhatsApp);
+      - agente **testador de telas**: percorre as telas por papel, claro/escuro,
+        desktop/celular — quando houver muitas telas para conferir a cada mudança.
 - [ ] **Habilitações na congregação** — discursante (local/externo), leitor,
       presidente, indicador etc.: tabela própria, separada de `funcoes`
       (funções = privilégios no app; habilitações = designações possíveis).
@@ -141,7 +160,10 @@ princípios do projeto: [decisoes.md](decisoes.md).
 Só quando outras congregações forem instalar o Baruk ([decisoes.md](decisoes.md)):
 
 - Repositório público com histórico limpo, `LICENSE` (AGPL-3.0), README,
-  aviso de projeto não oficial e `SECURITY.md`.
+  aviso de projeto não oficial e `SECURITY.md`. Antes, criar o agente
+  **auditor do repositório público** (Claude Code): varre código e histórico
+  atrás de dados reais, credenciais, nomes de congregação fixos e formulários
+  oficiais, e lista o que limpar.
 - Modelo do S-21 fornecido por cada instalação (não redistribuir o PDF oficial):
   usar a mesma tabela `modelos_formularios` do S-88 e tirar `lib/s21/S-21_T.pdf`
   do repositório.

@@ -1,0 +1,23 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/verificar-commit.mjs\"",
+            "timeout": 60,
+            "statusMessage": "Conferindo o commit (credenciais, dados reais, formulários)…"
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/verificar-push.mjs\"",
+            "timeout": 400,
+            "statusMessage": "Conferindo migrações e tipos antes do push…"
+          }
+        ]
+      }
+    ]
+  }
+}

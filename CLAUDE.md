@@ -251,6 +251,18 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
 - Horas = só de campo; abono vai nas observações como "28h LDC" (só no PDF),
   junto da observação do secretário.
 
+## Ferramentas do Claude Code (`.claude/`)
+
+- **Hooks** (`.claude/settings.json`, scripts em `.claude/hooks/`):
+  `verificar-commit.mjs` bloqueia commit com `.env`, chaves/senhas, PDF, planilha,
+  backup ou exportação novos; `verificar-push.mjs` bloqueia push com migração local
+  não aplicada no banco ou erro no `tsc` (cada push na `main` vai para produção).
+  Falso alarme: o usuário faz o commit/push no próprio terminal.
+- **Skill `/migracao`**: cria a próxima migração no modelo do projeto e atualiza
+  `schema.sql` e a linha "Última" acima.
+- **Agente `revisor-rls`**: revisa a segurança de uma migração (RLS, policies,
+  funções `security definer`, acesso de `anon`) antes do `db push`.
+
 ## Como testar
 
 - `npx tsc --noEmit`, `npx eslint`, `npx next build`.
