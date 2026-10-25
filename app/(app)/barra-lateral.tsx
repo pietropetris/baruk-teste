@@ -29,8 +29,11 @@ export type MenuLateral = {
   usuario: string;
   temCadastro: boolean;
   secretario: boolean;
-  /** Coordenador que não é secretário (o secretário vê a administração em Pessoas). */
-  administracao: boolean;
+  /**
+   * Coordenador ("completa", com Acessos) ou SS ("funcoes") que não é
+   * secretário (o secretário vê a administração em Pessoas).
+   */
+  administracao: "completa" | "funcoes" | null;
   adminInstalacao: boolean;
   superintendente: boolean;
   registros: "todos" | "grupo" | "proprio";
@@ -50,7 +53,11 @@ function itensDoMenu(m: MenuLateral): Item[] {
   }
   if (m.superintendente) itens.push({ rotulo: "Meu Grupo", icone: UsersRound, href: "/grupo" });
   if (m.secretario) itens.push({ rotulo: "Visão Congregacional", icone: Users, subitens: ABAS_SECRETARIO });
-  if (m.administracao) itens.push({ rotulo: "Administração", icone: ShieldCheck, subitens: ABAS_ADMINISTRACAO });
+  if (m.administracao === "completa") {
+    itens.push({ rotulo: "Administração", icone: ShieldCheck, subitens: ABAS_ADMINISTRACAO });
+  } else if (m.administracao === "funcoes") {
+    itens.push({ rotulo: "Administração", icone: ShieldCheck, href: "/administracao" });
+  }
   if (m.adminInstalacao) itens.push({ rotulo: "Instalação", icone: Server, href: "/instalacao" });
   return itens;
 }

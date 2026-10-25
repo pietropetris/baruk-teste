@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronRight, FileText, ShieldCheck, Trash2, type LucideIcon } from "lucide-react";
 import { Aparencia } from "./aparencia";
 import { SecaoNotificacoes } from "./_notificacoes/secao";
+import { SecaoLembretes } from "./_lembretes/secao";
 
 export const metadata: Metadata = { title: "Configurações" };
 
@@ -17,6 +18,9 @@ export default function ConfiguracoesPage() {
       <Aparencia />
       <Suspense fallback={<div className="skeleton h-64 rounded-2xl" />}>
         <SecaoNotificacoes />
+      </Suspense>
+      <Suspense fallback={null}>
+        <SecaoLembretes />
       </Suspense>
 
       <section className="card overflow-hidden">

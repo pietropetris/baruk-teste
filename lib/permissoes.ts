@@ -39,6 +39,10 @@ export function ehCoordenador(pessoa: Pessoa | null | undefined): boolean {
   return Boolean(pessoa?.ativo && pessoa.funcoes.includes("coordenador"));
 }
 
+export function ehSuperintendenteServico(pessoa: Pessoa | null | undefined): boolean {
+  return Boolean(pessoa?.ativo && pessoa.funcoes.includes("superintendente_servico"));
+}
+
 /**
  * O login atual é administrador da instalação (tabela administradores,
  * migração 020)? Não depende de ter cadastro numa congregação.
@@ -61,6 +65,7 @@ export const getAcessos = cache(async () => {
   return {
     secretario: ehSecretario(pessoa),
     coordenador: ehCoordenador(pessoa),
+    superintendenteServico: ehSuperintendenteServico(pessoa),
     adminInstalacao,
     superintendente: grupos.length > 0,
     /**
@@ -82,6 +87,13 @@ export async function exigirSecretario() {
 export async function exigirCoordenador() {
   const { supabase, pessoa } = await getPessoa();
   if (!pessoa || !ehCoordenador(pessoa)) redirect("/");
+  return { supabase, pessoa };
+}
+
+/** Para a seção Administração: coordenador ou SS (que designa o servo de publicações). */
+export async function exigirAdministracao() {
+  const { supabase, pessoa } = await getPessoa();
+  if (!pessoa || !(ehCoordenador(pessoa) || ehSuperintendenteServico(pessoa))) redirect("/");
   return { supabase, pessoa };
 }
 

@@ -33,8 +33,8 @@ aberto: [docs/roadmap.md](docs/roadmap.md).
   então não use `begin`/`commit` nas novas. `000_base.sql` é o estado completo
   até a 016 (cria um banco novo); as antigas 002–016 ficam em
   `supabase/migracoes-antigas/`, só como histórico. Após cada migração,
-  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **021**
-  (a próxima é a **022**).
+  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **023**
+  (a próxima é a **024**).
 - Páginas com dados do usuário: componente async dentro de `<Suspense>`
   (exigência do `cacheComponents`); `params`/`searchParams` são Promises.
   Hooks como `usePathname` também precisam de `<Suspense>`.
@@ -105,11 +105,13 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
     próprio publicador (o secretário usa a aba dele).
   - `grupo/` — "Meu Grupo" (superintendente de grupo).
   - `configuracoes/` — Configurações: Aparência (tema, no aparelho),
-    Notificações e Privacidade (links para os textos e `exclusao/`, o pedido de exclusão).
+    Notificações, Lembretes da função (`_lembretes/`, só para quem tem a
+    função) e Privacidade (links para os textos e `exclusao/`, o pedido de exclusão).
   - `_administracao/` — seção Administração (funções, SGs, histórico), no fim
     de Pessoas da Congregação (botão "Administração" no topo rola até ela).
   - `administracao/` — a mesma seção para o coordenador que **não** é
-    secretário (escudo no menu; abas Funções e Acessos); o secretário que
+    secretário (escudo no menu; abas Funções e Acessos) e para o SS que não
+    é secretário (só Funções, sem abas); o secretário que
     abre `/administracao` vai para `/secretario/pessoas#administracao`.
   - `instalacao/` — administrador da instalação (congregações e coordenadores).
   - `_visao/` e `_registros/` — componentes compartilhados (pastas privadas);
@@ -172,7 +174,18 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   congregação copiados pelo banco; um pendente por login) e o administrador
   da instalação responde em `/instalacao` (concluído ou recusado, com texto).
 - `historico_funcoes` — cada designação ou saída de secretário, coordenador,
-  SS e SG (quem, quando, por quem); preenchido por triggers.
+  SS, SG e das funções de servo (quem, quando, por quem); preenchido por
+  triggers. Comissão de serviço lê.
+- `servos_designados` — servo de contas, servo de publicações e
+  administrador da conta bancária (migração 022): um de cada por congregação,
+  ancião ou servo ministerial ativo; fora de `funcoes`. Só `designar_servo`
+  grava; cadastro desativado ou que vira publicador sai da função (trigger).
+- `lembretes_funcao` — escolhas de cada pessoa para os lembretes das funções
+  (contas e inventário de publicações; dia, hora, repetições, insistência; `ativado_em`); o trigger confere
+  quem pode ter cada lembrete (`papel_lembrete`).
+- `lembretes_ciclos` — por pessoa, lembrete e ciclo (semana, mês ou
+  trimestre): último aviso, "Me lembre de novo" e "Já fiz". O envio grava
+  (chave secreta); a pessoa responde por `responder_lembrete`.
 - Login de uma pessoa: convite por e-mail (`inviteUserByEmail`), a pessoa
   define a senha em `/definir-senha`. Não há cadastro aberto.
 
@@ -204,6 +217,12 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
     "Confirmar e acumular".
   - A edição direta de `funcoes` continua bloqueada (`validar_pessoa`); as
     funções da 020 ligam `baruk.definindo_funcoes` durante a troca.
+  - **Funções de servo** (migração 022, card "Contas e publicações" da
+    seção): servo de contas (designado pelo **secretário**), servo de
+    publicações (pelo **SS**) e administrador da conta bancária (pelo
+    **coordenador**); `designar_servo` confere quem designa. Os outros veem
+    sem editar. Não há área do app para essas funções (ainda): só os
+    lembretes das funções (abaixo, em Notificações).
 - **Meses e prazos**
   - Telas abrem no **último mês fechado**; o publicador envia o mês anterior ou o atual.
   - Mês em andamento sem relatório = "Em aberto" (cinza); mês fechado =
@@ -364,6 +383,28 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   de teste recentes não contam para meses anteriores). Depois, apague de
   `notificacoes_enviadas` as linhas do teste, senão os avisos reais daquele mês
   não saem.
+- **Lembretes das funções** (migrações 022 e 023; card "Lembretes da função" em Configurações,
+  `configuracoes/_lembretes/`; regras em `lib/notificacoes/funcoes.ts`, envio
+  em `lembretes-funcoes.ts`, na mesma rota de hora em hora):
+  - Depósito de donativos (semanal; dia e hora): servo de contas.
+  - Fechamento de contas (mensal; padrão dia 1, de 5 dias antes até o dia
+    10): servo de contas, administrador da conta bancária e secretário; o
+    coordenador recebe um aviso só (sem repetições nem insistência).
+  - Auditoria trimestral (dia 5 de set, dez, mar e jun; os três meses
+    anteriores): servo de contas, secretário e coordenador.
+  - Inventário de publicações (mensal; mesmos dias do fechamento, padrão
+    dia 1): servo de publicações (migração 023).
+  - "Adicionar repetições" (até 10 horários a mais) e "Continuar me lembrando"
+    (insistência baixa 12 h, média 6 h, alta 3 h; nunca das 21h às 8h): a
+    notificação traz "Já fiz" e "Me lembre de novo" (botões do Android e do
+    computador, por `/api/notificacoes/responder` com chave assinada; no
+    iPhone, os botões ficam no card). "Já fiz" zera até o próximo ciclo.
+  - Sem escolhas gravadas, ligados só para o servo responsável (servo de
+    contas nos das contas, servo de publicações no inventário; depósito na
+    segunda às 9h); repetições e insistência começam desligadas para todos. Horários anteriores a `ativado_em` ou de mais de 24 h
+    atrás não saem atrasados. Teste manual: `?agora=AAAA-MM-DDTHH` (hora de
+    Brasília) na rota; as linhas de `notificacoes_enviadas` têm a referência
+    `<ciclo>@<hora>`, e o ciclo fica em `lembretes_ciclos` (apagar após o teste).
 - Service worker em `public/sw.js` (o arquivo é servido sem cache, `next.config.ts`); ícone da
   barra `public/icones/badge-96.png` (gerado por `scripts/icones/gerar.mjs`).
 - Web Push exige **HTTPS**: no celular, teste pelo endereço da Vercel (o

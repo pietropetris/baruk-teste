@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-// /api/notificacoes: chamada pelo pg_cron, protegida pelo próprio segredo.
+// /api/notificacoes: chamada pelo pg_cron, protegida pelo próprio segredo
+// (e /api/notificacoes/responder, pela chave assinada de cada notificação).
 // /privacidade e /termos: qualquer pessoa pode ler antes de entrar.
 const ROTAS_PUBLICAS = ["/login", "/auth/confirmar", "/api/notificacoes", "/privacidade", "/termos"];
 

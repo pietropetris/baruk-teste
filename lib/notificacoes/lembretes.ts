@@ -4,7 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { Funcao } from "@/lib/types";
 import { AVISOS, COLUNAS_PREFERENCIAS, escolhasDe, type DefinicaoAviso, type LinhaPreferencias } from "./avisos";
 import { configEmail, configPush } from "./config";
-import { criarCorreio, enviarEmail, enviarPush, type Aviso, type Correio } from "./envio";
+import { criarEntrega } from "./entrega";
+import type { Aviso } from "./envio";
 
 // Lembretes do relatório mensal (só para quem ativou as notificações):
 //   dia 1  publicador que ainda não enviou o relatório do mês que fechou
@@ -13,9 +14,6 @@ import { criarCorreio, enviarEmail, enviarPush, type Aviso, type Correio } from 
 // padrão: todos, às 18h). Roda de hora em hora pela rota /api/notificacoes
 // (pg_cron, migrações 017 e 018): envia a quem escolheu aquela hora ou uma
 // anterior e ainda não recebeu. notificacoes_enviadas impede repetição.
-
-type Tipo = DefinicaoAviso["colunaAtivo"];
-type Canal = "push" | "email";
 
 type Pessoa = {
   id: string;
@@ -74,73 +72,23 @@ export async function enviarLembretes(
 
   const pessoas = pessoasRes.data ?? [];
   const enviaram = new Set((relatoriosRes.data ?? []).map((r) => r.publicador_id as string));
-  const inscricoes = Map.groupBy(
-    (inscricoesRes.data ?? []) as { id: number; pessoa_id: string; endpoint: string; p256dh: string; auth: string }[],
-    (i) => i.pessoa_id,
-  );
   const preferencias = new Map((preferenciasRes.data ?? []).map((p) => [p.pessoa_id, p]));
-  const jaEnviadas = new Set(
-    (enviadasRes.data ?? []).map((e) => `${e.pessoa_id}|${e.tipo}|${e.canal}`),
-  );
   const nomeMes = rotuloMes(mes).split(" ")[0];
-  const correio: Correio | null = email ? criarCorreio(email) : null;
+  const entrega = criarEntrega({
+    admin,
+    push,
+    email,
+    origem,
+    inscricoes: inscricoesRes.data ?? [],
+    querEmail: (id) => Boolean(preferencias.get(id)?.email),
+    jaEnviadas: new Set((enviadasRes.data ?? []).map((e) => `${e.pessoa_id}|${e.tipo}|${mes}|${e.canal}`)),
+    contagem: resultado,
+  });
 
   /** A pessoa quer este aviso e já é a hora dela? */
   function querAgora(p: Pessoa, def: DefinicaoAviso) {
     const escolha = escolhasDe(preferencias.get(p.id) ?? null)[def.chave];
     return escolha.ativo && hora >= escolha.hora;
-  }
-
-  /** Marca o envio antes de enviar; devolve false se já tinha sido enviado. */
-  async function reservar(pessoaId: string, tipo: Tipo, canal: Canal) {
-    if (jaEnviadas.has(`${pessoaId}|${tipo}|${canal}`)) return false;
-    const { data, error } = await admin
-      .from("notificacoes_enviadas")
-      .upsert({ pessoa_id: pessoaId, tipo, referencia: mes, canal }, {
-        onConflict: "pessoa_id,tipo,referencia,canal",
-        ignoreDuplicates: true,
-      })
-      .select("id");
-    if (error) throw new Error(`Erro ao registrar notificação: ${error.message}`);
-    return (data ?? []).length > 0;
-  }
-
-  async function desfazerReserva(pessoaId: string, tipo: Tipo, canal: Canal) {
-    await admin
-      .from("notificacoes_enviadas")
-      .delete()
-      .match({ pessoa_id: pessoaId, tipo, referencia: mes, canal });
-  }
-
-  async function avisar(p: Pessoa, tipo: Tipo, aviso: Aviso) {
-    const aparelhos = inscricoes.get(p.id) ?? [];
-    if (push && aparelhos.length > 0 && (await reservar(p.id, tipo, "push"))) {
-      let entregue = false;
-      for (const a of aparelhos) {
-        const r = await enviarPush(push, a, aviso);
-        if (r === "ok") entregue = true;
-        if (r === "expirada") {
-          await admin.from("push_inscricoes").delete().eq("id", a.id);
-          resultado.inscricoesExpiradas++;
-        }
-      }
-      if (entregue) resultado.push++;
-      else {
-        resultado.falhas++;
-        await desfazerReserva(p.id, tipo, "push");
-      }
-    }
-
-    // E-mail de login (auth.users), só de quem quer e-mail.
-    if (email && correio && p.usuario_id && preferencias.get(p.id)?.email && (await reservar(p.id, tipo, "email"))) {
-      const { data } = await admin.auth.admin.getUserById(p.usuario_id);
-      const para = data.user?.email;
-      if (para && (await enviarEmail(correio, email, para, aviso, origem))) resultado.email++;
-      else {
-        resultado.falhas++;
-        await desfazerReserva(p.id, tipo, "email");
-      }
-    }
   }
 
   const pendentes = pessoas.filter((p) => !enviaram.has(p.id));
@@ -160,10 +108,7 @@ export async function enviarLembretes(
               : `${faltam} de ${daCongregacao.length} ainda não ${faltam === 1 ? "enviou" : "enviaram"} o relatório de ${nomeMes}.`,
           caminho: `/secretario?mes=${mes}`,
         };
-        for (const secretario of secretarios) {
-          resultado.avisos++;
-          await avisar(secretario, tipo, aviso);
-        }
+        for (const secretario of secretarios) await entrega.avisar(secretario, tipo, mes, aviso);
       }
       continue;
     }
@@ -178,11 +123,10 @@ export async function enviarLembretes(
     };
     for (const p of pendentes) {
       if (!p.usuario_id || !querAgora(p, def)) continue; // sem login não há como avisar
-      resultado.avisos++;
-      await avisar(p, tipo, aviso);
+      await entrega.avisar(p, tipo, mes, aviso);
     }
   }
 
-  correio?.close();
+  entrega.fechar();
   return resultado;
 }

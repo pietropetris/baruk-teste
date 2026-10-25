@@ -150,19 +150,45 @@ self.addEventListener("push", (evento) => {
   } catch {
     // Notificação sem dados no formato esperado: mostra o padrão.
   }
+  // Lembretes das funções: a repetição substitui o aviso anterior (marca) e
+  // traz os botões "Já fiz" / "Me lembre de novo" (o iPhone não mostra
+  // botões: tocar abre Configurações, onde estão os mesmos).
+  const respostas = aviso.respostas;
   evento.waitUntil(
     self.registration.showNotification(aviso.titulo, {
       body: aviso.texto,
       icon: "/icones/icone-192.png",
       badge: "/icones/badge-96.png",
       lang: "pt-BR",
-      data: { caminho: aviso.caminho },
+      ...(aviso.marca ? { tag: aviso.marca, renotify: true } : {}),
+      ...(respostas
+        ? {
+            actions: [
+              { action: "feito", title: respostas.feito },
+              { action: "adiar", title: respostas.adiar },
+            ],
+          }
+        : {}),
+      data: { caminho: aviso.caminho, chave: respostas?.chave },
     }),
   );
 });
 
 self.addEventListener("notificationclick", (evento) => {
   evento.notification.close();
+  const chave = evento.notification.data?.chave;
+  if (chave && (evento.action === "feito" || evento.action === "adiar")) {
+    evento.waitUntil(
+      fetch("/api/notificacoes/responder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chave, resposta: evento.action }),
+      }).catch(() => {
+        // Sem rede: o lembrete volta no próximo horário e pode ser respondido em Configurações.
+      }),
+    );
+    return;
+  }
   const url = new URL(evento.notification.data?.caminho ?? "/", self.location.origin).href;
   evento.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((janelas) => {

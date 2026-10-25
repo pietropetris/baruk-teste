@@ -65,7 +65,13 @@ async function MenuLateral() {
         usuario: pessoa?.nome ?? (acessos.adminInstalacao ? "Administrador" : "Sem cadastro"),
         temCadastro: Boolean(pessoa),
         secretario: acessos.secretario,
-        administracao: acessos.coordenador && !acessos.secretario,
+        administracao: acessos.secretario
+          ? null
+          : acessos.coordenador
+            ? "completa"
+            : acessos.superintendenteServico
+              ? "funcoes"
+              : null,
         adminInstalacao: acessos.adminInstalacao,
         superintendente: acessos.superintendente,
         registros: acessos.registros,
@@ -85,7 +91,8 @@ async function NomeCongregacao() {
 
 async function MenuUsuario() {
   const { pessoa } = await getPessoa();
-  const { secretario, coordenador, adminInstalacao, superintendente, registros } = await getAcessos();
+  const { secretario, coordenador, superintendenteServico, adminInstalacao, superintendente, registros } =
+    await getAcessos();
 
   // No celular os itens mostram só o ícone (o nome fica para leitores de tela
   // e na dica ao passar o mouse); a partir de "sm" aparece o nome.
@@ -118,7 +125,7 @@ async function MenuUsuario() {
         </NavLink>
       )}
       {/* O secretário vê a administração no fim de Pessoas da Congregação. */}
-      {coordenador && !secretario && (
+      {(coordenador || superintendenteServico) && !secretario && (
         <NavLink href="/administracao" title="Administração">
           <ShieldCheck className="size-4" />
           <span className="sr-only">Administração</span>

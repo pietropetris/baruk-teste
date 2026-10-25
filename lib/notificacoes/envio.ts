@@ -10,6 +10,13 @@ export type Aviso = {
   texto: string;
   /** Caminho no app aberto ao tocar/clicar (ex.: "/publicador"). */
   caminho: string;
+  /** Avisos com a mesma marca se substituem no aparelho (ex.: as repetições de um lembrete). */
+  marca?: string;
+  /**
+   * Botões da notificação (Android e computador; o iPhone não mostra) e a
+   * chave assinada que os responde em /api/notificacoes/responder.
+   */
+  respostas?: { feito: string; adiar: string; chave: string };
 };
 
 export type InscricaoPush = { endpoint: string; p256dh: string; auth: string };

@@ -67,6 +67,12 @@ princípios do projeto: [decisoes.md](decisoes.md).
   automático) e Privacidade: "Como o Baruk usa seus dados", Termos de uso
   (preliminar) e pedido de exclusão de dados ao administrador da instalação
   (migração 021) (25/10/2026).
+- Servo de contas (pelo secretário), servo de publicações (pelo SS) e
+  administrador da conta bancária (pelo coordenador), com os lembretes das
+  contas: depósito semanal, fechamento mensal e auditoria trimestral, com
+  repetições e "continuar me lembrando" (migração 022) (25/10/2026).
+- Lembrete mensal do inventário de publicações para o servo de publicações,
+  no mesmo esquema (migração 023) (25/10/2026).
 
 ## Próximos passos
 
@@ -85,6 +91,15 @@ princípios do projeto: [decisoes.md](decisoes.md).
       (ex.: marcar PA no diário, abrir um mês da Visão Congregacional).
 - [ ] **Relatório por voz no celular**: testar pelo endereço da Vercel (HTTPS)
       no Android e no iPhone; depois, voz também em Registrar horas.
+- [ ] **Lembretes das contas no celular**: testar pelo endereço da Vercel os
+      botões "Já depositei" / "Me lembre de novo" no Android e a resposta pelo
+      card no iPhone (que não mostra botões na notificação).
+- [ ] **Área do servo de contas (futuro)**: guardar os arquivos das contas
+      (folhas de registro, recibos, extratos, relatórios, comprovantes) para a
+      auditoria; o sistema oficial continua no jw.org. Decidir quem vê e onde
+      ficam os arquivos (dados sensíveis, custo de armazenamento).
+- [ ] **Servo de publicações**: já tem o lembrete do inventário mensal
+      (migração 023); definir se precisa de mais (pedidos? estoque?).
 - [ ] **WhatsApp (futuro)**: relatório por mensagem ou áudio pela API oficial
       (WhatsApp Cloud API: conta Meta Business, número próprio, webhook);
       reaproveita a interpretação de `lib/ia/relatorio-falado.ts`.

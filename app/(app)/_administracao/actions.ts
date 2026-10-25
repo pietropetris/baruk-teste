@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { funcaoDaAcao, mensagemDoBanco } from "@/lib/permissoes";
+import { ROTULO_FUNCAO_SERVO, type Funcao, type FuncaoServo } from "@/lib/types";
 
 // Administração da congregação: o coordenador designa secretário e SS; ele e
 // o secretário designam os superintendentes de grupo. As regras ficam nas
@@ -49,6 +50,38 @@ export async function designarFuncao(_prev: DesignacaoState, formData: FormData)
     status: "sucesso",
     mensagem: pessoaId === "" ? "A congregação ficou sem superintendente de serviço." : `Designação de ${rotulo} salva.`,
   };
+}
+
+/** Quem designa cada função de servo (designar_servo, migração 022). */
+const DESIGNA_SERVO: Record<FuncaoServo, Funcao> = {
+  servo_contas: "secretario",
+  servo_publicacoes: "superintendente_servico",
+  admin_conta_bancaria: "coordenador",
+};
+
+/** Servo de contas, servo de publicações ou administrador da conta bancária (vazio = ninguém). */
+export async function designarServo(_prev: DesignacaoState, formData: FormData): Promise<DesignacaoState> {
+  const funcao = String(formData.get("funcao") ?? "");
+  const pessoaId = String(formData.get("pessoa_id") ?? "");
+  if (!(funcao in DESIGNA_SERVO)) return { status: "erro", mensagem: "Função inválida." };
+  if (pessoaId !== "" && !UUID.test(pessoaId)) return { status: "erro", mensagem: "Pessoa inválida." };
+  const rotulo = ROTULO_FUNCAO_SERVO[funcao as FuncaoServo];
+
+  const ctx = await funcaoDaAcao([DESIGNA_SERVO[funcao as FuncaoServo]]);
+  if (!ctx) return { status: "erro", mensagem: `Você não designa o ${rotulo.toLowerCase()}.` };
+
+  const { error } = await ctx.supabase.rpc("designar_servo", {
+    congregacao: ctx.pessoa.congregacao_id,
+    funcao_servo: funcao,
+    alvo: pessoaId === "" ? null : pessoaId,
+  });
+  if (error) {
+    console.error("Erro ao designar servo:", error);
+    return { status: "erro", mensagem: mensagemDoBanco(error, "Não foi possível designar."), valor: pessoaId };
+  }
+
+  refresh();
+  return { status: "sucesso", mensagem: pessoaId === "" ? `Ninguém designado como ${rotulo.toLowerCase()}.` : `${rotulo} salvo.` };
 }
 
 /** Superintendente de um grupo (vazio = nenhum). */

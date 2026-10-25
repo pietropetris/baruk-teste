@@ -37,7 +37,8 @@ export default function PrivacidadePage() {
         <Lista>
           <li>
             <strong>Cadastro:</strong> nome, sexo, datas de nascimento e de batismo, esperança, designação
-            (publicador, servo ministerial ou ancião), serviço de tempo integral, grupo de campo e funções no app.
+            (publicador, servo ministerial ou ancião), serviço de tempo integral, grupo de campo, funções no app
+            e designações como servo de contas, servo de publicações ou administrador da conta bancária.
           </li>
           <li>
             <strong>Relatórios mensais:</strong> participação no ministério, horas, horas de abono (LDC, só de
@@ -55,7 +56,9 @@ export default function PrivacidadePage() {
           </li>
           <li>
             <strong>Notificações</strong>, só se você ativar: o endereço de envio do seu aparelho e as suas
-            escolhas de avisos e horários.
+            escolhas de avisos e horários. Nos lembretes das funções (depósito, fechamento, auditoria e
+            inventário de publicações), também quando cada aviso saiu e se você o marcou como feito. Os valores
+            das contas e o inventário não passam pelo Baruk.
           </li>
           <li>
             <strong>Assistência às reuniões:</strong> apenas os totais de cada reunião, sem nomes.
