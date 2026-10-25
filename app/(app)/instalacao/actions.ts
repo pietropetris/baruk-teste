@@ -89,3 +89,31 @@ export async function definirCoordenador(_prev: InstalacaoState, formData: FormD
   }
   return { status: "sucesso", mensagem: `${nome} é o coordenador. Convite enviado para ${email}.` };
 }
+
+/** Responde um pedido de exclusão de dados (concluído ou recusado). */
+export async function responderExclusao(_prev: InstalacaoState, formData: FormData): Promise<InstalacaoState> {
+  const solicitacao = Number(formData.get("solicitacao") ?? "");
+  const situacao = String(formData.get("situacao") ?? "");
+  const resposta = String(formData.get("resposta") ?? "").trim();
+  const valores = { resposta };
+
+  if (!Number.isInteger(solicitacao) || solicitacao <= 0) return { status: "erro", mensagem: "Pedido inválido." };
+  if (situacao !== "concluida" && situacao !== "recusada") return { status: "erro", mensagem: "Escolha a resposta.", valores };
+  if (situacao === "recusada" && !resposta) {
+    return { status: "erro", mensagem: "Explique o motivo ao recusar.", valores };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("responder_solicitacao_exclusao", {
+    solicitacao,
+    nova_situacao: situacao,
+    texto_resposta: resposta || null,
+  });
+  if (error) {
+    console.error("Erro ao responder pedido de exclusão:", error);
+    return { status: "erro", mensagem: mensagemDoBanco(error, "Não foi possível responder o pedido."), valores };
+  }
+
+  refresh();
+  return { status: "sucesso", mensagem: "Resposta registrada." };
+}

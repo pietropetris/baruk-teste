@@ -33,8 +33,8 @@ aberto: [docs/roadmap.md](docs/roadmap.md).
   então não use `begin`/`commit` nas novas. `000_base.sql` é o estado completo
   até a 016 (cria um banco novo); as antigas 002–016 ficam em
   `supabase/migracoes-antigas/`, só como histórico. Após cada migração,
-  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **020**
-  (a próxima é a **021**).
+  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **021**
+  (a próxima é a **022**).
 - Páginas com dados do usuário: componente async dentro de `<Suspense>`
   (exigência do `cacheComponents`); `params`/`searchParams` são Promises.
   Hooks como `usePathname` também precisam de `<Suspense>`.
@@ -42,11 +42,19 @@ aberto: [docs/roadmap.md](docs/roadmap.md).
   valores enviados (o React 19 limpa o formulário após cada envio).
 - Commits só quando o usuário pedir; mensagem em português + linha
   `Co-Authored-By`.
+- **Liga/desliga**: preferências que valem na hora usam o interruptor
+  `_visao/interruptor.tsx` (estilo iPhone, trilho na primária), não caixa de marcação.
 - **Cores**: paleta própria em `app/globals.css` — `primaria-50…950` (verde;
   600 = #173D35) para botões, destaques e foco; `dourado` (#D8C39A, a pena do
   logo); `marfim` (#F5F0E5, fundo da página). Não use `indigo-*` nem outras
   cores do Tailwind no lugar da primária; cartões e campos continuam brancos.
   Os ícones do app (`scripts/icones/gerar.mjs`) usam as mesmas cores.
+- **Modo escuro** (Configurações → Aparência: Claro, Escuro ou Automático; escolha
+  no aparelho, `lib/tema.ts`): `<html data-tema="escuro">` troca as variáveis
+  da paleta em `app/globals.css` (neutros invertidos com tom verde, primária
+  600 continua fundo de botões e 700–950 viram textos claros, status em tons
+  suaves). Não use `dark:` nos componentes; use as classes de sempre. Cor nova
+  de status (ex.: `sky`) precisa entrar nesse bloco.
 
 ## Regras para código novo (instalações independentes)
 
@@ -80,7 +88,10 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
 
 ## Estrutura
 
-- `app/(app)/` — área logada (layout com menu):
+- `app/(app)/` — área logada. Menu: no desktop (`lg`), barra lateral fixa
+  (`barra-lateral.tsx`: Baruk, congregação e número no topo; áreas com
+  subitens expansíveis, que substituem as abas do topo; usuário,
+  Notificações e Sair na base). No celular e no tablet, cabeçalho e barras de abas:
   - `(meu)/` — área "Meu Relatório" do cabeçalho, com abas (barra inferior no
     celular, `_visao/abas-area.tsx`, a mesma do secretário): `horas/`
     "Registrar horas" (diário, só no aparelho; abre offline; é a página inicial
@@ -93,6 +104,8 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   - `registros/` — Registros de Publicador para coordenador, SS, SG e o
     próprio publicador (o secretário usa a aba dele).
   - `grupo/` — "Meu Grupo" (superintendente de grupo).
+  - `configuracoes/` — Configurações: Aparência (tema, no aparelho),
+    Notificações e Privacidade (links para os textos e `exclusao/`, o pedido de exclusão).
   - `_administracao/` — seção Administração (funções, SGs, histórico), no fim
     de Pessoas da Congregação (botão "Administração" no topo rola até ela).
   - `administracao/` — a mesma seção para o coordenador que **não** é
@@ -103,6 +116,10 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
     `_visao/captura-voz.tsx` é a captura de voz comum aos microfones.
   - `_assistente/` — assistente de voz (microfone flutuante, no layout).
 - `app/login`, `app/auth/confirmar` (link de convite), `app/definir-senha`.
+- `app/privacidade` ("Como o Baruk usa seus dados") e `app/termos` (versão
+  preliminar): páginas públicas, sem login (`ROTAS_PUBLICAS` em
+  `lib/supabase/proxy.ts`), com link no login. **Ao mudar o que o app guarda,
+  mostra ou envia a serviços externos, atualize `/privacidade` e a data dela.**
 - `lib/` — `permissoes.ts` (regras de acesso), `acesso.ts` (logins: situação e
   convite, com a chave secreta), `pessoa.ts` (pessoa logada),
   `mes.ts` (meses e ano de serviço), `registro.ts` (metas do PR e métricas),
@@ -150,6 +167,10 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   `estudos`, `participou_ministerio`, `observacoes` (do publicador).
 - `observacoes_registro` — observação **do secretário** por pessoa e mês.
 - `administradores` — logins de administrador da instalação (entram por SQL).
+- `solicitacoes_exclusao` — pedidos de exclusão de dados (migração 021): a
+  pessoa pede em Configurações (`solicitar_exclusao`; nome, e-mail e
+  congregação copiados pelo banco; um pendente por login) e o administrador
+  da instalação responde em `/instalacao` (concluído ou recusado, com texto).
 - `historico_funcoes` — cada designação ou saída de secretário, coordenador,
   SS e SG (quem, quando, por quem); preenchido por triggers.
 - Login de uma pessoa: convite por e-mail (`inviteUserByEmail`), a pessoa
@@ -307,7 +328,8 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
 
 ## Notificações
 
-- **Opcionais e por escolha da pessoa** (página `/notificacoes`, sino no menu):
+- **Opcionais e por escolha da pessoa** (card Notificações em Configurações,
+  `configuracoes/_notificacoes/`; `/notificacoes` redireciona para lá):
   "Neste aparelho" (Web Push, em cada aparelho) e "por e-mail" (e-mail do
   login). Desligadas até a pessoa ativar; quem não tem login não recebe.
   Canais só aparecem se configurados (`lib/notificacoes/config.ts`,

@@ -60,6 +60,8 @@ export type Correio = ReturnType<typeof criarCorreio>;
 const escapar = (t: string) =>
   t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+const RODAPE_LEMBRETE = "Você recebe este lembrete porque o ativou em Notificações, no Baruk.";
+
 /** E-mail simples: o texto do aviso e um botão para abrir o Baruk. */
 export async function enviarEmail(
   correio: Correio,
@@ -67,6 +69,8 @@ export async function enviarEmail(
   para: string,
   aviso: Aviso,
   origem: string,
+  /** Por que a pessoa recebe o e-mail (padrão: lembrete ativado em Notificações). */
+  rodape: string = RODAPE_LEMBRETE,
 ): Promise<boolean> {
   const link = new URL(aviso.caminho, origem).toString();
   try {
@@ -74,11 +78,11 @@ export async function enviarEmail(
       from: config.remetente,
       to: para,
       subject: aviso.titulo,
-      text: `${aviso.texto}\n\nAbrir o Baruk: ${link}\n\nVocê recebe este lembrete porque o ativou em Notificações, no Baruk.`,
+      text: `${aviso.texto}\n\nAbrir o Baruk: ${link}\n\n${rodape}`,
       html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1e293b;max-width:480px">
 <p>${escapar(aviso.texto)}</p>
 <p><a href="${escapar(link)}" style="display:inline-block;background:#173d35;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none">Abrir o Baruk</a></p>
-<p style="font-size:12px;color:#64748b">Você recebe este lembrete porque o ativou em Notificações, no Baruk.</p>
+<p style="font-size:12px;color:#64748b">${escapar(rodape)}</p>
 </div>`,
     });
     return true;

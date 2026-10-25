@@ -69,7 +69,7 @@ export const DESTINOS: Destino[] = [
     rotulo: "Notificações",
     descricao: "lembretes e notificações (ativar, desativar, horário)",
     papeis: ["publicador"],
-    href: fixo("/notificacoes"),
+    href: fixo("/configuracoes#notificacoes"),
     requerNotificacoes: true,
   },
   {

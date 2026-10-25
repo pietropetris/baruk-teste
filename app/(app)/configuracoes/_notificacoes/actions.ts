@@ -71,7 +71,7 @@ export async function testarNotificacao(endpoint: string): Promise<Resultado> {
   const r = await enviarPush(config, data, {
     titulo: "Notificações ativadas",
     texto: "Pronto! Você vai receber os lembretes do relatório neste aparelho.",
-    caminho: "/notificacoes",
+    caminho: "/configuracoes",
   });
   return r === "ok" ? { ok: true } : falha("A notificação de teste não foi entregue. Tente ativar de novo.");
 }

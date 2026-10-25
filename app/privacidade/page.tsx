@@ -1,0 +1,177 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Documento, Lista, Secao } from "../_documentos/documento";
+
+export const metadata: Metadata = { title: "Como o Baruk usa seus dados" };
+
+// Política de privacidade. Ao mudar o que o app guarda ou envia, atualize o
+// texto e a data abaixo.
+const ULTIMA_ALTERACAO = "25/10/2026";
+
+export default function PrivacidadePage() {
+  return (
+    <Documento titulo="Como o Baruk usa seus dados" ultimaAlteracao={ULTIMA_ALTERACAO}>
+      <p>
+        O Baruk é um aplicativo gratuito e independente, sem vínculo oficial com a organização das Testemunhas
+        de Jeová, usado pela sua congregação para organizar os relatórios de serviço de campo e outros
+        registros congregacionais. Este texto explica, em linguagem simples, quais dados o app guarda, quem
+        pode vê-los e como pedir a exclusão.
+      </p>
+
+      <Secao titulo="1. Quem é responsável pelos dados">
+        <Lista>
+          <li>
+            A <strong>congregação</strong> decide quais dados registrar e é a responsável por eles (a
+            controladora, nos termos da Lei Geral de Proteção de Dados, Lei 13.709/2018). Cada congregação usa
+            uma instalação do Baruk em contas de hospedagem escolhidas por ela.
+          </li>
+          <li>
+            O <strong>administrador da instalação</strong> mantém o app funcionando. Ele não tem acesso, pelo
+            app, aos relatórios, registros ou contatos das congregações.
+          </li>
+          <li>Os desenvolvedores do Baruk não recebem nem guardam dados de nenhuma congregação.</li>
+        </Lista>
+      </Secao>
+
+      <Secao titulo="2. Quais dados são guardados">
+        <Lista>
+          <li>
+            <strong>Cadastro:</strong> nome, sexo, datas de nascimento e de batismo, esperança, designação
+            (publicador, servo ministerial ou ancião), serviço de tempo integral, grupo de campo e funções no app.
+          </li>
+          <li>
+            <strong>Relatórios mensais:</strong> participação no ministério, horas, horas de abono (LDC, só de
+            pioneiros regulares), estudos bíblicos e as observações que você escrever.
+          </li>
+          <li>
+            <strong>Observações do secretário</strong> no seu Registro de Publicador.
+          </li>
+          <li>
+            <strong>Contatos</strong>, se a congregação os registrar: telefone, endereço e contato de emergência.
+          </li>
+          <li>
+            <strong>Login:</strong> seu e-mail e a data do último acesso. A senha é guardada de forma cifrada pelo
+            serviço de autenticação; ninguém da congregação consegue vê-la.
+          </li>
+          <li>
+            <strong>Notificações</strong>, só se você ativar: o endereço de envio do seu aparelho e as suas
+            escolhas de avisos e horários.
+          </li>
+          <li>
+            <strong>Assistência às reuniões:</strong> apenas os totais de cada reunião, sem nomes.
+          </li>
+          <li>Os pedidos de exclusão de dados feitos pelo app.</li>
+        </Lista>
+      </Secao>
+
+      <Secao titulo="3. O que fica só no seu aparelho">
+        <Lista>
+          <li>
+            O diário de <strong>Registrar horas</strong>: não vai para o servidor e nem o secretário o vê. Se os
+            dados do navegador forem apagados, ele também é; use “Exportar” no menu da tela para guardar uma cópia.
+          </li>
+          <li>A escolha de tema (claro ou escuro) e algumas preferências de exibição.</li>
+          <li>Uma cópia da tela Registrar horas, para abrir sem internet.</li>
+        </Lista>
+      </Secao>
+
+      <Secao titulo="4. Quem pode ver o quê">
+        <Lista>
+          <li>Você: o seu relatório e o seu registro.</li>
+          <li>O superintendente do seu grupo: os relatórios e registros do grupo.</li>
+          <li>
+            A comissão de serviço (coordenador, secretário e superintendente de serviço): os registros da
+            congregação.
+          </li>
+          <li>O secretário: todos os dados da congregação. Só ele vê os contatos.</li>
+          <li>As observações do secretário não aparecem para o próprio publicador.</li>
+        </Lista>
+        <p>Essas regras são garantidas no próprio banco de dados, e não apenas nas telas.</p>
+      </Secao>
+
+      <Secao titulo="5. Para que os dados são usados">
+        <p>
+          Apenas para a organização da congregação: relatórios mensais, Registro de Publicador (S-21),
+          assistência às reuniões (S-88), contatos e lembretes. Não há publicidade, venda de dados nem
+          compartilhamento com terceiros para outros fins.
+        </p>
+      </Secao>
+
+      <Secao titulo="6. Serviços externos">
+        <Lista>
+          <li>
+            <strong>Hospedagem:</strong> o banco de dados e o app ficam em provedores contratados pela instalação
+            (por exemplo, Supabase e Vercel).
+          </li>
+          <li>
+            <strong>Inteligência artificial</strong> (opcional, só se a instalação configurar): ao usar “Falar o
+            relatório”, o assistente de voz ou “Ler foto da folha”, o texto da sua fala, ou a foto da folha de
+            assistência (que não tem nomes), é enviado ao provedor de IA escolhido pela instalação (por exemplo,
+            Anthropic, OpenAI ou Google) para ser interpretado. A foto não é guardada no Baruk. Um pedido ao
+            assistente pode conter nomes que você falar.
+          </li>
+          <li>
+            <strong>Reconhecimento de fala:</strong> a transcrição da voz é feita pelo navegador, que pode usar o
+            serviço da própria empresa (Google no Chrome, Apple no Safari).
+          </li>
+          <li>
+            <strong>Notificações e e-mails:</strong> os avisos passam pelo serviço de envio do navegador (Google,
+            Apple ou Mozilla) ou pelo e-mail configurado pela instalação, que também envia os convites. O texto
+            dos avisos é mínimo e não leva dados de outras pessoas.
+          </li>
+        </Lista>
+      </Secao>
+
+      <Secao titulo="7. Por quanto tempo">
+        <Lista>
+          <li>
+            Relatórios e registros fazem parte dos registros da congregação e são mantidos enquanto ela precisar
+            deles. O app não exclui relatórios automaticamente.
+          </li>
+          <li>
+            Se você se mudar, o secretário pode desativar o seu cadastro ou transferir o seu registro para a
+            nova congregação.
+          </li>
+          <li>
+            A instalação pode manter cópias de segurança. No modelo do Baruk, elas são diárias, cifradas e
+            guardadas por 30 dias.
+          </li>
+        </Lista>
+      </Secao>
+
+      <Secao titulo="8. Seus direitos">
+        <p>
+          Pela LGPD, você pode pedir a confirmação e o acesso aos seus dados, a correção do que estiver errado e
+          a exclusão. Para corrigir algo, fale com o secretário. Para pedir a exclusão, use{" "}
+          <Link href="/configuracoes/exclusao" className="font-medium text-primaria-600 hover:underline">
+            Solicitar exclusão dos meus dados
+          </Link>{" "}
+          (em Configurações → Privacidade) ou fale com o secretário.
+        </p>
+        <p>
+          O pedido é analisado pela congregação. Dados que ela precise manter nos registros congregacionais
+          podem ser mantidos, e você é informado da resposta.
+        </p>
+      </Secao>
+
+      <Secao titulo="9. Segurança">
+        <p>
+          A conexão é cifrada (HTTPS), cada pessoa entra com o próprio login e as permissões de acesso ficam no
+          banco de dados. Mesmo assim, nenhum sistema é totalmente imune a falhas: mantenha sua senha em sigilo e
+          avise o secretário se perceber algo estranho.
+        </p>
+      </Secao>
+
+      <Secao titulo="10. Mudanças neste texto">
+        <p>
+          Quando o app passar a usar os dados de outra forma, este texto é atualizado e a data no topo muda. Veja
+          também os{" "}
+          <Link href="/termos" className="font-medium text-primaria-600 hover:underline">
+            Termos de uso
+          </Link>
+          .
+        </p>
+      </Secao>
+    </Documento>
+  );
+}

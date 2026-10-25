@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { CircleAlert } from "lucide-react";
 import { LogoPena } from "@/app/logo-pena";
 import { LoginForm } from "./login-form";
@@ -27,6 +28,16 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <LoginForm />
         </div>
+
+        <p className="mt-6 text-center text-xs text-slate-500">
+          <Link href="/privacidade" className="hover:text-slate-800 hover:underline">
+            Como o Baruk usa seus dados
+          </Link>
+          {" · "}
+          <Link href="/termos" className="hover:text-slate-800 hover:underline">
+            Termos de uso
+          </Link>
+        </p>
       </div>
     </main>
   );

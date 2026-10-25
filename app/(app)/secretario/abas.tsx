@@ -16,6 +16,9 @@ const SECUNDARIAS: Aba[] = [
   { href: "/secretario/grupos", rotulo: "Grupos", icone: Network },
 ];
 
+/** Todas as abas, na ordem (subitens da barra lateral no desktop). */
+export const ABAS_SECRETARIO: Aba[] = [...PRINCIPAIS, ...SECUNDARIAS];
+
 /** Abas da área do secretário, com a aba atual destacada. */
 export function AbasSecretario() {
   return <Abas pathname={usePathname()} />;

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, BellOff, CircleAlert, CircleCheck, LoaderCircle, Mail, Send, Smartphone } from "lucide-react";
+import { BellOff, CircleAlert, CircleCheck, LoaderCircle, Mail, Send, Smartphone } from "lucide-react";
+import { Interruptor } from "../../_visao/interruptor";
 import { AVISOS, HORAS, type ChaveAviso, type EscolhaAviso, type EscolhasAvisos } from "@/lib/notificacoes/avisos";
 import { removerInscricao, salvarEscolhas, salvarInscricao, salvarPreferenciaEmail, testarNotificacao } from "./actions";
 import { registrarServiceWorker } from "@/lib/service-worker";
@@ -180,35 +181,108 @@ export function GerenciarNotificacoes({
     }
   }
 
+  // Um card só, dentro de Configurações: onde receber (aparelho e e-mail) e
+  // o que receber (cada aviso com o seu horário).
   return (
-    <div className="space-y-5">
-      <section className="card overflow-hidden">
-        <div className="border-b border-slate-100 px-5 py-4 sm:px-6">
-          <p className="font-medium text-slate-900">O que você recebe</p>
+    <section id="notificacoes" className="card scroll-mt-20 overflow-hidden">
+      <div className="px-5 pt-5 sm:px-6">
+        <h2 className="font-semibold">Notificações</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Lembretes do relatório mensal. Você escolhe se quer receber e onde.
+        </p>
+      </div>
+
+      <div className="mt-4 divide-y divide-slate-100 border-t border-slate-100">
+        {chavePublica && (
+          <div className="space-y-3 px-5 py-4 sm:px-6">
+            <div className="flex items-start gap-3">
+              <Smartphone className="mt-0.5 size-5 shrink-0 text-primaria-600" />
+              <div className="min-w-0 flex-1 text-sm">
+                <p className="font-medium text-slate-900">Neste aparelho</p>
+                <p className="text-slate-500">
+                  No celular ou computador, mesmo com o Baruk fechado. Ative em cada aparelho que você usa.
+                </p>
+              </div>
+              {(estado === "inativo" || estado === "ativo") &&
+                (ocupado ? (
+                  <LoaderCircle className="mt-1 size-5 shrink-0 animate-spin text-slate-400" />
+                ) : (
+                  <Interruptor
+                    ligado={estado === "ativo"}
+                    aoMudar={(ligar) => (ligar ? ativar() : desativar())}
+                    rotulo="Notificações neste aparelho"
+                  />
+                ))}
+            </div>
+
+            {estado === "carregando" && <div className="skeleton h-6 w-48" />}
+            {estado === "sem-suporte" && (
+              <p className="text-sm text-slate-600">
+                Este navegador não recebe notificações. No celular, use o Chrome (Android) ou o Baruk
+                instalado na tela de início (iPhone).
+              </p>
+            )}
+            {estado === "iphone-instalar" && (
+              <p className="text-sm text-slate-600">
+                No iPhone, as notificações só funcionam com o Baruk instalado: toque em Compartilhar →
+                &ldquo;Adicionar à Tela de Início&rdquo;, abra o Baruk pelo ícone e volte a esta página.
+              </p>
+            )}
+            {estado === "bloqueado" && (
+              <p className="flex items-start gap-2 text-sm text-amber-800">
+                <BellOff className="mt-0.5 size-4 shrink-0" />
+                As notificações estão bloqueadas para o Baruk neste navegador. Libere nas configurações
+                do site (ícone ao lado do endereço) e recarregue a página.
+              </p>
+            )}
+            {estado === "ativo" && (
+              <div className="space-y-2 pl-8">
+                <button type="button" onClick={testar} disabled={ocupado} className="btn-secondary px-3 py-1.5 text-xs">
+                  <Send className="size-3.5" />
+                  Enviar teste
+                </button>
+                <p className="text-xs text-slate-500">
+                  Chegou sem som? O som e a vibração são escolhidos no celular. No Android:
+                  Configurações → Apps → Chrome (ou Baruk) → Notificações → o site do Baruk → Padrão.
+                  No iPhone: Ajustes → Notificações → Baruk.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {emailDisponivel && (
+          <div className="flex items-start gap-3 px-5 py-4 text-sm sm:px-6">
+            <Mail className="mt-0.5 size-5 shrink-0 text-primaria-600" />
+            <label htmlFor="notificacoes-email" className="min-w-0 flex-1 cursor-pointer">
+              <span className="block font-medium text-slate-900">Por e-mail</span>
+              <span className="block text-slate-500">
+                {emailLogin ? `Enviados para ${emailLogin}.` : "Enviados para o e-mail do seu login."}
+              </span>
+            </label>
+            <Interruptor id="notificacoes-email" ligado={emailAtivo} aoMudar={alternarEmail} />
+          </div>
+        )}
+
+        <div className="bg-slate-50/60 px-5 py-3 sm:px-6">
+          <p className="text-sm font-medium text-slate-900">O que você recebe</p>
           <p className="text-xs text-slate-500">
-            Escolha os avisos e o horário de cada um (horário de Brasília). Quem já enviou o
-            relatório não recebe nada.
+            Escolha os avisos e o horário de cada um (horário de Brasília). Quem já enviou o relatório não
+            recebe nada.
           </p>
         </div>
-        <ul className="divide-y divide-slate-100">
-          {AVISOS.filter((a) => !a.secretario || secretario).map((a) => {
-            const e = escolhas[a.chave];
-            return (
-              <li key={a.chave} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 sm:px-6">
-                <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={e.ativo}
-                    onChange={(ev) => alterarEscolha(a.chave, { ativo: ev.target.checked })}
-                    className="mt-0.5 size-4 shrink-0 accent-primaria-600"
-                  />
-                  <span>
-                    <span className={`block font-medium ${e.ativo ? "text-slate-900" : "text-slate-500"}`}>
-                      {a.rotulo}
-                    </span>
-                    <span className="block text-slate-500">{a.descricao}</span>
-                  </span>
-                </label>
+        {AVISOS.filter((a) => !a.secretario || secretario).map((a) => {
+          const e = escolhas[a.chave];
+          const id = `aviso-${a.chave}`;
+          return (
+            <div key={a.chave} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 sm:px-6">
+              <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer text-sm">
+                <span className={`block font-medium ${e.ativo ? "text-slate-900" : "text-slate-500"}`}>
+                  {a.rotulo}
+                </span>
+                <span className="block text-slate-500">{a.descricao}</span>
+              </label>
+              <div className="flex items-center gap-3">
                 <label className="flex items-center gap-2 text-sm text-slate-600">
                   às
                   <select
@@ -225,108 +299,22 @@ export function GerenciarNotificacoes({
                     ))}
                   </select>
                 </label>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      {chavePublica && (
-        <section className="card space-y-4 p-5 sm:p-6">
-          <div className="flex items-start gap-3">
-            <Smartphone className="mt-0.5 size-5 shrink-0 text-primaria-600" />
-            <div className="text-sm">
-              <p className="font-medium text-slate-900">Neste aparelho</p>
-              <p className="text-slate-500">
-                Notificação no celular ou computador, mesmo com o Baruk fechado. Ative em cada aparelho
-                que você usa.
-              </p>
+                <Interruptor id={id} ligado={e.ativo} aoMudar={(ativo) => alterarEscolha(a.chave, { ativo })} />
+              </div>
             </div>
-          </div>
-
-          {estado === "carregando" && <div className="skeleton h-10 w-48" />}
-          {estado === "sem-suporte" && (
-            <p className="text-sm text-slate-600">
-              Este navegador não recebe notificações. No celular, use o Chrome (Android) ou o Baruk
-              instalado na tela de início (iPhone).
-            </p>
-          )}
-          {estado === "iphone-instalar" && (
-            <p className="text-sm text-slate-600">
-              No iPhone, as notificações só funcionam com o Baruk instalado: toque em Compartilhar →
-              &ldquo;Adicionar à Tela de Início&rdquo;, abra o Baruk pelo ícone e volte a esta página.
-            </p>
-          )}
-          {estado === "bloqueado" && (
-            <p className="flex items-start gap-2 text-sm text-amber-800">
-              <BellOff className="mt-0.5 size-4 shrink-0" />
-              As notificações estão bloqueadas para o Baruk neste navegador. Libere nas configurações
-              do site (ícone ao lado do endereço) e recarregue a página.
-            </p>
-          )}
-          {estado === "inativo" && (
-            <button type="button" onClick={ativar} disabled={ocupado} className="btn-primary">
-              {ocupado ? <LoaderCircle className="size-4 animate-spin" /> : <Bell className="size-4" />}
-              Ativar neste aparelho
-            </button>
-          )}
-          {estado === "ativo" && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="flex items-center gap-1.5 text-sm font-medium text-emerald-700">
-                <CircleCheck className="size-4" />
-                Ativado neste aparelho
-              </span>
-              <button type="button" onClick={testar} disabled={ocupado} className="btn-secondary py-2">
-                <Send className="size-4" />
-                Enviar teste
-              </button>
-              <button type="button" onClick={desativar} disabled={ocupado} className="btn-secondary py-2">
-                <BellOff className="size-4" />
-                Desativar
-              </button>
-            </div>
-          )}
-          {estado === "ativo" && (
-            <p className="text-xs text-slate-500">
-              Chegou sem som? O som e a vibração são escolhidos no celular. No Android:
-              Configurações → Apps → Chrome (ou Baruk) → Notificações → o site do Baruk → Padrão.
-              No iPhone: Ajustes → Notificações → Baruk.
-            </p>
-          )}
-        </section>
-      )}
-
-      {emailDisponivel && (
-        <section className="card p-5 sm:p-6">
-          <label className="flex cursor-pointer items-start gap-3 text-sm">
-            <input
-              type="checkbox"
-              checked={emailAtivo}
-              onChange={(e) => alternarEmail(e.target.checked)}
-              className="mt-1 size-4 accent-primaria-600"
-            />
-            <span>
-              <span className="flex items-center gap-2 font-medium text-slate-900">
-                <Mail className="size-4 text-primaria-600" />
-                Receber os lembretes por e-mail
-              </span>
-              <span className="block text-slate-500">
-                {emailLogin ? `Enviados para ${emailLogin}.` : "Enviados para o e-mail do seu login."}
-              </span>
-            </span>
-          </label>
-        </section>
-      )}
+          );
+        })}
+      </div>
 
       {aviso && (
         <p
           role={aviso.tipo === "erro" ? "alert" : "status"}
-          className={`flex items-center gap-2 text-sm ${aviso.tipo === "erro" ? "text-red-700" : "text-emerald-700"}`}
+          className={`flex items-center gap-2 border-t border-slate-100 px-5 py-3 text-sm sm:px-6 ${aviso.tipo === "erro" ? "text-red-700" : "text-emerald-700"}`}
         >
           {aviso.tipo === "erro" ? <CircleAlert className="size-4 shrink-0" /> : <CircleCheck className="size-4 shrink-0" />}
           {aviso.texto}
         </p>
       )}
-    </div>
+    </section>
   );
 }

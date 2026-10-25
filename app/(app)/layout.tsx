@@ -1,20 +1,24 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Bell, BookUser, ClipboardPen, Server, ShieldCheck, Users, UsersRound } from "lucide-react";
+import { BookUser, ClipboardPen, Server, Settings, ShieldCheck, Users, UsersRound } from "lucide-react";
 import { LogoPena } from "@/app/logo-pena";
 import { NavLink } from "./nav-link";
 import { BotaoSair, RegistrarServiceWorker } from "./service-worker";
 import { sair } from "@/app/auth/actions";
 import { getPessoa } from "@/lib/pessoa";
-import { canaisNotificacao } from "@/lib/notificacoes/config";
 import { getAcessos } from "@/lib/permissoes";
 import { assistenteDisponivel } from "@/lib/ia/comandos";
 import { Assistente } from "./_assistente/assistente";
+import { BarraLateral } from "./barra-lateral";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/80 backdrop-blur">
+      {/* Desktop ("lg"): barra lateral fixa; no celular e no tablet, o cabeçalho. */}
+      <Suspense fallback={<div className="fixed inset-y-0 left-0 hidden w-64 border-r border-slate-200 bg-white lg:block" />}>
+        <MenuLateral />
+      </Suspense>
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/80 backdrop-blur lg:hidden">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link href="/" className="flex min-w-0 items-center gap-2 font-semibold">
             <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primaria-600 text-dourado">
@@ -34,16 +38,39 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       {/* Com o assistente de voz, espaço embaixo para o botão flutuante não cobrir o fim da página. */}
-      <main
-        className={`mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10 ${assistenteDisponivel() ? "pb-24 sm:pb-24" : ""}`}
-      >
-        {children}
-      </main>
+      <div className="flex flex-1 flex-col lg:pl-64">
+        <main
+          className={`mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10 ${assistenteDisponivel() ? "pb-24 sm:pb-24" : ""}`}
+        >
+          {children}
+        </main>
+      </div>
       <Suspense>
         <Assistente />
       </Suspense>
       <RegistrarServiceWorker />
     </>
+  );
+}
+
+async function MenuLateral() {
+  const { pessoa } = await getPessoa();
+  const acessos = await getAcessos();
+  const congregacao = pessoa?.congregacao;
+
+  return (
+    <BarraLateral
+      menu={{
+        congregacao: congregacao ? { nome: congregacao.nome, numero: congregacao.id } : null,
+        usuario: pessoa?.nome ?? (acessos.adminInstalacao ? "Administrador" : "Sem cadastro"),
+        temCadastro: Boolean(pessoa),
+        secretario: acessos.secretario,
+        administracao: acessos.coordenador && !acessos.secretario,
+        adminInstalacao: acessos.adminInstalacao,
+        superintendente: acessos.superintendente,
+        registros: acessos.registros,
+      }}
+    />
   );
 }
 
@@ -59,7 +86,6 @@ async function NomeCongregacao() {
 async function MenuUsuario() {
   const { pessoa } = await getPessoa();
   const { secretario, coordenador, adminInstalacao, superintendente, registros } = await getAcessos();
-  const canais = canaisNotificacao();
 
   // No celular os itens mostram só o ícone (o nome fica para leitores de tela
   // e na dica ao passar o mouse); a partir de "sm" aparece o nome.
@@ -104,12 +130,10 @@ async function MenuUsuario() {
           <span className="sr-only">Instalação</span>
         </NavLink>
       )}
-      {pessoa && (canais.push || canais.email) && (
-        <NavLink href="/notificacoes" title="Notificações">
-          <Bell className="size-4" />
-          <span className="sr-only">Notificações</span>
-        </NavLink>
-      )}
+      <NavLink href="/configuracoes" title="Configurações">
+        <Settings className="size-4" />
+        <span className="sr-only">Configurações</span>
+      </NavLink>
       <span className="hidden max-w-40 truncate px-2 text-slate-500 lg:inline">
         {pessoa?.nome ?? (adminInstalacao ? "Administrador" : (
           <span className="text-amber-600" title="Este login não está ligado a um cadastro ativo">

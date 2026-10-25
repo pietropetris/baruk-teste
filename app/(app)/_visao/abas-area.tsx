@@ -35,12 +35,12 @@ export function AbasArea({
 }
 
 /**
- * Abas no topo. A linha inferior é uma sombra interna (não borda) para não
- * gerar rolagem vertical.
+ * Abas no topo (de "sm" até "lg"; no desktop elas ficam na barra lateral).
+ * A linha inferior é uma sombra interna (não borda) para não gerar rolagem vertical.
  */
 function AbasTopo({ rotulo, abas, pathname }: { rotulo: string; abas: Aba[]; pathname: string | null }) {
   return (
-    <nav aria-label={rotulo} className="hidden justify-center gap-1 shadow-[inset_0_-1px_0_var(--color-slate-200)] sm:flex">
+    <nav aria-label={rotulo} className="hidden justify-center gap-1 shadow-[inset_0_-1px_0_var(--color-slate-200)] sm:flex lg:hidden">
       {abas.map((a) => {
         const atual = ativa(pathname, a);
         const Icone = a.icone;

@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // /api/notificacoes: chamada pelo pg_cron, protegida pelo próprio segredo.
-const ROTAS_PUBLICAS = ["/login", "/auth/confirmar", "/api/notificacoes"];
+// /privacidade e /termos: qualquer pessoa pode ler antes de entrar.
+const ROTAS_PUBLICAS = ["/login", "/auth/confirmar", "/api/notificacoes", "/privacidade", "/termos"];
 
 // Renova o token de sessão a cada requisição e redireciona quem não está logado.
 export async function updateSession(request: NextRequest) {

@@ -63,6 +63,10 @@ princípios do projeto: [decisoes.md](decisoes.md).
   cria congregações e define o coordenador; o coordenador designa secretário,
   SS e SGs e convida pessoas; acúmulo de funções com confirmação; histórico
   das designações (24/10/2026).
+- Barra lateral no desktop; Configurações com modo escuro (claro, escuro ou
+  automático) e Privacidade: "Como o Baruk usa seus dados", Termos de uso
+  (preliminar) e pedido de exclusão de dados ao administrador da instalação
+  (migração 021) (25/10/2026).
 
 ## Próximos passos
 
