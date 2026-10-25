@@ -59,6 +59,10 @@ princípios do projeto: [decisoes.md](decisoes.md).
   telas, registra horas no diário, abre Meu relatório preenchido e Reuniões
   com a semana preenchida, exporta S-21 e S-88, abre ficha ou registro de
   uma pessoa (20/10/2026).
+- Administração em dois níveis (migração 020): administrador da instalação
+  cria congregações e define o coordenador; o coordenador designa secretário,
+  SS e SGs e convida pessoas; acúmulo de funções com confirmação; histórico
+  das designações (24/10/2026).
 
 ## Próximos passos
 
@@ -107,8 +111,9 @@ princípios do projeto: [decisoes.md](decisoes.md).
       gratuitos.
 - [ ] **Relatórios permanentes no banco** — remover a policy `relatorios_delete`
       (o app já não oferece excluir).
-- [ ] **Painel de administrador** — o coordenador define secretário, SS e outras
-      funções (hoje via SQL; ver `definir_secretario()` na migração 008).
+- [ ] **Administração, próximos passos**: assistente de voz com os destinos
+      Administração e Instalação; remover o administrador da instalação pelo
+      app (hoje só por SQL); decidir se o SG continua também com o secretário.
 - [ ] **Habilitações na congregação** — discursante (local/externo), leitor,
       presidente, indicador etc.: tabela própria, separada de `funcoes`
       (funções = privilégios no app; habilitações = designações possíveis).

@@ -1,0 +1,91 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { enviarConvite } from "@/lib/acesso";
+import { mensagemDoBanco } from "@/lib/permissoes";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+// Administrador da instalação: cria congregações e define o coordenador.
+// As funções do banco (migração 020) conferem que quem chama é administrador.
+
+export type InstalacaoState = {
+  status: "idle" | "sucesso" | "erro" | "confirmar";
+  mensagem?: string;
+  /** Valores enviados, devolvidos em erro ou confirmação (o React limpa o formulário). */
+  valores?: Record<string, string>;
+};
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export async function criarCongregacao(_prev: InstalacaoState, formData: FormData): Promise<InstalacaoState> {
+  const numeroTexto = String(formData.get("numero") ?? "").trim();
+  const nome = String(formData.get("nome") ?? "").trim();
+  const valores = { numero: numeroTexto, nome };
+  const numero = Number(numeroTexto);
+  if (!/^\d{1,9}$/.test(numeroTexto) || numero <= 0) {
+    return { status: "erro", mensagem: "Informe o número oficial da congregação.", valores };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("criar_congregacao", { numero, nome_congregacao: nome });
+  if (error) {
+    console.error("Erro ao criar congregação:", error);
+    return { status: "erro", mensagem: mensagemDoBanco(error, "Não foi possível criar a congregação."), valores };
+  }
+
+  refresh();
+  return { status: "sucesso", mensagem: "Congregação criada. Agora defina o coordenador." };
+}
+
+/**
+ * Define o coordenador pelo nome (o banco usa o cadastro com esse nome ou
+ * cria um de ancião) e, com e-mail, convida quem ainda não tem acesso.
+ */
+export async function definirCoordenador(_prev: InstalacaoState, formData: FormData): Promise<InstalacaoState> {
+  const congregacao = Number(formData.get("congregacao") ?? "");
+  const nome = String(formData.get("nome") ?? "").trim().replace(/\s+/g, " ");
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const acumular = formData.get("acumular") === "1";
+  const valores = { nome, email };
+
+  if (!Number.isInteger(congregacao) || congregacao <= 0) return { status: "erro", mensagem: "Congregação inválida." };
+  if (email && !EMAIL.test(email)) return { status: "erro", mensagem: "Informe um e-mail válido.", valores };
+
+  const supabase = await createClient();
+  const { data: pessoaId, error } = await supabase.rpc("definir_coordenador", {
+    congregacao,
+    nome_pessoa: nome,
+    acumular,
+  });
+  if (error || typeof pessoaId !== "string") {
+    if (error?.code === "BK001") return { status: "confirmar", mensagem: error.message, valores };
+    console.error("Erro ao definir coordenador:", error);
+    return {
+      status: "erro",
+      mensagem: error ? mensagemDoBanco(error, "Não foi possível definir o coordenador.") : "Não foi possível definir o coordenador.",
+      valores,
+    };
+  }
+
+  // A função acima só funciona para o administrador: daqui em diante o
+  // cliente admin pode ser usado para o convite.
+  refresh();
+  const { data: pessoa } = await createAdminClient()
+    .from("pessoas")
+    .select("id, nome, usuario_id")
+    .eq("id", pessoaId)
+    .maybeSingle<{ id: string; nome: string; usuario_id: string | null }>();
+
+  if (pessoa?.usuario_id) {
+    return { status: "sucesso", mensagem: `${nome} é o coordenador. Ele já tem acesso ao app.` };
+  }
+  if (!email || !pessoa) {
+    return { status: "sucesso", mensagem: `${nome} é o coordenador. Informe o e-mail dele para enviar o convite.` };
+  }
+  const erroConvite = await enviarConvite(pessoa, email);
+  if (erroConvite) {
+    return { status: "erro", mensagem: `${nome} é o coordenador, mas o convite falhou: ${erroConvite}`, valores };
+  }
+  return { status: "sucesso", mensagem: `${nome} é o coordenador. Convite enviado para ${email}.` };
+}

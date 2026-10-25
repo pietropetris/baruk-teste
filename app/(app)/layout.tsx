@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Bell, BookUser, ClipboardPen, Users, UsersRound } from "lucide-react";
+import { Bell, BookUser, ClipboardPen, Server, ShieldCheck, Users, UsersRound } from "lucide-react";
 import { LogoPena } from "@/app/logo-pena";
 import { NavLink } from "./nav-link";
 import { BotaoSair, RegistrarServiceWorker } from "./service-worker";
@@ -58,7 +58,7 @@ async function NomeCongregacao() {
 
 async function MenuUsuario() {
   const { pessoa } = await getPessoa();
-  const { secretario, superintendente, registros } = await getAcessos();
+  const { secretario, coordenador, adminInstalacao, superintendente, registros } = await getAcessos();
   const canais = canaisNotificacao();
 
   // No celular os itens mostram só o ícone (o nome fica para leitores de tela
@@ -91,6 +91,18 @@ async function MenuUsuario() {
           <span className="sr-only sm:not-sr-only">Visão Congregacional</span>
         </NavLink>
       )}
+      {coordenador && (
+        <NavLink href="/administracao" title="Administração">
+          <ShieldCheck className="size-4" />
+          <span className="sr-only">Administração</span>
+        </NavLink>
+      )}
+      {adminInstalacao && (
+        <NavLink href="/instalacao" title="Instalação">
+          <Server className="size-4" />
+          <span className="sr-only">Instalação</span>
+        </NavLink>
+      )}
       {pessoa && (canais.push || canais.email) && (
         <NavLink href="/notificacoes" title="Notificações">
           <Bell className="size-4" />
@@ -98,11 +110,11 @@ async function MenuUsuario() {
         </NavLink>
       )}
       <span className="hidden max-w-40 truncate px-2 text-slate-500 lg:inline">
-        {pessoa?.nome ?? (
+        {pessoa?.nome ?? (adminInstalacao ? "Administrador" : (
           <span className="text-amber-600" title="Este login não está ligado a um cadastro ativo">
             Sem cadastro
           </span>
-        )}
+        ))}
       </span>
       <form action={sair}>
         <BotaoSair />

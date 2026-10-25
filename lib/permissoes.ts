@@ -2,7 +2,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { getPessoa } from "@/lib/pessoa";
 import { createClient } from "@/lib/supabase/server";
-import type { Grupo, Pessoa } from "@/lib/types";
+import type { Funcao, Grupo, Pessoa } from "@/lib/types";
 
 // Regras de acesso do app em um só lugar. Espelham as policies RLS
 // (secretario_da / supervisiona): a UI decide o que mostrar, o banco garante.
@@ -35,12 +35,33 @@ export const getGruposSupervisionados = cache(async (): Promise<Grupo[]> => {
   return data ?? [];
 });
 
+export function ehCoordenador(pessoa: Pessoa | null | undefined): boolean {
+  return Boolean(pessoa?.ativo && pessoa.funcoes.includes("coordenador"));
+}
+
+/**
+ * O login atual é administrador da instalação (tabela administradores,
+ * migração 020)? Não depende de ter cadastro numa congregação.
+ */
+export const ehAdminInstalacao = cache(async (): Promise<boolean> => {
+  const { supabase, userId } = await getPessoa();
+  const { data, error } = await supabase
+    .from("administradores")
+    .select("usuario_id")
+    .eq("usuario_id", userId)
+    .maybeSingle();
+  if (error) console.error("Erro ao conferir administrador:", error.code, error.message);
+  return Boolean(data);
+});
+
 export const getAcessos = cache(async () => {
   const { pessoa } = await getPessoa();
-  const grupos = await getGruposSupervisionados();
+  const [grupos, adminInstalacao] = await Promise.all([getGruposSupervisionados(), ehAdminInstalacao()]);
   const todos = veTodosRegistros(pessoa);
   return {
     secretario: ehSecretario(pessoa),
+    coordenador: ehCoordenador(pessoa),
+    adminInstalacao,
     superintendente: grupos.length > 0,
     /**
      * Registros de Publicador: "todos" (secretário, coordenador, SS), "grupo"
@@ -57,11 +78,25 @@ export async function exigirSecretario() {
   return { supabase, pessoa };
 }
 
+/** Para páginas do coordenador (Administração). */
+export async function exigirCoordenador() {
+  const { supabase, pessoa } = await getPessoa();
+  if (!pessoa || !ehCoordenador(pessoa)) redirect("/");
+  return { supabase, pessoa };
+}
+
+/** Para a página do administrador da instalação. */
+export async function exigirAdminInstalacao() {
+  const { supabase } = await getPessoa();
+  if (!(await ehAdminInstalacao())) redirect("/");
+  return { supabase };
+}
+
 /**
- * Para Server Actions do secretário: devolve o cliente e a pessoa logada,
- * ou null se não for secretário ativo. (O RLS garante o mesmo no banco.)
+ * Para Server Actions: devolve o cliente e a pessoa logada, ou null se ela
+ * não tiver cadastro ativo com uma das funções. (O RLS garante o mesmo no banco.)
  */
-export async function secretarioDaAcao() {
+export async function funcaoDaAcao(funcoes: Funcao[]) {
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims.sub;
@@ -74,8 +109,13 @@ export async function secretarioDaAcao() {
     .eq("ativo", true)
     .maybeSingle<Pick<Pessoa, "id" | "congregacao_id" | "funcoes" | "ativo">>();
 
-  if (!pessoa || !pessoa.funcoes.includes("secretario")) return null;
+  if (!pessoa || !pessoa.funcoes.some((f) => funcoes.includes(f))) return null;
   return { supabase, pessoa };
+}
+
+/** Para Server Actions do secretário (null se não for secretário ativo). */
+export async function secretarioDaAcao() {
+  return funcaoDaAcao(["secretario"]);
 }
 
 /** Mensagem legível para erros do banco (triggers usam RAISE EXCEPTION). */
@@ -89,11 +129,17 @@ export function mensagemDoBanco(
   }
   if (error.code === "23505") return "Já existe um registro com esses dados.";
   if (error.code === "42501") return "Você não tem permissão para esta alteração.";
+  // Pergunta antes de acumular funções (trocar_funcao, migração 020).
+  if (error.code === "BK001") return error.message;
   return padrao;
 }
 
 /** Para onde a página inicial encaminha o usuário. */
 export async function paginaInicial(): Promise<string> {
-  const { secretario } = await getAcessos();
-  return secretario ? "/secretario" : "/horas";
+  const { pessoa } = await getPessoa();
+  const { secretario, adminInstalacao } = await getAcessos();
+  if (secretario) return "/secretario";
+  // Administrador da instalação sem cadastro numa congregação.
+  if (!pessoa && adminInstalacao) return "/instalacao";
+  return "/horas";
 }

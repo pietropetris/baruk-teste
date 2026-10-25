@@ -33,8 +33,8 @@ aberto: [docs/roadmap.md](docs/roadmap.md).
   então não use `begin`/`commit` nas novas. `000_base.sql` é o estado completo
   até a 016 (cria um banco novo); as antigas 002–016 ficam em
   `supabase/migracoes-antigas/`, só como histórico. Após cada migração,
-  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **019**
-  (a próxima é a **020**).
+  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **020**
+  (a próxima é a **021**).
 - Páginas com dados do usuário: componente async dentro de `<Suspense>`
   (exigência do `cacheComponents`); `params`/`searchParams` são Promises.
   Hooks como `usePathname` também precisam de `<Suspense>`.
@@ -93,11 +93,14 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   - `registros/` — Registros de Publicador para coordenador, SS, SG e o
     próprio publicador (o secretário usa a aba dele).
   - `grupo/` — "Meu Grupo" (superintendente de grupo).
+  - `administracao/` — Administração do coordenador (abas Funções e Acessos).
+  - `instalacao/` — administrador da instalação (congregações e coordenadores).
   - `_visao/` e `_registros/` — componentes compartilhados (pastas privadas);
     `_visao/captura-voz.tsx` é a captura de voz comum aos microfones.
   - `_assistente/` — assistente de voz (microfone flutuante, no layout).
 - `app/login`, `app/auth/confirmar` (link de convite), `app/definir-senha`.
-- `lib/` — `permissoes.ts` (regras de acesso), `pessoa.ts` (pessoa logada),
+- `lib/` — `permissoes.ts` (regras de acesso), `acesso.ts` (logins: situação e
+  convite, com a chave secreta), `pessoa.ts` (pessoa logada),
   `mes.ts` (meses e ano de serviço), `registro.ts` (metas do PR e métricas),
   `abono.ts` (LDC), `types.ts`, `s21/` (modelo PDF + gerador),
   `exportacao/` (dados comuns, CSV e JSON das exportações), `contatos/`
@@ -125,8 +128,8 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
 - `pessoas` — toda pessoa da congregação, **com ou sem login**
   (`usuario_id` opcional → `auth.users`). `designacao` (publicador/servo/ancião),
   `pioneiro_regular` | `pioneiro_especial` | `missionario_campo` (excludentes),
-  `funcoes` (secretario, coordenador, superintendente_servico — **só o
-  administrador define**, via SQL), dados do S-21 (sexo, esperança, datas),
+  `funcoes` (secretario, coordenador, superintendente_servico — só mudam pelas
+  funções da Administração, ver abaixo), dados do S-21 (sexo, esperança, datas),
   `ativo` (false = **cadastro desativado**, ex.: mudou-se).
 - `contatos` — telefone, endereço (com `endereco_atualizado_em`, preenchido
   pelo banco) e contato de emergência; um por pessoa, **só o secretário** lê e
@@ -142,6 +145,9 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   missionario_campo), `horas` (de campo), `horas_abono` (LDC, só PR),
   `estudos`, `participou_ministerio`, `observacoes` (do publicador).
 - `observacoes_registro` — observação **do secretário** por pessoa e mês.
+- `administradores` — logins de administrador da instalação (entram por SQL).
+- `historico_funcoes` — cada designação ou saída de secretário, coordenador,
+  SS e SG (quem, quando, por quem); preenchido por triggers.
 - Login de uma pessoa: convite por e-mail (`inviteUserByEmail`), a pessoa
   define a senha em `/definir-senha`. Não há cadastro aberto.
 
@@ -154,6 +160,23 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   - Publicador: envia e vê o próprio relatório/registro; não edita registro.
   - Um secretário, um coordenador e um SS ativos por congregação; todos anciãos.
     Ancião e servo ministerial são homens.
+- **Administração** (migração 020; as regras ficam nas funções do banco)
+  - **Administrador da instalação** (`/instalacao`, tabela `administradores`):
+    cria congregações e define o coordenador pelo nome (usa o cadastro ativo
+    com esse nome ou cria um de ancião) e o convida por e-mail. **Não lê os
+    dados das congregações**: só nome, número, coordenador e quantas pessoas
+    ativas (`congregacoes_da_instalacao`). Pode não ter cadastro em congregação
+    (a página inicial dele é `/instalacao`).
+  - **Coordenador** (`/administracao`): designa secretário e SS
+    (`designar_funcao`; quem tinha deixa a função; o secretário só é trocado,
+    o SS pode ficar vazio) e os SGs (`designar_superintendente_grupo`, anciãos
+    e servos). O secretário também troca os SGs na aba Grupos. Coordenador e
+    secretário convidam e removem acessos (o coordenador na aba Acessos).
+  - **Acumular funções** (congregação muito pequena) exige confirmação: sem
+    `acumular`, o banco responde o erro `BK001` com a pergunta e a tela mostra
+    "Confirmar e acumular".
+  - A edição direta de `funcoes` continua bloqueada (`validar_pessoa`); as
+    funções da 020 ligam `baruk.definindo_funcoes` durante a troca.
 - **Meses e prazos**
   - Telas abrem no **último mês fechado**; o publicador envia o mês anterior ou o atual.
   - Mês em andamento sem relatório = "Em aberto" (cinza); mês fechado =

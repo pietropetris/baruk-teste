@@ -6,7 +6,10 @@ export const ROTULO_DESIGNACAO: Record<Designacao, string> = {
   anciao: "Ancião",
 };
 
-/** Privilégios administrativos no app (definidos só pelo administrador). */
+/**
+ * Privilégios administrativos no app: o coordenador é definido pelo
+ * administrador da instalação; secretário e SS, pelo coordenador (Administração).
+ */
 export type Funcao = "secretario" | "coordenador" | "superintendente_servico";
 
 export const ROTULO_FUNCAO: Record<Funcao, string> = {
@@ -101,6 +104,12 @@ export type Congregacao = {
   id: number;
   nome: string;
 };
+
+/** Situação do login de uma pessoa (lib/acesso.ts). */
+export type EstadoAcesso =
+  | { tipo: "sem-acesso" }
+  | { tipo: "convite-pendente"; email: string; convidadoEm: string | null }
+  | { tipo: "ativo"; email: string; ultimoAcesso: string | null };
 
 export type Grupo = {
   id: number;

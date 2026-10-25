@@ -5,11 +5,11 @@ import { notFound } from "next/navigation";
 import { ChevronLeft, ClipboardPen } from "lucide-react";
 import { exigirSecretario } from "@/lib/permissoes";
 import { nomeDoGrupo } from "@/lib/grupos";
-import { anoDeServico, formatarData, formatarDataHora, tempoDecorrido, ultimoMesFechado } from "@/lib/mes";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { estadoDoAcesso } from "@/lib/acesso";
+import { anoDeServico, formatarData, tempoDecorrido, ultimoMesFechado } from "@/lib/mes";
 import type { Contato, Grupo } from "@/lib/types";
 import { PessoaForm, type PessoaEditavel } from "../pessoa-form";
-import { AcessoApp, type EstadoAcesso } from "../acesso-app";
+import { AcessoApp } from "../acesso-app";
 import { ContatoForm } from "../contato-form";
 
 export const metadata: Metadata = { title: "Editar cadastro" };
@@ -98,7 +98,7 @@ async function Edicao({ id }: { id: string }) {
     pessoa.id === secretario.id
       ? "Este é o seu acesso."
       : pessoa.funcoes.length > 0
-        ? "Acesso de quem tem funções administrativas só pode ser removido pelo administrador."
+        ? "O acesso de quem tem funções administrativas não pode ser removido."
         : undefined;
 
   return (
@@ -146,26 +146,3 @@ async function Edicao({ id }: { id: string }) {
   );
 }
 
-/**
- * Situação do login da pessoa. Lido pela API de administração (o e-mail e o
- * último acesso ficam em auth.users) — chamado só depois de exigirSecretario().
- */
-async function estadoDoAcesso(usuarioId: string | null): Promise<EstadoAcesso> {
-  if (!usuarioId) return { tipo: "sem-acesso" };
-
-  const { data, error } = await createAdminClient().auth.admin.getUserById(usuarioId);
-  if (error || !data.user) {
-    console.error("Erro ao consultar login:", error?.status, error?.message);
-    return { tipo: "ativo", email: "(e-mail indisponível)", ultimoAcesso: null };
-  }
-
-  const u = data.user;
-  if (!u.last_sign_in_at) {
-    return {
-      tipo: "convite-pendente",
-      email: u.email ?? "",
-      convidadoEm: u.invited_at ? formatarDataHora(u.invited_at) : null,
-    };
-  }
-  return { tipo: "ativo", email: u.email ?? "", ultimoAcesso: formatarDataHora(u.last_sign_in_at) };
-}
