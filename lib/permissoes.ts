@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { getServosEAreas } from "@/lib/notificacoes/areas";
 import { getPessoa } from "@/lib/pessoa";
 import { createClient } from "@/lib/supabase/server";
 import type { Funcao, Grupo, Pessoa } from "@/lib/types";
@@ -60,7 +61,11 @@ export const ehAdminInstalacao = cache(async (): Promise<boolean> => {
 
 export const getAcessos = cache(async () => {
   const { pessoa } = await getPessoa();
-  const [grupos, adminInstalacao] = await Promise.all([getGruposSupervisionados(), ehAdminInstalacao()]);
+  const [grupos, adminInstalacao, { areas }] = await Promise.all([
+    getGruposSupervisionados(),
+    ehAdminInstalacao(),
+    getServosEAreas(),
+  ]);
   const todos = veTodosRegistros(pessoa);
   return {
     secretario: ehSecretario(pessoa),
@@ -68,6 +73,8 @@ export const getAcessos = cache(async () => {
     superintendenteServico: ehSuperintendenteServico(pessoa),
     adminInstalacao,
     superintendente: grupos.length > 0,
+    /** Áreas próprias de lembretes dos servos que a pessoa ativou (migração 024). */
+    areasServo: areas,
     /**
      * Registros de Publicador: "todos" (secretário, coordenador, SS), "grupo"
      * (superintendente de grupo) ou "proprio" (apenas o seu).

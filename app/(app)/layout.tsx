@@ -10,6 +10,8 @@ import { getAcessos } from "@/lib/permissoes";
 import { assistenteDisponivel } from "@/lib/ia/comandos";
 import { Assistente } from "./_assistente/assistente";
 import { BarraLateral } from "./barra-lateral";
+import { AREAS_SERVO } from "@/lib/notificacoes/funcoes";
+import { ICONE_AREA } from "./_servos/icones";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -20,12 +22,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </Suspense>
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/80 backdrop-blur lg:hidden">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link href="/" className="flex min-w-0 items-center gap-2 font-semibold">
+          {/* @container: com muitos ícones no celular (ex.: área própria de um servo), sobra
+              pouco espaço e o nome some, ficando só a pena. */}
+          <Link href="/" className="@container flex min-w-0 flex-1 items-center gap-2 font-semibold">
             <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primaria-600 text-dourado">
               <LogoPena className="size-5" />
             </span>
             {/* Baruk em cima e a congregação embaixo (a partir de "sm"). */}
-            <span className="flex min-w-0 flex-col leading-tight">
+            <span className="hidden min-w-0 flex-col leading-tight @[6rem]:flex">
               <span>Baruk</span>
               <Suspense>
                 <NomeCongregacao />
@@ -75,6 +79,7 @@ async function MenuLateral() {
         adminInstalacao: acessos.adminInstalacao,
         superintendente: acessos.superintendente,
         registros: acessos.registros,
+        areasServo: acessos.areasServo,
       }}
     />
   );
@@ -91,7 +96,7 @@ async function NomeCongregacao() {
 
 async function MenuUsuario() {
   const { pessoa } = await getPessoa();
-  const { secretario, coordenador, superintendenteServico, adminInstalacao, superintendente, registros } =
+  const { secretario, coordenador, superintendenteServico, adminInstalacao, superintendente, registros, areasServo } =
     await getAcessos();
 
   // No celular os itens mostram só o ícone (o nome fica para leitores de tela
@@ -118,6 +123,17 @@ async function MenuUsuario() {
           <span className="sr-only sm:not-sr-only">Meu Grupo</span>
         </NavLink>
       )}
+      {/* Áreas próprias dos servos (para o secretário, abas da Visão Congregacional). */}
+      {!secretario &&
+        AREAS_SERVO.filter((a) => areasServo.includes(a.servo)).map((a) => {
+          const Icone = ICONE_AREA[a.servo];
+          return (
+            <NavLink key={a.servo} href={a.href} title={a.rotulo}>
+              <Icone className="size-4" />
+              <span className="sr-only">{a.rotulo}</span>
+            </NavLink>
+          );
+        })}
       {secretario && (
         <NavLink href="/secretario" title="Visão Congregacional">
           <Users className="size-4" />

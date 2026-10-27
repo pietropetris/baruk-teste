@@ -20,7 +20,10 @@ import { LogoPena } from "@/app/logo-pena";
 import { sair } from "@/app/auth/actions";
 import type { Aba } from "./_visao/abas-area";
 import { ABAS_MEU_RELATORIO } from "./(meu)/abas";
-import { ABAS_SECRETARIO } from "./secretario/abas";
+import type { ServoComArea } from "@/lib/notificacoes/funcoes";
+import { AREAS_SERVO } from "@/lib/notificacoes/funcoes";
+import { abasDoSecretario } from "./secretario/abas";
+import { ICONE_AREA } from "./_servos/icones";
 import { ABAS_ADMINISTRACAO } from "./administracao/abas";
 
 /** O que o login atual pode ver (calculado no servidor, em layout.tsx). */
@@ -37,6 +40,8 @@ export type MenuLateral = {
   adminInstalacao: boolean;
   superintendente: boolean;
   registros: "todos" | "grupo" | "proprio";
+  /** Áreas próprias dos lembretes dos servos (Contas, Publicações; para o secretário, abas). */
+  areasServo: ServoComArea[];
 };
 
 type Item = { rotulo: string; icone: LucideIcon } & ({ href: string } | { subitens: Aba[] });
@@ -52,7 +57,13 @@ function itensDoMenu(m: MenuLateral): Item[] {
     });
   }
   if (m.superintendente) itens.push({ rotulo: "Meu Grupo", icone: UsersRound, href: "/grupo" });
-  if (m.secretario) itens.push({ rotulo: "Visão Congregacional", icone: Users, subitens: ABAS_SECRETARIO });
+  if (m.secretario) {
+    itens.push({ rotulo: "Visão Congregacional", icone: Users, subitens: abasDoSecretario(m.areasServo) });
+  } else {
+    for (const a of AREAS_SERVO.filter((a) => m.areasServo.includes(a.servo))) {
+      itens.push({ rotulo: a.rotulo, icone: ICONE_AREA[a.servo], href: a.href });
+    }
+  }
   if (m.administracao === "completa") {
     itens.push({ rotulo: "Administração", icone: ShieldCheck, subitens: ABAS_ADMINISTRACAO });
   } else if (m.administracao === "funcoes") {

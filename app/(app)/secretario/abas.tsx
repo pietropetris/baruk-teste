@@ -2,7 +2,9 @@
 
 import { usePathname } from "next/navigation";
 import { BookUser, CalendarCheck, ClipboardList, Network, UserRound } from "lucide-react";
+import type { ServoComArea } from "@/lib/notificacoes/funcoes";
 import { AbasArea, type Aba } from "../_visao/abas-area";
+import { abasDasAreas } from "../_servos/icones";
 
 const PRINCIPAIS: Aba[] = [
   { href: "/secretario", rotulo: "Relatórios", icone: ClipboardList, exato: true },
@@ -16,12 +18,17 @@ const SECUNDARIAS: Aba[] = [
   { href: "/secretario/grupos", rotulo: "Grupos", icone: Network },
 ];
 
-/** Todas as abas, na ordem (subitens da barra lateral no desktop). */
-export const ABAS_SECRETARIO: Aba[] = [...PRINCIPAIS, ...SECUNDARIAS];
+/**
+ * Todas as abas, na ordem (subitens da barra lateral no desktop). Com as
+ * áreas próprias dos servos (Contas, Publicações) que o secretário ativou.
+ */
+export function abasDoSecretario(areas: ServoComArea[] = []): Aba[] {
+  return [...PRINCIPAIS, ...SECUNDARIAS, ...abasDasAreas(areas)];
+}
 
 /** Abas da área do secretário, com a aba atual destacada. */
-export function AbasSecretario() {
-  return <Abas pathname={usePathname()} />;
+export function AbasSecretario({ areas }: { areas: ServoComArea[] }) {
+  return <Abas pathname={usePathname()} areas={areas} />;
 }
 
 /**
@@ -32,6 +39,13 @@ export function AbasSecretarioEstaticas() {
   return <Abas pathname={null} />;
 }
 
-function Abas({ pathname }: { pathname: string | null }) {
-  return <AbasArea rotulo="Área do secretário" principais={PRINCIPAIS} secundarias={SECUNDARIAS} pathname={pathname} />;
+function Abas({ pathname, areas = [] }: { pathname: string | null; areas?: ServoComArea[] }) {
+  return (
+    <AbasArea
+      rotulo="Área do secretário"
+      principais={PRINCIPAIS}
+      secundarias={[...SECUNDARIAS, ...abasDasAreas(areas)]}
+      pathname={pathname}
+    />
+  );
 }

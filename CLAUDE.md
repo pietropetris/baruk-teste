@@ -33,8 +33,8 @@ aberto: [docs/roadmap.md](docs/roadmap.md).
   então não use `begin`/`commit` nas novas. `000_base.sql` é o estado completo
   até a 016 (cria um banco novo); as antigas 002–016 ficam em
   `supabase/migracoes-antigas/`, só como histórico. Após cada migração,
-  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **023**
-  (a próxima é a **024**).
+  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **024**
+  (a próxima é a **025**).
 - Páginas com dados do usuário: componente async dentro de `<Suspense>`
   (exigência do `cacheComponents`); `params`/`searchParams` são Promises.
   Hooks como `usePathname` também precisam de `<Suspense>`.
@@ -113,6 +113,11 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
     secretário (escudo no menu; abas Funções e Acessos) e para o SS que não
     é secretário (só Funções, sem abas); o secretário que
     abre `/administracao` vai para `/secretario/pessoas#administracao`.
+  - `contas/` e `publicacoes/` — área própria dos lembretes do servo de
+    contas e do servo de publicações (item do menu), quando a pessoa a liga
+    em Configurações; para o secretário, `secretario/contas` e
+    `secretario/publicacoes` (abas da Visão Congregacional; no celular, no ⋮).
+    Página comum em `_servos/area.tsx` (lembretes + histórico do que foi feito).
   - `instalacao/` — administrador da instalação (congregações e coordenadores).
   - `_visao/` e `_registros/` — componentes compartilhados (pastas privadas);
     `_visao/captura-voz.tsx` é a captura de voz comum aos microfones.
@@ -399,6 +404,15 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
     notificação traz "Já fiz" e "Me lembre de novo" (botões do Android e do
     computador, por `/api/notificacoes/responder` com chave assinada; no
     iPhone, os botões ficam no card). "Já fiz" zera até o próximo ciclo.
+  - **Área própria** (migração 024, `notificacoes_preferencias.lembretes_area_propria`,
+    vale em todos os aparelhos): no card, o grupo de cada servo (servo de
+    contas: depósito, fechamento e auditoria; servo de publicações:
+    inventário) tem "Mostrar numa área própria". Ligado, os lembretes saem de
+    Configurações e vão para Contas/Publicações (menu) ou, para o secretário,
+    para a aba da Visão Congregacional; a notificação passa a abrir a área.
+    O interruptor fica **só em Configurações** (a área não tem botão para
+    voltar). Os lembretes das outras funções (secretário, coordenador,
+    administrador da conta bancária) ficam sempre em Configurações.
   - Sem escolhas gravadas, ligados só para o servo responsável (servo de
     contas nos das contas, servo de publicações no inventário; depósito na
     segunda às 9h); repetições e insistência começam desligadas para todos. Horários anteriores a `ativado_em` ou de mais de 24 h

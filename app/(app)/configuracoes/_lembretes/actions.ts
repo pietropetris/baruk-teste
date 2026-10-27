@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { lerConfig, papelLembrete, tipoLembreteValido } from "@/lib/notificacoes/funcoes";
+import { lerConfig, papelLembrete, servoComArea, tipoLembreteValido } from "@/lib/notificacoes/funcoes";
 import { getPessoa } from "@/lib/pessoa";
 import { mensagemDoBanco } from "@/lib/permissoes";
 import type { FuncaoServo } from "@/lib/types";
@@ -36,6 +36,44 @@ export async function salvarLembreteFuncao(tipo: unknown, dados: unknown): Promi
     console.error("Erro ao salvar lembrete:", error);
     return falha(mensagemDoBanco(error, "Não foi possível salvar o lembrete."));
   }
+  return { ok: true };
+}
+
+/** Lembretes de um servo em Configurações ou numa área própria (migração 024). */
+export async function alternarAreaPropria(servo: unknown, ativa: unknown): Promise<Resultado> {
+  if (!servoComArea(servo) || typeof ativa !== "boolean") return falha("Escolha inválida.");
+  const { supabase, pessoa } = await getPessoa();
+  if (!pessoa) return falha("Seu cadastro não está ativo.");
+
+  const [servosRes, preferenciaRes] = await Promise.all([
+    supabase
+      .from("servos_designados")
+      .select("funcao")
+      .eq("pessoa_id", pessoa.id)
+      .eq("congregacao_id", pessoa.congregacao_id)
+      .eq("funcao", servo),
+    supabase
+      .from("notificacoes_preferencias")
+      .select("lembretes_area_propria")
+      .eq("pessoa_id", pessoa.id)
+      .maybeSingle<{ lembretes_area_propria: string[] }>(),
+  ]);
+  if (ativa && (servosRes.data ?? []).length === 0) return falha("Esta função não é sua.");
+
+  const atuais = (preferenciaRes.data?.lembretes_area_propria ?? []).filter(servoComArea);
+  const novas = ativa ? [...new Set([...atuais, servo])] : atuais.filter((s) => s !== servo);
+  const { error } = await supabase
+    .from("notificacoes_preferencias")
+    .upsert(
+      { pessoa_id: pessoa.id, lembretes_area_propria: novas, atualizado_em: new Date().toISOString() },
+      { onConflict: "pessoa_id" },
+    );
+  if (error) {
+    console.error("Erro ao salvar a área dos lembretes:", error);
+    return falha("Não foi possível salvar a escolha.");
+  }
+  // O menu e as abas mudam junto.
+  refresh();
   return { ok: true };
 }
 

@@ -73,6 +73,9 @@ princípios do projeto: [decisoes.md](decisoes.md).
   repetições e "continuar me lembrando" (migração 022) (25/10/2026).
 - Lembrete mensal do inventário de publicações para o servo de publicações,
   no mesmo esquema (migração 023) (25/10/2026).
+- Área própria opcional para os lembretes do servo de contas e do servo de
+  publicações (item Contas/Publicações no menu; aba na Visão Congregacional
+  para o secretário), escolhida em Configurações (migração 024) (27/10/2026).
 
 ## Próximos passos
 
