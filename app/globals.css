@@ -127,7 +127,7 @@
 :root[data-tema="escuro"] {
   /* Texto branco continua branco (sobre o verde dos botões e destaques). */
   & .text-white,
-  & .hover:text-white:hover,
+  & .hover\:text-white:hover,
   & .btn-primary {
     color: #fff;
   }
@@ -146,8 +146,8 @@
     color: #95c6bb;
   }
   /* Botão pressionado ou com o mouse: verde mais fundo, não o tom de texto. */
-  & .active:bg-primaria-700:active,
-  & .hover:bg-primaria-700:hover,
+  & .active\:bg-primaria-700:active,
+  & .hover\:bg-primaria-700:hover,
   & .btn-primary:active {
     background-color: #1b4a3f;
   }

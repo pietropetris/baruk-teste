@@ -91,7 +91,7 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
 - `app/(app)/` — área logada. Menu: no desktop (`lg`), barra lateral fixa
   (`barra-lateral.tsx`: Baruk, congregação e número no topo; áreas com
   subitens expansíveis, que substituem as abas do topo; usuário,
-  Notificações e Sair na base). No celular e no tablet, cabeçalho e barras de abas:
+  Configurações e Sair na base). No celular e no tablet, cabeçalho e barras de abas:
   - `(meu)/` — área "Meu Relatório" do cabeçalho, com abas (barra inferior no
     celular, `_visao/abas-area.tsx`, a mesma do secretário): `horas/`
     "Registrar horas" (diário, só no aparelho; abre offline; é a página inicial
@@ -226,8 +226,9 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
     seção): servo de contas (designado pelo **secretário**), servo de
     publicações (pelo **SS**) e administrador da conta bancária (pelo
     **coordenador**); `designar_servo` confere quem designa. Os outros veem
-    sem editar. Não há área do app para essas funções (ainda): só os
-    lembretes das funções (abaixo, em Notificações).
+    sem editar. No app, essas funções têm por enquanto só os lembretes
+    (abaixo, em Notificações), em Configurações ou numa área própria
+    (Contas/Publicações, migração 024).
 - **Meses e prazos**
   - Telas abrem no **último mês fechado**; o publicador envia o mês anterior ou o atual.
   - Mês em andamento sem relatório = "Em aberto" (cinza); mês fechado =
