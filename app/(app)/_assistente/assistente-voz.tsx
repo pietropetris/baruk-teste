@@ -24,7 +24,7 @@ type Estado =
   | { fase: "feito"; mensagem: string; link?: { href: string; rotulo: string } };
 
 /** Áreas com barra de abas fixa no rodapé do celular: o botão fica acima dela. */
-const COM_BARRA = ["/secretario", "/horas", "/publicador"];
+const COM_BARRA = ["/secretario", "/horas", "/publicador", "/designacoes", "/administracao"];
 
 /**
  * Assistente de voz: microfone flutuante no canto inferior direito. A pessoa
