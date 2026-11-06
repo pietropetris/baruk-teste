@@ -56,6 +56,7 @@ export async function designarFuncao(_prev: DesignacaoState, formData: FormData)
 const DESIGNA_SERVO: Record<FuncaoServo, Funcao> = {
   servo_contas: "secretario",
   servo_publicacoes: "superintendente_servico",
+  servo_territorios: "superintendente_servico",
   admin_conta_bancaria: "coordenador",
 };
 

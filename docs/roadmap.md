@@ -183,7 +183,8 @@ princípios do projeto: [decisoes.md](decisoes.md).
       congregação e o primeiro secretário; configurar Auth (URL do app,
       redirects, SMTP); e trocar as variáveis de **Production** na Vercel
       para as chaves dele.
-- [ ] Módulos futuros: territórios, discursos em outras congregações; várias
+- [ ] Territórios: decisões e ordem em [territorios.md](territorios.md).
+- [ ] Módulos futuros: discursos em outras congregações; várias
       congregações usando o app.
 
 ## Fase de distribuição (futuro)

@@ -33,8 +33,8 @@ aberto: [docs/roadmap.md](docs/roadmap.md).
   então não use `begin`/`commit` nas novas. `000_base.sql` é o estado completo
   até a 016 (cria um banco novo); as antigas 002–016 ficam em
   `supabase/migracoes-antigas/`, só como histórico. Após cada migração,
-  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **027**
-  (a próxima é a **028**).
+  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **028**
+  (a próxima é a **029**).
 - Páginas com dados do usuário: componente async dentro de `<Suspense>`
   (exigência do `cacheComponents`); `params`/`searchParams` são Promises.
   Hooks como `usePathname` também precisam de `<Suspense>`.
@@ -153,61 +153,18 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   e do manifesto (`public/icones/`) são gerados por
   `node scripts/icones/gerar.mjs`; o manifesto é `app/manifest.ts`.
 
-## Modelo de dados
+## Documentação por módulo
 
-- `congregacoes` — id = número oficial.
-- `pessoas` — toda pessoa da congregação, **com ou sem login**
-  (`usuario_id` opcional → `auth.users`). `designacao` (publicador/servo/ancião),
-  `pioneiro_regular` | `pioneiro_especial` | `missionario_campo` (excludentes),
-  `funcoes` (secretario, coordenador, superintendente_servico — só mudam pelas
-  funções da Administração, ver abaixo), dados do S-21 (sexo, esperança, datas),
-  `ativo` (false = **cadastro desativado**, ex.: mudou-se).
-- `contatos` — telefone, endereço (com `endereco_atualizado_em`, preenchido
-  pelo banco) e contato de emergência; um por pessoa, **só o secretário** lê e
-  edita. Não aparece nos registros nem nas exportações dos registros; tem a
-  própria Lista de contatos (`secretario/pessoas/contatos`: cópia por pessoa
-  ou várias, exportação em PDF, CSV e Word, com ou sem emergência).
-- `assistencias` — assistência às reuniões (S-88): congregação, mês, reunião
-  (`meio_semana`/`fim_semana`), semana 1–5, número **ou** nota (não houve
-  reunião). Só o secretário. Semana sem linha = não preenchida.
-- `grupos` — grupos de campo, `superintendente_id`.
-- `relatorios` — um por pessoa e mês (`mes` = 1º dia). `tipo_servico` do mês
-  (publicador, pioneiro_auxiliar, pioneiro_regular, pioneiro_especial,
-  missionario_campo), `horas` (de campo), `horas_abono` (LDC, só PR),
-  `estudos`, `participou_ministerio`, `observacoes` (do publicador).
-- `observacoes_registro` — observação **do secretário** por pessoa e mês.
-- `administradores` — logins de administrador da instalação (entram por SQL).
-- `solicitacoes_exclusao` — pedidos de exclusão de dados (migração 021): a
-  pessoa pede em Configurações (`solicitar_exclusao`; nome, e-mail e
-  congregação copiados pelo banco; um pendente por login) e o administrador
-  da instalação responde em `/instalacao` (concluído ou recusado, com texto).
-- `historico_funcoes` — cada designação ou saída de secretário, coordenador,
-  SS, SG e das funções de servo (quem, quando, por quem); preenchido por
-  triggers. Comissão de serviço lê.
-- `servos_designados` — servo de contas, servo de publicações e
-  administrador da conta bancária (migração 022): um de cada por congregação,
-  ancião ou servo ministerial ativo; fora de `funcoes`. Só `designar_servo`
-  grava; cadastro desativado ou que vira publicador sai da função (trigger).
-- `lembretes_funcao` — escolhas de cada pessoa para os lembretes das funções
-  (contas e inventário de publicações; dia, hora, repetições, insistência; `ativado_em`); o trigger confere
-  quem pode ter cada lembrete (`papel_lembrete`).
-- `lembretes_ciclos` — por pessoa, lembrete e ciclo (semana, mês ou
-  trimestre): último aviso, "Me lembre de novo" e "Já fiz". O envio grava
-  (chave secreta); a pessoa responde por `responder_lembrete`.
-- Designações (migração 025; ver "Designações" abaixo): `editores_designacoes`
-  (até 3 por congregação), `semanas_reuniao` (evento da semana),
-  `partes_reuniao` (partes do meio e do fim de semana e o apoio: indicadores,
-  som, microfone), `saidas_campo` + `designacoes_campo`, `grupos_limpeza` +
-  `grupos_limpeza_membros` (pessoa em um grupo só) + `limpeza_config` (início
-  do rodízio) + `limpeza_semanas` (exceções). Semana = a segunda-feira.
-- `familias` + `familias_membros` (migração 027; pessoa em uma família só;
-  o secretário grava, a comissão lê) e `situacoes_partes` (limitado, não
-  habilitado, repreendido; **confidencial**: só a comissão lê, só o
-  secretário define por `definir_situacao_partes`). Sem coluna de
-  congregação nelas: tabela com chave para pessoas **e** congregacoes faz a
-  API achar duas ligações e quebra a consulta do cadastro (ver 026).
-- Login de uma pessoa: convite por e-mail (`inviteUserByEmail`), a pessoa
-  define a senha em `/definir-senha`. Não há cadastro aberto.
+Leia o arquivo do módulo **antes** de mexer nele (e atualize-o junto com o código):
+
+- [docs/modelo-de-dados.md](docs/modelo-de-dados.md) — tabelas e o que cada uma guarda (tabela nova entra aqui).
+- [docs/designacoes.md](docs/designacoes.md) — reuniões, campo, limpeza, indicadores e som, sorteio, famílias e situação para partes.
+- [docs/registros.md](docs/registros.md) — S-21 (PDF) e exportação/importação (CSV e JSON `baruk-registros`).
+- [docs/assistencia.md](docs/assistencia.md) — assistência às reuniões, leitura da folha por IA, S-88.
+- [docs/notificacoes.md](docs/notificacoes.md) — Web Push, e-mail, agendamento (pg_cron) e lembretes das funções.
+- [docs/voz.md](docs/voz.md) — relatório por voz e assistente de voz (IA).
+- [docs/diario-offline.md](docs/diario-offline.md) — Registrar horas (diário no aparelho) e modo offline.
+- [docs/territorios.md](docs/territorios.md) — Territórios (etapa 1 feita): PostGIS, VIDA, acesso pela saída de campo, IA dos cartões.
 
 ## Regras de domínio
 
@@ -242,7 +199,7 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
     publicações (pelo **SS**) e administrador da conta bancária (pelo
     **coordenador**); `designar_servo` confere quem designa. Os outros veem
     sem editar. No app, essas funções têm por enquanto só os lembretes
-    (abaixo, em Notificações), em Configurações ou numa área própria
+    (ver `docs/notificacoes.md`), em Configurações ou numa área própria
     (Contas/Publicações, migração 024).
 - **Meses e prazos**
   - Telas abrem no **último mês fechado**; o publicador envia o mês anterior ou o atual.
@@ -282,72 +239,6 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
     de cada grupo → "Editar relatórios do mês" (todas as pessoas do grupo de
     uma vez; `salvarMesEmMassa`, mesmos campos do "Editar todos" do registro).
 
-## Designações (migração 025)
-
-- **Montagem manual** (sem copiar textos das publicações: os termos do
-  jw.org proíbem distribuir textos do site como parte de um app ou subi-los
-  a um servidor usado por um app). Todos da congregação veem; nomes por
-  `pessoas_designaveis` (pessoas_select não libera os outros ao publicador).
-- **Quem edita** (`pode_editar_designacoes`; a tela usa
-  `minhas_areas_designacoes`): meio e fim de semana — coordenador e Editores
-  de Designações; campo — SS, coordenador e editores; limpeza — editores e
-  SS; indicadores e som — editores e coordenador. Editores: até 3, definidos
-  pelo coordenador ou secretário (card na Administração; histórico).
-- **Regras no banco** (`salvar_reuniao`, `salvar_apoio`, `pessoa_apta`):
-  - Meio de semana: presidente (servo/ancião); Tesouros 10 e Joias 10
-    (servo/ancião), Leitura 4 (irmão); ministério 3–5 partes de 1–5 min
-    (irmãos e irmãs com ajudante; Discurso só irmão); Nossa vida cristã 2–4
-    partes de 3–20 min (servo/ancião; Necessidades locais só ancião;
-    personalizável com tema) + Estudo Bíblico de Congregação 30 min (dirigente
-    servo/ancião, leitor irmão); oração final (irmão batizado).
-  - Fim de semana: presidente, orador (da congregação ou nome de fora) e
-    leitor de A Sentinela — irmãos batizados; tema editável.
-  - Evento da semana (`definir_evento_semana`): visita do superintendente
-    (estudo vira discurso dele; no fim de semana ele faz o discurso público,
-    estudo 30 min sem leitor e discurso final) e assembleia, congresso ou
-    reunião especial (cancelam as duas reuniões).
-  - Batizado = data de batismo, ancião/servo ou pioneiro; homem = sexo
-    masculino ou ancião/servo. Publicador sem data de batismo ou sem sexo no
-    cadastro não aparece para essas partes.
-- **Indicadores e som**: 2 indicadores (irmãos batizados), som e microfone
-  volante (batizados; irmãs com "Incluir irmãs") por reunião; aparecem nas
-  páginas das reuniões. Sugestão em `lib/designacoes/sugestao.ts`: sem parte
-  na reunião → menos partes e minutos → menos apoio nas últimas 8 semanas.
-- **Campo**: saídas fixas (dia, horário, urbano/rural/alternado a partir de
-  uma semana de referência, dirigente fixo opcional) e dirigente por semana
-  (irmão batizado).
-- **Limpeza**: grupos (pessoa em um grupo só), rodízio semanal a partir de
-  `limpeza_config.semana_inicio` na ordem dos grupos; exceção por semana.
-- **Situação para partes e famílias** (migração 027; ficha da pessoa e
-  `secretario/pessoas/familias`): "Repreendido(a)" e "Não habilitado" não
-  recebem partes, apoio nem dirigência (`pessoa_apta`); "Idoso ou limitado"
-  recebe poucas (sorteio). Quem monta as designações recebe só `pode_partes`
-  e `limitado`, nunca o motivo (decisão: o editor precisa saber que a pessoa
-  não recebe partes; entre "não habilitado" e "repreendido" ele não
-  distingue). Ao marcar uma das duas, a pessoa sai das designações da semana
-  atual em diante (`definir_situacao_partes`). Nas partes do ministério, designado e
-  ajudante do mesmo sexo ou da mesma família (trigger `validar_par_parte`).
-- **Sorteio** (aba Sorteio, só para quem edita; `lib/designacoes/sorteio.ts`,
-  função pura): semanas escolhidas (até 8) e áreas (meio de semana, fim de
-  semana — presidente e leitor; o discurso público fica manual —,
-  indicadores e som, campo; a limpeza já roda pelo rodízio). Pontos: semanas
-  desde a última vez na categoria − partes nas últimas 8 semanas; limitado
-  −15 e no máximo uma a cada 4 semanas; ancião/servo com parte em 6 das
-  últimas 8 semanas −12 nas partes de estudante; par repetido nas últimas
-  26 semanas −10 por vez; pequeno fator aleatório. Mais restritas primeiro;
-  quem já tem parte na reunião só entra se não houver outro. Prévia na tela,
-  grava com as funções de sempre (regras no banco). Semana não montada usa
-  a estrutura padrão (`lib/designacoes/modelos.ts`).
-
-## S-21 (Registro de Publicador de Congregação)
-
-- Modelo oficial em `lib/s21/S-21_T.pdf` (não alterar); uma página = um ano.
-- O PDF tem `/AcroForm /Fields` vazio: o gerador registra os campos de texto
-  na memória e **desenha** as marcas das caixas (a aparência original fica
-  deslocada ao achatar). Mapeamento dos campos documentado em `lib/s21/gerar.ts`.
-- Horas = só de campo; abono vai nas observações como "28h LDC" (só no PDF),
-  junto da observação do secretário.
-
 ## Ferramentas do Claude Code (`.claude/`)
 
 - **Hooks** (`.claude/settings.json`, scripts em `.claude/hooks/`):
@@ -377,207 +268,3 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   pioneiro, publicador); peça as credenciais ao usuário — não as grave no repo.
 - Não salvar dados nem enviar e-mails em testes sem o usuário pedir.
 
-## Exportação e importação (CSV e JSON)
-
-- **CSV** (planilha): uma linha por pessoa e mês com relatório ou observação do
-  secretário. Feito para o Excel em português: UTF-8 com BOM, `;`, CRLF; ano e
-  mês em colunas numéricas. Textos iniciados por `= + - @` ganham `'` na frente
-  (contra injeção de fórmula); o importador o remove.
-- **JSON** (`formato: "baruk-registros"`, `versao`): migração entre instalações
-  do Baruk. Leva cadastro (dados do S-21), relatórios e observações do
-  secretário; não leva login, funções nem ids de grupo (só o nome).
-  Mudança incompatível → incrementar `VERSAO` em `lib/exportacao/json.ts`.
-- **Importação** (`/secretario/registros/importar`, só o secretário): o
-  navegador lê o arquivo (`lib/importacao`), mostra a prévia e chama a RPC
-  `importar_registros` (migração 014) — transação única, com RLS; sem passar
-  por Server Action (limite de 1 MB). Regras:
-  - pessoa do arquivo → mesma pessoa pelo id (mesma instalação), por nome +
-    nascimento ou só pelo nome (marcado "confira"); ou cadastro novo;
-  - mês já registrado é **mantido**, salvo se o secretário marcar "Substituir";
-    nada é excluído;
-  - publicador com horas (antes de nov/2023) vira "Participou", sem horas;
-    LDC fora de PR é ignorado (avisos na prévia);
-  - na pessoa existente, o JSON só completa sexo e datas em branco;
-  - tudo que é gravado leva `importacao_id` (tabela `importacoes`).
-
-## Assistência às reuniões
-
-- Aba Reuniões (secretário): lança por mês, semanas 1 a 5 de meio e fim de
-  semana; nenhuma semana é obrigatória. O ícone do campo troca o número por
-  uma nota (não houve reunião), que não conta nas médias.
-- Média = assistência total ÷ reuniões realizadas, arredondada (`lib/assistencia.ts`).
-  A **média anual** soma todas as reuniões do ano de serviço (não é média das
-  médias mensais).
-- **Leitura da foto da folha (IA, opcional)**: com a IA configurada, aparece
-  "Ler foto da folha" (folha S-3-T). O navegador reduz a foto (lado maior
-  1568 px, JPEG) e a Server Action `lerFotoAssistencia` chama
-  `lib/ia/folha-assistencia.ts`: o modelo principal lê (padrão **Claude Haiku
-  5.5**); se a resposta vier inválida, recusada ou com célula incerta, o de
-  reserva lê de novo (padrão **Claude Opus 5.5**).
-  Saída estruturada (zod): por célula número, sem reunião, vazio ou incerto.
-  O painel de conferência preenche só as semanas vazias e pergunta antes de
-  substituir valores diferentes; avisa se o mês da folha não bate. Nada é
-  salvo sem "Salvar mês"; a foto não é guardada. Testado com 4 folhas reais
-  (Haiku: 77/80 células certas, as 3 restantes marcadas como incertas).
-  No celular, menu "Tirar foto" (`capture`) / "Escolher da galeria".
-  Limites de tempo: 30 s por chamada à IA com 1 nova tentativa (pior caso
-  2 min) e 150 s de espera no navegador — nunca fica "Lendo a folha…" sem fim.
-- **Exportar S-88 (PDF)**, no rodapé do card "Ano de serviço"
-  (`secretario/reunioes/exportar/route.ts`, `lib/s88/gerar.ts`): preenche o
-  formulário do modelo (campos nomeados, mapeamento no gerador) e achata. A
-  folha tem dois anos: o anterior, se tiver lançamentos, e o escolhido. Mês sem
-  reunião realizada fica em branco; "Assistência média por mês" = média anual
-  da aba (total ÷ reuniões). O **modelo oficial não está no repositório**: o
-  secretário envia o PDF uma vez (tabela `modelos_formularios`, migração 019,
-  bytea; conferido pelos nomes dos campos).
-- Topo: médias do **mês escolhido** e do ano de serviço dele; em **setembro**,
-  também as do ano que acabou de fechar. Sem `?mes=`, abre no mês atual se já
-  tem lançamentos; senão, no último mês lançado. As médias anuais ficam
-  **escondidas por padrão, exceto em setembro** (menu ⋮ muda; cookie do aparelho).
-
-## Notificações
-
-- **Opcionais e por escolha da pessoa** (card Notificações em Configurações,
-  `configuracoes/_notificacoes/`; `/notificacoes` redireciona para lá):
-  "Neste aparelho" (Web Push, em cada aparelho) e "por e-mail" (e-mail do
-  login). Desligadas até a pessoa ativar; quem não tem login não recebe.
-  Canais só aparecem se configurados (`lib/notificacoes/config.ts`,
-  `.env.example`): chaves VAPID para push, SMTP para e-mail.
-- **O que vai** (`lib/notificacoes/avisos.ts`): dia 1 — lembrete a quem não
-  enviou o relatório do mês que fechou; dia 5 — último aviso + resumo ao
-  secretário ("6 de 32 ainda não enviaram"). Cada pessoa liga/desliga cada
-  aviso e escolhe a hora (7h–22h, padrão 18h; colunas em
-  `notificacoes_preferencias`, migração 018). Cadastros criados depois do mês
-  não contam. Texto mínimo, sem dados de outras pessoas.
-  `notificacoes_enviadas` impede repetição.
-- **Agendamento**: pg_cron do Supabase (não Vercel) chama `POST
-  /api/notificacoes` **de hora em hora** (minuto 0, UTC) com `Authorization:
-  Bearer NOTIFICACOES_SEGREDO`; a rota envia a quem escolheu aquela hora ou uma
-  anterior e ainda não recebeu (uma execução perdida não perde o aviso). Configurar uma vez no
-  SQL Editor (extensões pg_cron e pg_net ativadas):
-  `select public.agendar_notificacoes('https://<app>/api/notificacoes', '<segredo>');`
-  Teste manual: a mesma chamada com `?dia=1` ou `?dia=5`, `&hora=22` (todos os
-  horários) e, se preciso, `&referencia=AAAA-MM` (mês do relatório; cadastros
-  de teste recentes não contam para meses anteriores). Depois, apague de
-  `notificacoes_enviadas` as linhas do teste, senão os avisos reais daquele mês
-  não saem.
-- **Lembretes das funções** (migrações 022 e 023; card "Lembretes da função" em Configurações,
-  `configuracoes/_lembretes/`; regras em `lib/notificacoes/funcoes.ts`, envio
-  em `lembretes-funcoes.ts`, na mesma rota de hora em hora):
-  - Depósito de donativos (semanal; dia e hora): servo de contas.
-  - Fechamento de contas (mensal; padrão dia 1, de 5 dias antes até o dia
-    10): servo de contas, administrador da conta bancária e secretário; o
-    coordenador recebe um aviso só (sem repetições nem insistência).
-  - Auditoria trimestral (dia 5 de set, dez, mar e jun; os três meses
-    anteriores): servo de contas, secretário e coordenador.
-  - Inventário de publicações (mensal; mesmos dias do fechamento, padrão
-    dia 1): servo de publicações (migração 023).
-  - "Adicionar repetições" (até 10 horários a mais) e "Continuar me lembrando"
-    (insistência baixa 12 h, média 6 h, alta 3 h; nunca das 21h às 8h): a
-    notificação traz "Já fiz" e "Me lembre de novo" (botões do Android e do
-    computador, por `/api/notificacoes/responder` com chave assinada; no
-    iPhone, os botões ficam no card). "Já fiz" zera até o próximo ciclo.
-  - **Área própria** (migração 024, `notificacoes_preferencias.lembretes_area_propria`,
-    vale em todos os aparelhos): no card, o grupo de cada servo (servo de
-    contas: depósito, fechamento e auditoria; servo de publicações:
-    inventário) tem "Mostrar numa área própria". Ligado, os lembretes saem de
-    Configurações e vão para Contas/Publicações (menu) ou, para o secretário,
-    para a aba da Visão Congregacional; a notificação passa a abrir a área.
-    O interruptor fica **só em Configurações** (a área não tem botão para
-    voltar). Os lembretes das outras funções (secretário, coordenador,
-    administrador da conta bancária) ficam sempre em Configurações.
-  - Sem escolhas gravadas, ligados só para o servo responsável (servo de
-    contas nos das contas, servo de publicações no inventário; depósito na
-    segunda às 9h); repetições e insistência começam desligadas para todos. Horários anteriores a `ativado_em` ou de mais de 24 h
-    atrás não saem atrasados. Teste manual: `?agora=AAAA-MM-DDTHH` (hora de
-    Brasília) na rota; as linhas de `notificacoes_enviadas` têm a referência
-    `<ciclo>@<hora>`, e o ciclo fica em `lembretes_ciclos` (apagar após o teste).
-- Service worker em `public/sw.js` (o arquivo é servido sem cache, `next.config.ts`); ícone da
-  barra `public/icones/badge-96.png` (gerado por `scripts/icones/gerar.mjs`).
-- Web Push exige **HTTPS**: no celular, teste pelo endereço da Vercel (o
-  `http://<IP>` da rede local não recebe notificações). No iPhone, só com o
-  Baruk instalado na tela de início.
-
-## Relatório por voz (IA, opcional)
-
-- "Falar o relatório" em Meu relatório (só com a IA configurada e navegador
-  com reconhecimento de fala: Chrome/Android, Safari/iPhone; precisa de HTTPS
-  e internet). Ouve até a pessoa tocar em Parar, 8 s de silêncio ou 2 min (o
-  navegador encerra nas pausas e o app religa, juntando os trechos), com ondas
-  na tela. O navegador transcreve e, ao parar, a
-  Server Action `interpretarRelatorioFalado` chama `lib/ia/relatorio-falado.ts`
-  (texto só, `gerarObjeto` da camada de IA), que devolve participação, horas,
-  LDC, estudos, PA, mês e observações (comentários como "passei uma semana
-  gripado", sem a palavra observação). **Preenche os campos direto (sem
-  etapa de conferir o texto), rola até eles no celular e mostra "Confira se
-  seu relatório está correto antes de enviar"; nada é enviado sem a pessoa
-  tocar em Enviar.**
-- Regras na tela: vale o mês do formulário aberto (padrão: o anterior; "esse
-  mês" sem o nome não troca); se falou de outro mês, não preenche e oferece
-  abrir o outro. Publicador que fala em horas é marcado PA e precisa
-  confirmar ("Não, só participei" desmarca e marca a participação). Horas
-  fracionadas viram inteiras; LDC só para PR; observação nova é somada à
-  existente. Testado com 10 frases (Haiku), todas certas.
-
-## Assistente de voz (IA, opcional)
-
-- Microfone flutuante no canto inferior direito de toda a área logada (acima
-  da barra de abas no celular), só com a IA configurada, cadastro ativo e
-  navegador com reconhecimento de fala. Um toque já ouve (4 s de silêncio ou
-  45 s encerram); a captura é a mesma do relatório (`_visao/captura-voz.tsx`).
-- Fluxo: navegador transcreve → Server Action `interpretarPedido`
-  (`app/(app)/_assistente/actions.ts`) → `lib/ia/comandos.ts` (texto +
-  **só os comandos e destinos do papel logado** + data de hoje → comando e
-  campos, ou uma pergunta curta) → `lib/comandos/resolver.ts` devolve o que
-  fazer (`lib/comandos/tipos.ts`): executar, confirmar, "Qual delas?",
-  pergunta (a próxima fala responde a ela) ou erro.
-- Catálogo em `lib/comandos/catalogo.ts`: comandos (descrição para a IA,
-  papéis, como executa, campos zod comuns) e destinos de "ir para". Papéis:
-  publicador (todos), superintendente, comissao, secretario. Comando novo =
-  entrada no catálogo + caso no resolver + frases de teste.
-- **Nomes e datas no código, não na IA**: a IA devolve o nome como foi falado
-  e a data (AAAA-MM-DD); `lib/comandos/pessoas.ts` procura no cadastro
-  (acentos, "irmã", erros pequenos; nome idêntico vence; vários = "Qual
-  delas?"; o SG só procura no próprio grupo). Semana do S-88 = enésima vez
-  que aquele dia da semana aparece no mês (`semanaDaData`); sábado/domingo =
-  fim de semana se a reunião não foi dita.
-- **Confirmação em tudo que grava ou baixa** (diário, S-21, S-88); navegar
-  e abrir tela preenchida são diretos e a pessoa salva na tela. O que vai
-  para a tela aberta passa pelo `sessionStorage` (`lib/comandos/entrega.ts`,
-  nunca no endereço), com evento para a tela que já está aberta:
-  "fazer relatório" entrega a fala ao microfone de Meu relatório (que a
-  interpreta como sempre); "lançar assistência" preenche a semana em Reuniões
-  e avisa o valor anterior. Diário do publicador só no mês marcado PA.
-  Downloads são buscados pelo navegador para mostrar o erro da rota, se houver.
-- Comandos: ir para uma tela; registrar horas no diário; fazer o relatório;
-  lançar assistência; exportar S-21 (pessoa ou todos, ano de serviço);
-  exportar S-88; abrir ficha ou registro de uma pessoa. Testado com 26 frases
-  (Haiku): 25 certas e "quantos não enviaram?" abre a Visão Congregacional
-  (perguntas sobre dados ainda não existem).
-
-## Registrar horas (diário) e modo offline
-
-- `/horas`: lançamentos do dia a dia (texto `1:30`, `1h30`, `2` = horas,
-  `45min`; botões − e + de 15 min; nota; LDC para PR). Para PR/PE/MC sempre;
-  publicador só no mês marcado "Estou de pioneiro auxiliar" (marca local).
-- **Só no aparelho** (`localStorage`, chave por pessoa; `lib/diario.ts`): nada
-  vai ao servidor, nem o secretário vê. Cópia manual pelo menu ⋮ (Exportar /
-  Importar JSON `baruk-diario`, juntando pelo id).
-- **Horas inteiras para o relatório**: total = lançado no mês + sobra do mês
-  anterior; o resto (minutos) passa para o seguinte, também por meses sem
-  lançamento; campo e LDC em separado. "Meu relatório" mostra o total e o
-  botão "Usar", e já marca PA se o mês foi marcado no diário (antes do envio).
-- **Offline** (`public/sw.js`, só em produção: registrado como
-  `/sw.js?offline=1` por `lib/service-worker.ts`): guarda `/_next/static` e
-  `/icones`; `/horas` é rede primeiro e, sem rede, a última cópia. Como o app
-  quase nunca carrega `/horas` como página inteira (abre em "/" e troca de
-  tela sem recarregar), cada abertura logada pede ao service worker
-  (mensagem `guardar-offline`) para baixar `/horas` e os arquivos
-  `/_next/static` citados nela. **Sem rede, qualquer página vai para a cópia
-  de Registrar horas**: carga inteira → redirecionamento para `/horas`; troca
-  de tela dentro do app (pedido RSC, que o Next 16 deixaria esperando a rede
-  voltar) → resposta não RSC, e o Next carrega a página inteira. Sem cópia,
-  aviso "Sem conexão" explicando que é preciso abrir o app uma vez com
-  internet e login. A cópia **continua ao sair** (dá para registrar horas
-  offline sem login; o próximo login a substitui). Para testar: build de
-  produção, abrir qualquer tela logado e então parar o servidor.

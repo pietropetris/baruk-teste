@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ClipboardPen,
   LogOut,
+  Map as IconeMapa,
   Server,
   Settings,
   ShieldCheck,
@@ -46,6 +47,8 @@ export type MenuLateral = {
   areasServo: ServoComArea[];
   /** Monta designações (aba Sorteio). */
   sorteioDesignacoes: boolean;
+  /** Territórios: comissão de serviço e servo de territórios (migração 028). */
+  territorios: boolean;
 };
 
 type Item = { rotulo: string; icone: LucideIcon } & ({ href: string } | { subitens: Aba[] });
@@ -61,6 +64,7 @@ function itensDoMenu(m: MenuLateral): Item[] {
     });
   }
   if (m.temCadastro) itens.push({ rotulo: "Designações", icone: CalendarRange, subitens: abasDesignacoes(m.sorteioDesignacoes) });
+  if (m.territorios) itens.push({ rotulo: "Territórios", icone: IconeMapa, href: "/territorios" });
   if (m.superintendente) itens.push({ rotulo: "Meu Grupo", icone: UsersRound, href: "/grupo" });
   if (m.secretario) {
     itens.push({ rotulo: "Visão Congregacional", icone: Users, subitens: abasDoSecretario(m.areasServo) });

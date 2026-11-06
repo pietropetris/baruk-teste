@@ -1,0 +1,64 @@
+# Modelo de dados
+
+Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
+
+
+- `congregacoes` — id = número oficial.
+- `pessoas` — toda pessoa da congregação, **com ou sem login**
+  (`usuario_id` opcional → `auth.users`). `designacao` (publicador/servo/ancião),
+  `pioneiro_regular` | `pioneiro_especial` | `missionario_campo` (excludentes),
+  `funcoes` (secretario, coordenador, superintendente_servico — só mudam pelas
+  funções da Administração, ver abaixo), dados do S-21 (sexo, esperança, datas),
+  `ativo` (false = **cadastro desativado**, ex.: mudou-se).
+- `contatos` — telefone, endereço (com `endereco_atualizado_em`, preenchido
+  pelo banco) e contato de emergência; um por pessoa, **só o secretário** lê e
+  edita. Não aparece nos registros nem nas exportações dos registros; tem a
+  própria Lista de contatos (`secretario/pessoas/contatos`: cópia por pessoa
+  ou várias, exportação em PDF, CSV e Word, com ou sem emergência).
+- `assistencias` — assistência às reuniões (S-88): congregação, mês, reunião
+  (`meio_semana`/`fim_semana`), semana 1–5, número **ou** nota (não houve
+  reunião). Só o secretário. Semana sem linha = não preenchida.
+- `grupos` — grupos de campo, `superintendente_id`.
+- `relatorios` — um por pessoa e mês (`mes` = 1º dia). `tipo_servico` do mês
+  (publicador, pioneiro_auxiliar, pioneiro_regular, pioneiro_especial,
+  missionario_campo), `horas` (de campo), `horas_abono` (LDC, só PR),
+  `estudos`, `participou_ministerio`, `observacoes` (do publicador).
+- `observacoes_registro` — observação **do secretário** por pessoa e mês.
+- `administradores` — logins de administrador da instalação (entram por SQL).
+- `solicitacoes_exclusao` — pedidos de exclusão de dados (migração 021): a
+  pessoa pede em Configurações (`solicitar_exclusao`; nome, e-mail e
+  congregação copiados pelo banco; um pendente por login) e o administrador
+  da instalação responde em `/instalacao` (concluído ou recusado, com texto).
+- `historico_funcoes` — cada designação ou saída de secretário, coordenador,
+  SS, SG e das funções de servo (quem, quando, por quem); preenchido por
+  triggers. Comissão de serviço lê.
+- `servos_designados` — servo de contas, servo de publicações e
+  administrador da conta bancária (migração 022): um de cada por congregação,
+  ancião ou servo ministerial ativo; fora de `funcoes`. Só `designar_servo`
+  grava; cadastro desativado ou que vira publicador sai da função (trigger).
+- `lembretes_funcao` — escolhas de cada pessoa para os lembretes das funções
+  (contas e inventário de publicações; dia, hora, repetições, insistência; `ativado_em`); o trigger confere
+  quem pode ter cada lembrete (`papel_lembrete`).
+- `lembretes_ciclos` — por pessoa, lembrete e ciclo (semana, mês ou
+  trimestre): último aviso, "Me lembre de novo" e "Já fiz". O envio grava
+  (chave secreta); a pessoa responde por `responder_lembrete`.
+- Designações (migração 025; ver `docs/designacoes.md`): `editores_designacoes`
+  (até 3 por congregação), `semanas_reuniao` (evento da semana),
+  `partes_reuniao` (partes do meio e do fim de semana e o apoio: indicadores,
+  som, microfone), `saidas_campo` + `designacoes_campo`, `grupos_limpeza` +
+  `grupos_limpeza_membros` (pessoa em um grupo só) + `limpeza_config` (início
+  do rodízio) + `limpeza_semanas` (exceções). Semana = a segunda-feira.
+- `familias` + `familias_membros` (migração 027; pessoa em uma família só;
+  o secretário grava, a comissão lê) e `situacoes_partes` (limitado, não
+  habilitado, repreendido; **confidencial**: só a comissão lê, só o
+  secretário define por `definir_situacao_partes`). Sem coluna de
+  congregação nelas: tabela com chave para pessoas **e** congregacoes faz a
+  API achar duas ligações e quebra a consulta do cadastro (ver 026).
+- `territorios` (migração 028, PostGIS no schema `extensions`): número,
+  nome, tipo (urbano/rural), observações e `limite` (MultiPolygon, SRID
+  4326). Comissão e servo de territórios (`servos_designados`, designado pelo
+  SS) leem por `territorios_mapa` (GeoJSON) e gravam só por
+  `salvar_territorio` / `excluir_territorio` (`cuida_territorios_da`).
+- Login de uma pessoa: convite por e-mail (`inviteUserByEmail`), a pessoa
+  define a senha em `/definir-senha`. Não há cadastro aberto.
+

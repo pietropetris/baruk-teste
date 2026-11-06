@@ -43,3 +43,6 @@ next-env.d.ts
 !.env.example
 
 .vercel
+
+# worker do MapLibre (copiado por scripts/maplibre/copiar-worker.mjs)
+/public/maplibre/

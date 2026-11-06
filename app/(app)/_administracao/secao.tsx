@@ -44,6 +44,7 @@ const NOME_FUNCAO: Record<Historico["funcao"], string> = {
   servo_publicacoes: "servo de publicações",
   admin_conta_bancaria: "administrador da conta bancária",
   editor_designacoes: "editor de designações",
+  servo_territorios: "servo de territórios",
 };
 
 /** Ordem na tela e quem designa cada função de servo (espelha designar_servo). */
@@ -51,6 +52,7 @@ const SERVOS: { funcao: FuncaoServo; designadoPor: FuncaoApp; texto: string }[] 
   { funcao: "servo_contas", designadoPor: "secretario", texto: "Designado pelo secretário." },
   { funcao: "servo_publicacoes", designadoPor: "superintendente_servico", texto: "Designado pelo superintendente de serviço." },
   { funcao: "admin_conta_bancaria", designadoPor: "coordenador", texto: "Designado pelo coordenador." },
+  { funcao: "servo_territorios", designadoPor: "superintendente_servico", texto: "Designado pelo superintendente de serviço." },
 ];
 
 type Servo = { funcao: FuncaoServo; pessoa_id: string };
@@ -184,7 +186,7 @@ export async function SecaoAdministracao({
 
       <section className="card space-y-5 p-5 sm:p-6">
         <div>
-          <h3 className="font-semibold">Contas e publicações</h3>
+          <h3 className="font-semibold">Contas, publicações e territórios</h3>
           <p className="mt-1 text-sm text-slate-500">
             Anciãos ou servos ministeriais. Cada função é designada por quem a supervisiona.
           </p>

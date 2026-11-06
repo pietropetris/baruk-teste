@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { BookUser, CalendarRange, ClipboardPen, Server, Settings, ShieldCheck, Users, UsersRound } from "lucide-react";
+import { BookUser, CalendarRange, ClipboardPen, Map as IconeMapa, Server, Settings, ShieldCheck, Users, UsersRound } from "lucide-react";
 import { LogoPena } from "@/app/logo-pena";
 import { NavLink } from "./nav-link";
 import { BotaoSair, RegistrarServiceWorker } from "./service-worker";
@@ -82,6 +82,7 @@ async function MenuLateral() {
         registros: acessos.registros,
         areasServo: acessos.areasServo,
         sorteioDesignacoes: (await getAreasDesignacoes()).size > 0,
+        territorios: acessos.territorios,
       }}
     />
   );
@@ -98,8 +99,16 @@ async function NomeCongregacao() {
 
 async function MenuUsuario() {
   const { pessoa } = await getPessoa();
-  const { secretario, coordenador, superintendenteServico, adminInstalacao, superintendente, registros, areasServo } =
-    await getAcessos();
+  const {
+    secretario,
+    coordenador,
+    superintendenteServico,
+    adminInstalacao,
+    superintendente,
+    registros,
+    areasServo,
+    territorios,
+  } = await getAcessos();
 
   // No celular os itens mostram só o ícone (o nome fica para leitores de tela
   // e na dica ao passar o mouse); a partir de "sm" aparece o nome.
@@ -123,6 +132,12 @@ async function MenuUsuario() {
           <span className="sr-only sm:not-sr-only">
             {registros === "proprio" ? "Meu Registro" : "Registros"}
           </span>
+        </NavLink>
+      )}
+      {territorios && (
+        <NavLink href="/territorios" title="Territórios">
+          <IconeMapa className="size-4" />
+          <span className="sr-only">Territórios</span>
         </NavLink>
       )}
       {superintendente && (

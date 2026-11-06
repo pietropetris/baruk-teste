@@ -1,0 +1,66 @@
+# Notificações
+
+Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
+
+
+- **Opcionais e por escolha da pessoa** (card Notificações em Configurações,
+  `configuracoes/_notificacoes/`; `/notificacoes` redireciona para lá):
+  "Neste aparelho" (Web Push, em cada aparelho) e "por e-mail" (e-mail do
+  login). Desligadas até a pessoa ativar; quem não tem login não recebe.
+  Canais só aparecem se configurados (`lib/notificacoes/config.ts`,
+  `.env.example`): chaves VAPID para push, SMTP para e-mail.
+- **O que vai** (`lib/notificacoes/avisos.ts`): dia 1 — lembrete a quem não
+  enviou o relatório do mês que fechou; dia 5 — último aviso + resumo ao
+  secretário ("6 de 32 ainda não enviaram"). Cada pessoa liga/desliga cada
+  aviso e escolhe a hora (7h–22h, padrão 18h; colunas em
+  `notificacoes_preferencias`, migração 018). Cadastros criados depois do mês
+  não contam. Texto mínimo, sem dados de outras pessoas.
+  `notificacoes_enviadas` impede repetição.
+- **Agendamento**: pg_cron do Supabase (não Vercel) chama `POST
+  /api/notificacoes` **de hora em hora** (minuto 0, UTC) com `Authorization:
+  Bearer NOTIFICACOES_SEGREDO`; a rota envia a quem escolheu aquela hora ou uma
+  anterior e ainda não recebeu (uma execução perdida não perde o aviso). Configurar uma vez no
+  SQL Editor (extensões pg_cron e pg_net ativadas):
+  `select public.agendar_notificacoes('https://<app>/api/notificacoes', '<segredo>');`
+  Teste manual: a mesma chamada com `?dia=1` ou `?dia=5`, `&hora=22` (todos os
+  horários) e, se preciso, `&referencia=AAAA-MM` (mês do relatório; cadastros
+  de teste recentes não contam para meses anteriores). Depois, apague de
+  `notificacoes_enviadas` as linhas do teste, senão os avisos reais daquele mês
+  não saem.
+- **Lembretes das funções** (migrações 022 e 023; card "Lembretes da função" em Configurações,
+  `configuracoes/_lembretes/`; regras em `lib/notificacoes/funcoes.ts`, envio
+  em `lembretes-funcoes.ts`, na mesma rota de hora em hora):
+  - Depósito de donativos (semanal; dia e hora): servo de contas.
+  - Fechamento de contas (mensal; padrão dia 1, de 5 dias antes até o dia
+    10): servo de contas, administrador da conta bancária e secretário; o
+    coordenador recebe um aviso só (sem repetições nem insistência).
+  - Auditoria trimestral (dia 5 de set, dez, mar e jun; os três meses
+    anteriores): servo de contas, secretário e coordenador.
+  - Inventário de publicações (mensal; mesmos dias do fechamento, padrão
+    dia 1): servo de publicações (migração 023).
+  - "Adicionar repetições" (até 10 horários a mais) e "Continuar me lembrando"
+    (insistência baixa 12 h, média 6 h, alta 3 h; nunca das 21h às 8h): a
+    notificação traz "Já fiz" e "Me lembre de novo" (botões do Android e do
+    computador, por `/api/notificacoes/responder` com chave assinada; no
+    iPhone, os botões ficam no card). "Já fiz" zera até o próximo ciclo.
+  - **Área própria** (migração 024, `notificacoes_preferencias.lembretes_area_propria`,
+    vale em todos os aparelhos): no card, o grupo de cada servo (servo de
+    contas: depósito, fechamento e auditoria; servo de publicações:
+    inventário) tem "Mostrar numa área própria". Ligado, os lembretes saem de
+    Configurações e vão para Contas/Publicações (menu) ou, para o secretário,
+    para a aba da Visão Congregacional; a notificação passa a abrir a área.
+    O interruptor fica **só em Configurações** (a área não tem botão para
+    voltar). Os lembretes das outras funções (secretário, coordenador,
+    administrador da conta bancária) ficam sempre em Configurações.
+  - Sem escolhas gravadas, ligados só para o servo responsável (servo de
+    contas nos das contas, servo de publicações no inventário; depósito na
+    segunda às 9h); repetições e insistência começam desligadas para todos. Horários anteriores a `ativado_em` ou de mais de 24 h
+    atrás não saem atrasados. Teste manual: `?agora=AAAA-MM-DDTHH` (hora de
+    Brasília) na rota; as linhas de `notificacoes_enviadas` têm a referência
+    `<ciclo>@<hora>`, e o ciclo fica em `lembretes_ciclos` (apagar após o teste).
+- Service worker em `public/sw.js` (o arquivo é servido sem cache, `next.config.ts`); ícone da
+  barra `public/icones/badge-96.png` (gerado por `scripts/icones/gerar.mjs`).
+- Web Push exige **HTTPS**: no celular, teste pelo endereço da Vercel (o
+  `http://<IP>` da rede local não recebe notificações). No iPhone, só com o
+  Baruk instalado na tela de início.
+

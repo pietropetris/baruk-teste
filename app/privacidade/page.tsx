@@ -139,6 +139,12 @@ export default function PrivacidadePage() {
             Apple ou Mozilla) ou pelo e-mail configurado pela instalação, que também envia os convites. O texto
             dos avisos é mínimo e não leva dados de outras pessoas.
           </li>
+          <li>
+            <strong>Mapas:</strong> na área de Territórios, as imagens do mapa vêm de um serviço de mapas escolhido
+            pela instalação (por padrão, o OpenFreeMap, com dados do OpenStreetMap). Esse serviço recebe a região
+            que está sendo vista, não os territórios nem nomes. A localização do aparelho só é usada se você tocar
+            no botão de localização, e fica no aparelho.
+          </li>
         </Lista>
       </Secao>
 

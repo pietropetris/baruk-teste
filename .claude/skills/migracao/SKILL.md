@@ -52,7 +52,7 @@ Regras do projeto (CLAUDE.md → Convenções e "SQL portável"):
    substitui uma função que já está no schema (`create or replace`), troque a versão
    antiga em vez de duplicar. O arquivo usa CRLF: preserve.
 2. **`CLAUDE.md`**: troque "Última: **NNN**" e "a próxima é a **NNN+1**"; se criou
-   tabela, acrescente uma linha em "Modelo de dados".
+   tabela, acrescente uma linha em `docs/modelo-de-dados.md`.
 3. **Revisão**: peça ao agente `revisor-rls` para revisar o arquivo novo.
 4. **Aplicar**: não rode `db push` por conta própria. Diga ao usuário:
    `npx supabase db push --linked`, e depois confira com `npx supabase migration list --linked`.
