@@ -3,9 +3,9 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getPessoa } from "@/lib/pessoa";
 import { getAcessos } from "@/lib/permissoes";
-import { configMapa } from "@/lib/territorios/config";
+import { configMapa, fontesCasas } from "@/lib/territorios/config";
 import type { Territorio } from "@/lib/territorios/tipos";
-import { MapaTerritorios } from "./_componentes/mapa-territorios";
+import { MapaTerritorios, type LocalCongregacao } from "./_componentes/mapa-territorios";
 
 export const metadata: Metadata = { title: "Territórios" };
 
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Territórios" };
 // limites no mapa, para a comissão de serviço e o servo de territórios.
 export default function Pagina() {
   return (
-    <div className="space-y-6">
+    <div data-tela-cheia className="space-y-4">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Territórios</h1>
         <p className="mt-1 text-sm text-slate-500">Limites de cada território no mapa.</p>
@@ -30,11 +30,45 @@ async function Conteudo() {
   const { territorios: temAcesso } = await getAcessos();
   if (!pessoa || !temAcesso) redirect("/");
 
-  const { data, error } = await supabase.rpc("territorios_mapa");
+  const [{ data, error }, { data: congregacao }, { data: contagem }] = await Promise.all([
+    supabase.rpc("territorios_mapa"),
+    supabase
+      .from("congregacoes")
+      .select("localizacao_nome, localizacao_lat, localizacao_lon, localizacao_caixa")
+      .eq("id", pessoa.congregacao_id)
+      .maybeSingle<{
+        localizacao_nome: string | null;
+        localizacao_lat: number | null;
+        localizacao_lon: number | null;
+        localizacao_caixa: number[] | null;
+      }>(),
+    supabase.rpc("contagem_imoveis"),
+  ]);
+  const casasPorTerritorio = Object.fromEntries(
+    ((contagem ?? []) as { territorio_id: string; casas: number }[]).map((c) => [c.territorio_id, c.casas]),
+  );
   if (error) {
     console.error("Erro ao carregar territórios:", error.code, error.message);
     return <p className="card p-5 text-sm text-red-600">Não foi possível carregar os territórios.</p>;
   }
 
-  return <MapaTerritorios territorios={(data ?? []) as Territorio[]} config={configMapa()} />;
+  const local: LocalCongregacao | null =
+    congregacao?.localizacao_nome && congregacao.localizacao_lat != null && congregacao.localizacao_lon != null
+      ? {
+          nome: congregacao.localizacao_nome,
+          lat: congregacao.localizacao_lat,
+          lon: congregacao.localizacao_lon,
+          caixa: congregacao.localizacao_caixa,
+        }
+      : null;
+
+  return (
+    <MapaTerritorios
+      territorios={(data ?? []) as Territorio[]}
+      config={configMapa()}
+      local={local}
+      fontes={fontesCasas()}
+      casasPorTerritorio={casasPorTerritorio}
+    />
+  );
 }

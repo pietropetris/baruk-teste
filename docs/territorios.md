@@ -18,6 +18,27 @@ tomadas em nov/2026; **etapa 1 feita** (migração 028), o resto planejado.
   `app/(app)/territorios/_componentes/mapa-territorios.tsx`.
 - Mapa: `MAPA_ESTILO_URL` (padrão OpenFreeMap) e satélite opcional
   (`MAPA_SATELITE_URL`, `MAPA_SATELITE_ATRIBUICAO`); `lib/territorios/config.ts`.
+- **Localização da congregação** (migração 029): município escolhido numa
+  busca com sugestões (API do Photon, `MAPA_BUSCA_URL`, padrão o servidor
+  público), só salva um lugar da lista (`app/(app)/_localizacao/`). Define o
+  coordenador (card na Administração) ou o administrador da instalação
+  (`/instalacao`). Sem territórios, o mapa abre no município; "Ir para…"
+  volta a ele.
+
+- **Casas** (etapa 2, migração 030): `territorio_imoveis` (contorno,
+  origem, número, observações, "não visitar"). No cartão do território:
+  "+ Casa" (retângulo ou retângulo inclinado do terra-draw; toque numa casa
+  para editar ou excluir) e "Importar" (`_componentes/casas.tsx`). A
+  importação roda no navegador (`lib/territorios/importar.ts`):
+  - VIDA: país pela busca reversa do Photon (`paises.ts`, ISO2→ISO3),
+    arquivo da célula S2 que cobre o território (lista do bucket +
+    `s2-geometry`) e só os blocos de 5 mil linhas cuja caixa cruza a do
+    território (`hyparquet`, leitura por trechos; o contorno já vem em
+    GeoJSON). Centro do território de Rio do Campo: 4 de 508 blocos, 3,4 MB.
+  - OSM: Overpass pela caixa. Depois, centro dentro do limite e área
+    mínima (padrão 20 m², tira galpões); prévia tracejada; grava em lotes de
+    500 (`importar_imoveis` ignora repetidas e fora do território).
+  - Variáveis: `MAPA_VIDA_URL`, `MAPA_OVERPASS_URL` (`.env.example`).
 
 ## Decisões
 
@@ -65,3 +86,18 @@ tomadas em nov/2026; **etapa 1 feita** (migração 028), o resto planejado.
 3. Acesso pela saída de campo e compartilhamento com capitães.
 4. Importação de mapas antigos (KML, foto alinhada) e leitura por IA.
 5. Designações de território (saída/devolução), cartão em PDF, uso offline.
+
+## Imagens aéreas sem chave (conferido em 06/11/2026)
+
+O botão "Satélite" aceita qualquer serviço de tiles raster em
+`MAPA_SATELITE_URL`, inclusive **WMS** com `{bbox-epsg-3857}` no lugar da caixa.
+
+- **Santa Catarina — SIGSC (SDE/SC)**: ortofotomosaico RGB do
+  aerolevantamento estadual (2010–2012), cerca de 0,5 m por pixel (casas
+  nítidas em Rio do Campo; construções novas faltam). WMS 1.3.0 público,
+  sem autenticação, HTTPS, CORS liberado; GetCapabilities declara
+  `Fees: NONE` e `AccessConstraints: NONE`. Portal: https://sigsc2.ciasc.sc.gov.br/
+  ```
+  MAPA_SATELITE_URL=https://sigsc.sc.gov.br/sigserver/SIGSC/wms?service=WMS&version=1.3.0&request=GetMap&layers=OrtoRGB-Landsat-2012&styles=&crs=EPSG:3857&bbox={bbox-epsg-3857}&width=256&height=256&format=image/jpeg
+  MAPA_SATELITE_ATRIBUICAO=Ortofoto SDE/SC (SIGSC), 2010–2012
+  ```

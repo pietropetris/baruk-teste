@@ -42,10 +42,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </Suspense>
         </div>
       </header>
-      {/* Com o assistente de voz, espaço embaixo para o botão flutuante não cobrir o fim da página. */}
+      {/* Com o assistente de voz, espaço embaixo para o botão flutuante não cobrir o fim da página.
+          Página com data-tela-cheia (ex.: Territórios) usa toda a largura. */}
       <div className="flex flex-1 flex-col lg:pl-64">
         <main
-          className={`mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10 ${assistenteDisponivel() ? "pb-24 sm:pb-24" : ""}`}
+          className={`mx-auto w-full max-w-5xl flex-1 has-data-tela-cheia:max-w-none has-data-tela-cheia:md:py-6 px-4 py-6 sm:px-6 sm:py-10 ${assistenteDisponivel() ? "pb-24 sm:pb-24" : ""}`}
         >
           {children}
         </main>

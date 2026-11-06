@@ -5,6 +5,8 @@ import { formatarData } from "@/lib/mes";
 import { exigirAdminInstalacao } from "@/lib/permissoes";
 import { DefinirCoordenador, NovaCongregacao } from "./formularios";
 import { ResponderPedido } from "./pedidos-exclusao";
+import { LocalizacaoCongregacao } from "../_localizacao/localizacao";
+import { urlBuscaLugares } from "@/lib/territorios/config";
 
 export const metadata: Metadata = { title: "Instalação" };
 
@@ -24,6 +26,7 @@ type CongregacaoInstalacao = {
   coordenador_email: string | null;
   coordenador_entrou: boolean | null;
   pessoas_ativas: number;
+  localizacao_nome: string | null;
 };
 
 async function Instalacao() {
@@ -87,6 +90,13 @@ async function Instalacao() {
               </dd>
             </div>
           </dl>
+          <LocalizacaoCongregacao
+            congregacao={c.id}
+            atual={c.localizacao_nome}
+            urlBusca={urlBuscaLugares()}
+            podeEditar
+            compacto
+          />
           <DefinirCoordenador congregacao={c.id} temCoordenador={Boolean(c.coordenador_nome)} />
         </section>
       ))}

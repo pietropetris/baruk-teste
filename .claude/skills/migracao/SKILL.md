@@ -12,7 +12,7 @@ Se não vier, deduza do que a mudança faz.
 
 - Liste `supabase/migrations/` e pegue o maior `NNN` + 1 (três dígitos). Confira com a
   linha "Última: **NNN**" do `CLAUDE.md`; se divergirem, avise o usuário antes de seguir.
-- Rode `npx supabase migration list --linked` e confira que não há migração local pendente
+- Rode `npx supabase migration list --remote` e confira que não há migração local pendente
   (local sem remoto). Se houver, avise: a nova vai depender dela.
 
 ## 2. Arquivo `supabase/migrations/NNN_nome.sql`
@@ -55,6 +55,6 @@ Regras do projeto (CLAUDE.md → Convenções e "SQL portável"):
    tabela, acrescente uma linha em `docs/modelo-de-dados.md`.
 3. **Revisão**: peça ao agente `revisor-rls` para revisar o arquivo novo.
 4. **Aplicar**: não rode `db push` por conta própria. Diga ao usuário:
-   `npx supabase db push --linked`, e depois confira com `npx supabase migration list --linked`.
+   `npx supabase db push --remote`, e depois confira com `npx supabase migration list --remote`.
    Lembre que o push do código para a `main` só deve ir depois da migração aplicada
    (o hook de push bloqueia se esquecer).

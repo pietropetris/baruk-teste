@@ -21,12 +21,12 @@ const avisos = [];
 
 // 1. Migrações pendentes.
 try {
-  const saida = rodar("npx supabase migration list --linked --output-format json", 120_000);
+  const saida = rodar("npx supabase migration list --remote --output-format json", 120_000);
   const json = JSON.parse(saida.slice(saida.indexOf("{")));
   const pendentes = (json.migrations ?? []).filter((m) => m.local && !m.remote).map((m) => m.local);
   if (pendentes.length > 0) {
     bloqueios.push(
-      `Migração local ainda não aplicada no banco: ${pendentes.join(", ")}. O usuário precisa rodar "npx supabase db push --linked" antes do push.`,
+      `Migração local ainda não aplicada no banco: ${pendentes.join(", ")}. O usuário precisa rodar "npx supabase db push --remote" antes do push.`,
     );
   }
 } catch (e) {

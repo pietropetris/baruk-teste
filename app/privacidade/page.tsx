@@ -143,7 +143,11 @@ export default function PrivacidadePage() {
             <strong>Mapas:</strong> na área de Territórios, as imagens do mapa vêm de um serviço de mapas escolhido
             pela instalação (por padrão, o OpenFreeMap, com dados do OpenStreetMap). Esse serviço recebe a região
             que está sendo vista, não os territórios nem nomes. A localização do aparelho só é usada se você tocar
-            no botão de localização, e fica no aparelho.
+            no botão de localização, e fica no aparelho. Ao definir a localização da congregação, o texto
+            digitado na busca vai ao serviço de busca de lugares da instalação (por padrão, o Photon, também com
+            dados do OpenStreetMap). Ao importar casas num território, o aparelho baixa os contornos públicos de
+            construções da região (VIDA, no Source Cooperative, ou OpenStreetMap); esses serviços recebem só a área
+            consultada.
           </li>
         </Lista>
       </Secao>

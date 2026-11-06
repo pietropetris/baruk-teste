@@ -3,7 +3,9 @@
 Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
 
 
-- `congregacoes` — id = número oficial.
+- `congregacoes` — id = número oficial; `localizacao_*` (migração 029): município
+  escolhido na busca de lugares (nome, ponto e caixa para o mapa), definido
+  pelo coordenador ou pelo administrador da instalação.
 - `pessoas` — toda pessoa da congregação, **com ou sem login**
   (`usuario_id` opcional → `auth.users`). `designacao` (publicador/servo/ancião),
   `pioneiro_regular` | `pioneiro_especial` | `missionario_campo` (excludentes),
@@ -59,6 +61,11 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   4326). Comissão e servo de territórios (`servos_designados`, designado pelo
   SS) leem por `territorios_mapa` (GeoJSON) e gravam só por
   `salvar_territorio` / `excluir_territorio` (`cuida_territorios_da`).
+- `territorio_imoveis` (migração 030): casas e construções de cada
+  território (contorno Polygon, origem VIDA/OSM/manual, número,
+  observações, `nao_visitar`). Mesmo acesso dos territórios; grava-se por
+  `salvar_imovel`, `excluir_imoveis` e `importar_imoveis` (lotes de até
+  500, até 20 mil casas por território, ignora repetidas e fora do território).
 - Login de uma pessoa: convite por e-mail (`inviteUserByEmail`), a pessoa
   define a senha em `/definir-senha`. Não há cadastro aberto.
 
