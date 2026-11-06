@@ -153,10 +153,23 @@ export type PessoaDesignavel = {
   batizado: boolean | null;
   designacao: "publicador" | "servo_ministerial" | "anciao" | null;
   ativo: boolean;
+  /** Migração 027 (só para quem edita): sexo, família e situação para partes, sem o motivo. */
+  sexo: "masculino" | "feminino" | null;
+  familia_id: number | null;
+  /** false = não habilitado ou repreendido (o motivo não vem). */
+  pode_partes: boolean | null;
+  /** Idoso ou limitado: recebe poucas partes. */
+  limitado: boolean | null;
 };
 
+/** Designado e ajudante: mesmo sexo (conhecido) ou mesma família (igual a podem_fazer_par no banco). */
+export function podemFazerPar(a: PessoaDesignavel, b: PessoaDesignavel): boolean {
+  if (a.sexo && a.sexo === b.sexo) return true;
+  return a.familia_id !== null && a.familia_id === b.familia_id;
+}
+
 export function apta(p: PessoaDesignavel, regra: Regra): boolean {
-  if (!p.ativo) return false;
+  if (!p.ativo || p.pode_partes === false) return false;
   switch (regra) {
     case "qualquer":
       return true;

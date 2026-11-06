@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookUser, ChevronRight, KeyRound, ShieldCheck, UserPlus } from "lucide-react";
+import { BookUser, ChevronRight, KeyRound, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { exigirSecretario } from "@/lib/permissoes";
 import { nomeDoGrupo } from "@/lib/grupos";
 import { SecaoAdministracao } from "../../_administracao/secao";
@@ -91,6 +91,10 @@ async function ListaPessoas({
           <Link href="/secretario/pessoas/contatos" className="btn-secondary">
             <BookUser className="size-4" />
             Lista de contatos
+          </Link>
+          <Link href="/secretario/pessoas/familias" className="btn-secondary">
+            <Users className="size-4" />
+            Famílias
           </Link>
           <Link href="/secretario/pessoas/novo" className="btn-primary">
             <UserPlus className="size-4" />

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { BookOpen, Brush, CalendarDays, Mic2, Users } from "lucide-react";
+import { BookOpen, Brush, CalendarDays, Dices, Mic2, Users } from "lucide-react";
 import { AbasArea, type Aba } from "../_visao/abas-area";
 
 const PRINCIPAIS: Aba[] = [
@@ -16,11 +16,23 @@ const SECUNDARIAS: Aba[] = [
   { href: "/designacoes/indicadores", rotulo: "Indicadores e som", icone: Mic2 },
 ];
 
-/** Todas as abas, na ordem (subitens da barra lateral no desktop). */
-export const ABAS_DESIGNACOES: Aba[] = [...PRINCIPAIS, ...SECUNDARIAS];
+/** Só para quem monta as designações. */
+const SORTEIO: Aba = { href: "/designacoes/sorteio", rotulo: "Sorteio", icone: Dices };
 
-export function AbasDesignacoes() {
-  return <AbasArea rotulo="Designações" principais={PRINCIPAIS} secundarias={SECUNDARIAS} pathname={usePathname()} />;
+/** Todas as abas, na ordem (subitens da barra lateral no desktop). */
+export function abasDesignacoes(sorteio: boolean): Aba[] {
+  return [...PRINCIPAIS, ...SECUNDARIAS, ...(sorteio ? [SORTEIO] : [])];
+}
+
+export function AbasDesignacoes({ sorteio }: { sorteio: boolean }) {
+  return (
+    <AbasArea
+      rotulo="Designações"
+      principais={PRINCIPAIS}
+      secundarias={[...SECUNDARIAS, ...(sorteio ? [SORTEIO] : [])]}
+      pathname={usePathname()}
+    />
+  );
 }
 
 /** Sem destaque, para o fallback do <Suspense> (pré-renderização). */

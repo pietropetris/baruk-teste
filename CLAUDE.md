@@ -33,8 +33,8 @@ aberto: [docs/roadmap.md](docs/roadmap.md).
   então não use `begin`/`commit` nas novas. `000_base.sql` é o estado completo
   até a 016 (cria um banco novo); as antigas 002–016 ficam em
   `supabase/migracoes-antigas/`, só como histórico. Após cada migração,
-  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **026**
-  (a próxima é a **027**).
+  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **027**
+  (a próxima é a **028**).
 - Páginas com dados do usuário: componente async dentro de `<Suspense>`
   (exigência do `cacheComponents`); `params`/`searchParams` são Promises.
   Hooks como `usePathname` também precisam de `<Suspense>`.
@@ -200,6 +200,12 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   som, microfone), `saidas_campo` + `designacoes_campo`, `grupos_limpeza` +
   `grupos_limpeza_membros` (pessoa em um grupo só) + `limpeza_config` (início
   do rodízio) + `limpeza_semanas` (exceções). Semana = a segunda-feira.
+- `familias` + `familias_membros` (migração 027; pessoa em uma família só;
+  o secretário grava, a comissão lê) e `situacoes_partes` (limitado, não
+  habilitado, repreendido; **confidencial**: só a comissão lê, só o
+  secretário define por `definir_situacao_partes`). Sem coluna de
+  congregação nelas: tabela com chave para pessoas **e** congregacoes faz a
+  API achar duas ligações e quebra a consulta do cadastro (ver 026).
 - Login de uma pessoa: convite por e-mail (`inviteUserByEmail`), a pessoa
   define a senha em `/definir-senha`. Não há cadastro aberto.
 
@@ -312,6 +318,26 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   (irmão batizado).
 - **Limpeza**: grupos (pessoa em um grupo só), rodízio semanal a partir de
   `limpeza_config.semana_inicio` na ordem dos grupos; exceção por semana.
+- **Situação para partes e famílias** (migração 027; ficha da pessoa e
+  `secretario/pessoas/familias`): "Repreendido(a)" e "Não habilitado" não
+  recebem partes, apoio nem dirigência (`pessoa_apta`); "Idoso ou limitado"
+  recebe poucas (sorteio). Quem monta as designações recebe só `pode_partes`
+  e `limitado`, nunca o motivo (decisão: o editor precisa saber que a pessoa
+  não recebe partes; entre "não habilitado" e "repreendido" ele não
+  distingue). Ao marcar uma das duas, a pessoa sai das designações da semana
+  atual em diante (`definir_situacao_partes`). Nas partes do ministério, designado e
+  ajudante do mesmo sexo ou da mesma família (trigger `validar_par_parte`).
+- **Sorteio** (aba Sorteio, só para quem edita; `lib/designacoes/sorteio.ts`,
+  função pura): semanas escolhidas (até 8) e áreas (meio de semana, fim de
+  semana — presidente e leitor; o discurso público fica manual —,
+  indicadores e som, campo; a limpeza já roda pelo rodízio). Pontos: semanas
+  desde a última vez na categoria − partes nas últimas 8 semanas; limitado
+  −15 e no máximo uma a cada 4 semanas; ancião/servo com parte em 6 das
+  últimas 8 semanas −12 nas partes de estudante; par repetido nas últimas
+  26 semanas −10 por vez; pequeno fator aleatório. Mais restritas primeiro;
+  quem já tem parte na reunião só entra se não houver outro. Prévia na tela,
+  grava com as funções de sempre (regras no banco). Semana não montada usa
+  a estrutura padrão (`lib/designacoes/modelos.ts`).
 
 ## S-21 (Registro de Publicador de Congregação)
 

@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Como o Baruk usa seus dados" };
 
 // Política de privacidade. Ao mudar o que o app guarda ou envia, atualize o
 // texto e a data abaixo.
-const ULTIMA_ALTERACAO = "05/11/2026";
+const ULTIMA_ALTERACAO = "06/11/2026";
 
 export default function PrivacidadePage() {
   return (
@@ -68,6 +68,12 @@ export default function PrivacidadePage() {
             grupos de limpeza do Salão e quem são os indicadores, o som e o microfone volante; e quem são os
             editores de designações.
           </li>
+          <li>
+            <strong>Para as designações:</strong> as famílias (quem é da mesma família, para as partes feitas em
+            dupla) e, se for o caso, uma situação que limita ou impede partes nas reuniões. Essa situação só a
+            comissão de serviço vê; quem monta as designações vê apenas que a pessoa não recebe partes ou recebe
+            poucas, nunca o motivo.
+          </li>
           <li>Os pedidos de exclusão de dados feitos pelo app.</li>
         </Lista>
       </Secao>
@@ -96,7 +102,8 @@ export default function PrivacidadePage() {
           <li>
             Todos da congregação: as designações (reuniões, campo, limpeza, indicadores e som), com o nome de quem
             faz cada uma. Para mostrar só quem pode cada parte, quem monta as designações vê também se a pessoa é
-            irmão ou irmã, se é batizada e se é servo ministerial ou ancião — nada além disso do cadastro.
+            irmão ou irmã, se é batizada, se é servo ministerial ou ancião, a família e se recebe partes (sem o
+            motivo) — nada além disso do cadastro.
           </li>
         </Lista>
         <p>Essas regras são garantidas no próprio banco de dados, e não apenas nas telas.</p>

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { CircleAlert, LoaderCircle, PencilLine, Plus, Save, TriangleAlert, X } from "lucide-react";
 import {
   comAjudante,
+  podemFazerPar,
   LIMITES,
   regraAjudante,
   regraDaParte,
@@ -16,6 +17,7 @@ import {
   type Secao,
   type TipoParte,
 } from "@/lib/designacoes/tipos";
+import { estruturaMeioPadrao } from "@/lib/designacoes/modelos";
 import { salvarReuniao } from "../actions";
 import { EscolherPessoa, nomeDe } from "./escolher-pessoa";
 
@@ -47,21 +49,8 @@ const nova = (secao: Secao, tipo: TipoParte, minutos: number | null = null): Lin
   tema: "",
 });
 
-function modelo(visita: boolean): Linha[] {
-  return [
-    nova("abertura", "presidente"),
-    nova("tesouros", "tesouros", 10),
-    nova("tesouros", "joias", 10),
-    nova("tesouros", "leitura", 4),
-    nova("ministerio", "iniciando_conversas", 3),
-    nova("ministerio", "cultivando_interesse", 4),
-    nova("ministerio", "fazendo_discipulos", 5),
-    nova("vida_crista", "consideracao", 15),
-    nova("vida_crista", "necessidades_locais", 15),
-    nova("vida_crista", visita ? "discurso_superintendente" : "estudo_biblico", 30),
-    nova("encerramento", "oracao_final"),
-  ];
-}
+/** Semana ainda não montada: a estrutura padrão (lib/designacoes/modelos.ts). */
+const modelo = (visita: boolean): Linha[] => estruturaMeioPadrao(visita).map((p) => deParte(p));
 
 const deParte = (p: Parte): Linha => ({
   chave: `p${p.id ?? ++contador}`,
@@ -193,9 +182,17 @@ export function ReuniaoMeio({
       className="w-full sm:w-56"
     />
   );
-  const ajudante = (l: Linha, rotulo: string) => (
+  const ajudante = (l: Linha, rotulo: string) => {
+    // No ministério, o par é do mesmo sexo ou da mesma família (o banco também confere).
+    const designado = pessoas.find((p) => p.id === l.designado_id);
+    const pares = pessoas.filter(
+      (p) =>
+        p.id !== l.designado_id &&
+        (!designado || !comAjudante(l.tipo) || podemFazerPar(designado, p) || p.id === l.ajudante_id),
+    );
+    return (
     <EscolherPessoa
-      pessoas={pessoas.filter((p) => p.id !== l.designado_id)}
+      pessoas={pares}
       regra={regraAjudante(l.tipo)}
       valor={l.ajudante_id}
       aoMudar={(id) => alterar(l.chave, { ajudante_id: id })}
@@ -203,7 +200,8 @@ export function ReuniaoMeio({
       vazio={rotulo}
       className="w-full sm:w-56"
     />
-  );
+    );
+  };
   const remover = (l: Linha, pode: boolean) =>
     pode ? (
       <button

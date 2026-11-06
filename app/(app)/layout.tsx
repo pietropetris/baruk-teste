@@ -8,6 +8,7 @@ import { sair } from "@/app/auth/actions";
 import { getPessoa } from "@/lib/pessoa";
 import { getAcessos } from "@/lib/permissoes";
 import { assistenteDisponivel } from "@/lib/ia/comandos";
+import { getAreasDesignacoes } from "@/lib/designacoes/dados";
 import { Assistente } from "./_assistente/assistente";
 import { BarraLateral } from "./barra-lateral";
 import { AREAS_SERVO } from "@/lib/notificacoes/funcoes";
@@ -80,6 +81,7 @@ async function MenuLateral() {
         superintendente: acessos.superintendente,
         registros: acessos.registros,
         areasServo: acessos.areasServo,
+        sorteioDesignacoes: (await getAreasDesignacoes()).size > 0,
       }}
     />
   );

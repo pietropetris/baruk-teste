@@ -11,6 +11,8 @@ import type { Contato, Grupo } from "@/lib/types";
 import { PessoaForm, type PessoaEditavel } from "../pessoa-form";
 import { AcessoApp } from "../acesso-app";
 import { ContatoForm } from "../contato-form";
+import type { SituacaoPartes } from "../familias/actions";
+import { SituacaoPartesCard } from "../situacao-partes";
 
 export const metadata: Metadata = { title: "Editar cadastro" };
 
@@ -41,7 +43,7 @@ async function Edicao({ id }: { id: string }) {
   if (!UUID.test(id)) notFound();
   const { supabase, pessoa: secretario } = await exigirSecretario();
 
-  const [pessoaRes, gruposRes, contatoRes, membrosRes] = await Promise.all([
+  const [pessoaRes, gruposRes, contatoRes, membrosRes, situacaoRes, familiaRes] = await Promise.all([
     supabase
       .from("pessoas")
       .select(
@@ -75,7 +77,15 @@ async function Edicao({ id }: { id: string }) {
         { id: string; nome: string; contatos: { telefone: string | null } | null }[],
         { merge: false }
       >(),
+    supabase.from("situacoes_partes").select("situacao").eq("pessoa_id", id).maybeSingle<{ situacao: SituacaoPartes }>(),
+    supabase
+      .from("familias_membros")
+      .select("familias(nome)")
+      .eq("pessoa_id", id)
+      .maybeSingle<{ familias: { nome: string } | null }>(),
   ]);
+  if (situacaoRes.error) console.error("Erro ao carregar a situação para partes:", situacaoRes.error);
+  if (familiaRes.error) console.error("Erro ao carregar a família:", familiaRes.error);
 
   if (pessoaRes.error) throw new Error(`Erro ao carregar cadastro: ${pessoaRes.error.message}`);
   const pessoa = pessoaRes.data;
@@ -112,6 +122,14 @@ async function Edicao({ id }: { id: string }) {
             id: g.id,
             nome: nomeDoGrupo(g.nome, grupos.length, secretario.congregacao?.nome),
           }))}
+        />
+      </section>
+
+      <section className="card p-5 sm:p-6">
+        <SituacaoPartesCard
+          pessoaId={pessoa.id}
+          situacao={situacaoRes.data?.situacao ?? "normal"}
+          familia={familiaRes.data?.familias?.nome ?? null}
         />
       </section>
 

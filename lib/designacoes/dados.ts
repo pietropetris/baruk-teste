@@ -7,17 +7,21 @@ import type { AreaDesignacoes, Evento, Parte, PessoaDesignavel } from "./tipos";
 // Todos da congregação leem; quem edita cada área vem de
 // minhas_areas_designacoes (as mesmas regras que o banco usa ao gravar).
 
+/** Áreas das designações que o login edita (menu, abas e páginas). */
+export const getAreasDesignacoes = cache(async (): Promise<Set<AreaDesignacoes>> => {
+  const { supabase, pessoa } = await getPessoa();
+  if (!pessoa) return new Set();
+  const { data, error } = await supabase.rpc("minhas_areas_designacoes");
+  if (error) console.error("Erro ao carregar as permissões das designações:", error);
+  return new Set((data as AreaDesignacoes[] | null) ?? []);
+});
+
 /** Pessoas (nome e o necessário para as regras) e as áreas que o login edita. */
 export const getBaseDesignacoes = cache(async () => {
   const { supabase, pessoa } = await getPessoa();
   if (!pessoa) return null;
-  const [pessoasRes, areasRes] = await Promise.all([
-    supabase.rpc("pessoas_designaveis"),
-    supabase.rpc("minhas_areas_designacoes"),
-  ]);
+  const [pessoasRes, areas] = await Promise.all([supabase.rpc("pessoas_designaveis"), getAreasDesignacoes()]);
   if (pessoasRes.error) throw new Error(`Erro ao carregar as pessoas: ${pessoasRes.error.message}`);
-  if (areasRes.error) console.error("Erro ao carregar as permissões das designações:", areasRes.error);
-  const areas = new Set((areasRes.data as AreaDesignacoes[] | null) ?? []);
   const pessoas = (pessoasRes.data as PessoaDesignavel[] | null) ?? [];
   return { supabase, congregacaoId: pessoa.congregacao_id, pessoas, areas };
 });

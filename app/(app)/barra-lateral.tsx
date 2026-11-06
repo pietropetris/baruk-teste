@@ -26,7 +26,7 @@ import { AREAS_SERVO } from "@/lib/notificacoes/funcoes";
 import { abasDoSecretario } from "./secretario/abas";
 import { ICONE_AREA } from "./_servos/icones";
 import { ABAS_ADMINISTRACAO } from "./administracao/abas";
-import { ABAS_DESIGNACOES } from "./designacoes/abas";
+import { abasDesignacoes } from "./designacoes/abas";
 
 /** O que o login atual pode ver (calculado no servidor, em layout.tsx). */
 export type MenuLateral = {
@@ -44,6 +44,8 @@ export type MenuLateral = {
   registros: "todos" | "grupo" | "proprio";
   /** Áreas próprias dos lembretes dos servos (Contas, Publicações; para o secretário, abas). */
   areasServo: ServoComArea[];
+  /** Monta designações (aba Sorteio). */
+  sorteioDesignacoes: boolean;
 };
 
 type Item = { rotulo: string; icone: LucideIcon } & ({ href: string } | { subitens: Aba[] });
@@ -58,7 +60,7 @@ function itensDoMenu(m: MenuLateral): Item[] {
       href: "/registros",
     });
   }
-  if (m.temCadastro) itens.push({ rotulo: "Designações", icone: CalendarRange, subitens: ABAS_DESIGNACOES });
+  if (m.temCadastro) itens.push({ rotulo: "Designações", icone: CalendarRange, subitens: abasDesignacoes(m.sorteioDesignacoes) });
   if (m.superintendente) itens.push({ rotulo: "Meu Grupo", icone: UsersRound, href: "/grupo" });
   if (m.secretario) {
     itens.push({ rotulo: "Visão Congregacional", icone: Users, subitens: abasDoSecretario(m.areasServo) });
