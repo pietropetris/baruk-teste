@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookUser,
+  CalendarRange,
   ChevronDown,
   ClipboardPen,
   LogOut,
@@ -25,6 +26,7 @@ import { AREAS_SERVO } from "@/lib/notificacoes/funcoes";
 import { abasDoSecretario } from "./secretario/abas";
 import { ICONE_AREA } from "./_servos/icones";
 import { ABAS_ADMINISTRACAO } from "./administracao/abas";
+import { ABAS_DESIGNACOES } from "./designacoes/abas";
 
 /** O que o login atual pode ver (calculado no servidor, em layout.tsx). */
 export type MenuLateral = {
@@ -56,6 +58,7 @@ function itensDoMenu(m: MenuLateral): Item[] {
       href: "/registros",
     });
   }
+  if (m.temCadastro) itens.push({ rotulo: "Designações", icone: CalendarRange, subitens: ABAS_DESIGNACOES });
   if (m.superintendente) itens.push({ rotulo: "Meu Grupo", icone: UsersRound, href: "/grupo" });
   if (m.secretario) {
     itens.push({ rotulo: "Visão Congregacional", icone: Users, subitens: abasDoSecretario(m.areasServo) });

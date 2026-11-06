@@ -84,6 +84,30 @@ export async function designarServo(_prev: DesignacaoState, formData: FormData):
   return { status: "sucesso", mensagem: pessoaId === "" ? `Ninguém designado como ${rotulo.toLowerCase()}.` : `${rotulo} salvo.` };
 }
 
+/** Inclui ou tira um Editor de Designações (até 3; coordenador ou secretário, migração 025). */
+export async function definirEditorDesignacoes(
+  pessoaId: unknown,
+  incluir: unknown,
+): Promise<{ ok: true } | { ok: false; mensagem: string }> {
+  if (typeof pessoaId !== "string" || !UUID.test(pessoaId) || typeof incluir !== "boolean") {
+    return { ok: false, mensagem: "Pessoa inválida." };
+  }
+  const ctx = await funcaoDaAcao(["coordenador", "secretario"]);
+  if (!ctx) return { ok: false, mensagem: "Apenas o coordenador ou o secretário define os editores." };
+
+  const { error } = await ctx.supabase.rpc("definir_editor_designacoes", {
+    congregacao: ctx.pessoa.congregacao_id,
+    alvo: pessoaId,
+    incluir,
+  });
+  if (error) {
+    console.error("Erro ao definir editor de designações:", error);
+    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível salvar.") };
+  }
+  refresh();
+  return { ok: true };
+}
+
 /** Superintendente de um grupo (vazio = nenhum). */
 export async function designarSuperintendenteGrupo(
   _prev: DesignacaoState,

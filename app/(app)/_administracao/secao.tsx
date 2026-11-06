@@ -15,6 +15,7 @@ import {
 } from "@/lib/types";
 import { designarFuncao, designarServo, designarSuperintendenteGrupo } from "./actions";
 import { Designacao, type OpcaoPessoa } from "./designacao";
+import { EditoresDesignacoes } from "./editores-designacoes";
 
 // Administração da congregação: no fim de Pessoas da Congregação (secretário)
 // e em /administracao (coordenador ou SS que não é secretário). O coordenador
@@ -27,7 +28,7 @@ type PessoaFuncao = Pick<Pessoa, "id" | "nome" | "designacao" | "funcoes" | "ati
 type Historico = {
   id: number;
   pessoa_nome: string;
-  funcao: FuncaoApp | FuncaoServo | "superintendente_grupo";
+  funcao: FuncaoApp | FuncaoServo | "superintendente_grupo" | "editor_designacoes";
   grupo_nome: string | null;
   acao: "designado" | "removido";
   feito_por_nome: string | null;
@@ -42,6 +43,7 @@ const NOME_FUNCAO: Record<Historico["funcao"], string> = {
   servo_contas: "servo de contas",
   servo_publicacoes: "servo de publicações",
   admin_conta_bancaria: "administrador da conta bancária",
+  editor_designacoes: "editor de designações",
 };
 
 /** Ordem na tela e quem designa cada função de servo (espelha designar_servo). */
@@ -67,7 +69,7 @@ export async function SecaoAdministracao({
   const designa = (f: FuncaoApp) =>
     f === "coordenador" ? coordenador : f === "secretario" ? ehSecretario(pessoa) : ehSuperintendenteServico(pessoa);
 
-  const [pessoasRes, gruposRes, servosRes, historicoRes] = await Promise.all([
+  const [pessoasRes, gruposRes, servosRes, historicoRes, editoresRes] = await Promise.all([
     supabase
       .from("pessoas")
       .select("id, nome, designacao, funcoes, ativo")
@@ -93,11 +95,17 @@ export async function SecaoAdministracao({
       .order("id", { ascending: false })
       .limit(30)
       .overrideTypes<Historico[], { merge: false }>(),
+    supabase
+      .from("editores_designacoes")
+      .select("pessoa_id")
+      .eq("congregacao_id", pessoa.congregacao_id)
+      .overrideTypes<{ pessoa_id: string }[], { merge: false }>(),
   ]);
 
   const erro = pessoasRes.error ?? gruposRes.error ?? servosRes.error;
   if (erro) throw new Error(`Erro ao carregar a administração: ${erro.message}`);
   if (historicoRes.error) console.error("Erro ao carregar o histórico de funções:", historicoRes.error);
+  if (editoresRes.error) console.error("Erro ao carregar os editores de designações:", editoresRes.error);
 
   const pessoas = pessoasRes.data ?? [];
   const grupos = gruposRes.data ?? [];
@@ -199,6 +207,21 @@ export async function SecaoAdministracao({
             </Funcao>
           ),
         )}
+      </section>
+
+      <section className="card space-y-4 p-5 sm:p-6">
+        <div>
+          <h3 className="font-semibold">Editores de Designações</h3>
+          <p className="mt-1 text-sm text-slate-500">
+            Até três pessoas. Editam as reuniões, o campo, a limpeza e os indicadores e som; o coordenador e o
+            secretário os escolhem.
+          </p>
+        </div>
+        <EditoresDesignacoes
+          editores={(editoresRes.data ?? []).map((e) => ({ id: e.pessoa_id, nome: nomeDe(e.pessoa_id) ?? "—" }))}
+          opcoes={ativos.map((p) => ({ id: p.id, nome: p.nome }))}
+          podeEditar={editaGrupos}
+        />
       </section>
 
       <section className="card space-y-5 p-5 sm:p-6">

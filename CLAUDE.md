@@ -33,8 +33,8 @@ aberto: [docs/roadmap.md](docs/roadmap.md).
   então não use `begin`/`commit` nas novas. `000_base.sql` é o estado completo
   até a 016 (cria um banco novo); as antigas 002–016 ficam em
   `supabase/migracoes-antigas/`, só como histórico. Após cada migração,
-  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **024**
-  (a próxima é a **025**).
+  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **026**
+  (a próxima é a **027**).
 - Páginas com dados do usuário: componente async dentro de `<Suspense>`
   (exigência do `cacheComponents`); `params`/`searchParams` são Promises.
   Hooks como `usePathname` também precisam de `<Suspense>`.
@@ -119,6 +119,9 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
     `secretario/publicacoes` (abas da Visão Congregacional; no celular, no ⋮).
     Página comum em `_servos/area.tsx` (lembretes + histórico do que foi feito).
   - `instalacao/` — administrador da instalação (congregações e coordenadores).
+  - `designacoes/` — Designações, para todos (abas: Meio de semana, Fim de
+    semana, Campo, Limpeza, Indicadores e som; seletor de semana `?semana=`).
+    Componentes em `designacoes/_componentes/`; regras e dados em `lib/designacoes/`.
   - `_visao/` e `_registros/` — componentes compartilhados (pastas privadas);
     `_visao/captura-voz.tsx` é a captura de voz comum aos microfones.
   - `_assistente/` — assistente de voz (microfone flutuante, no layout).
@@ -191,6 +194,12 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
 - `lembretes_ciclos` — por pessoa, lembrete e ciclo (semana, mês ou
   trimestre): último aviso, "Me lembre de novo" e "Já fiz". O envio grava
   (chave secreta); a pessoa responde por `responder_lembrete`.
+- Designações (migração 025; ver "Designações" abaixo): `editores_designacoes`
+  (até 3 por congregação), `semanas_reuniao` (evento da semana),
+  `partes_reuniao` (partes do meio e do fim de semana e o apoio: indicadores,
+  som, microfone), `saidas_campo` + `designacoes_campo`, `grupos_limpeza` +
+  `grupos_limpeza_membros` (pessoa em um grupo só) + `limpeza_config` (início
+  do rodízio) + `limpeza_semanas` (exceções). Semana = a segunda-feira.
 - Login de uma pessoa: convite por e-mail (`inviteUserByEmail`), a pessoa
   define a senha em `/definir-senha`. Não há cadastro aberto.
 
@@ -266,6 +275,43 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
     Totais (participaram, horas, estudos) abaixo do último. Secretário: menu ⋮
     de cada grupo → "Editar relatórios do mês" (todas as pessoas do grupo de
     uma vez; `salvarMesEmMassa`, mesmos campos do "Editar todos" do registro).
+
+## Designações (migração 025)
+
+- **Montagem manual** (sem copiar textos das publicações: os termos do
+  jw.org proíbem distribuir textos do site como parte de um app ou subi-los
+  a um servidor usado por um app). Todos da congregação veem; nomes por
+  `pessoas_designaveis` (pessoas_select não libera os outros ao publicador).
+- **Quem edita** (`pode_editar_designacoes`; a tela usa
+  `minhas_areas_designacoes`): meio e fim de semana — coordenador e Editores
+  de Designações; campo — SS, coordenador e editores; limpeza — editores e
+  SS; indicadores e som — editores e coordenador. Editores: até 3, definidos
+  pelo coordenador ou secretário (card na Administração; histórico).
+- **Regras no banco** (`salvar_reuniao`, `salvar_apoio`, `pessoa_apta`):
+  - Meio de semana: presidente (servo/ancião); Tesouros 10 e Joias 10
+    (servo/ancião), Leitura 4 (irmão); ministério 3–5 partes de 1–5 min
+    (irmãos e irmãs com ajudante; Discurso só irmão); Nossa vida cristã 2–4
+    partes de 3–20 min (servo/ancião; Necessidades locais só ancião;
+    personalizável com tema) + Estudo Bíblico de Congregação 30 min (dirigente
+    servo/ancião, leitor irmão); oração final (irmão batizado).
+  - Fim de semana: presidente, orador (da congregação ou nome de fora) e
+    leitor de A Sentinela — irmãos batizados; tema editável.
+  - Evento da semana (`definir_evento_semana`): visita do superintendente
+    (estudo vira discurso dele; no fim de semana ele faz o discurso público,
+    estudo 30 min sem leitor e discurso final) e assembleia, congresso ou
+    reunião especial (cancelam as duas reuniões).
+  - Batizado = data de batismo, ancião/servo ou pioneiro; homem = sexo
+    masculino ou ancião/servo. Publicador sem data de batismo ou sem sexo no
+    cadastro não aparece para essas partes.
+- **Indicadores e som**: 2 indicadores (irmãos batizados), som e microfone
+  volante (batizados; irmãs com "Incluir irmãs") por reunião; aparecem nas
+  páginas das reuniões. Sugestão em `lib/designacoes/sugestao.ts`: sem parte
+  na reunião → menos partes e minutos → menos apoio nas últimas 8 semanas.
+- **Campo**: saídas fixas (dia, horário, urbano/rural/alternado a partir de
+  uma semana de referência, dirigente fixo opcional) e dirigente por semana
+  (irmão batizado).
+- **Limpeza**: grupos (pessoa em um grupo só), rodízio semanal a partir de
+  `limpeza_config.semana_inicio` na ordem dos grupos; exceção por semana.
 
 ## S-21 (Registro de Publicador de Congregação)
 

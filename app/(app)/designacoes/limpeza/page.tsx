@@ -1,0 +1,72 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { getBaseDesignacoes } from "@/lib/designacoes/dados";
+import type { GrupoLimpeza } from "@/lib/designacoes/limpeza";
+import { deslocarSemana, semanaDaUrl } from "@/lib/designacoes/semana";
+import { getPessoa } from "@/lib/pessoa";
+import { CadastroIndisponivel } from "../../_visao/cadastro-indisponivel";
+import { Cabecalho } from "../_componentes/cabecalho";
+import { Limpeza } from "../_componentes/limpeza";
+
+export const metadata: Metadata = { title: "Limpeza do Salão" };
+
+export default function LimpezaPage({ searchParams }: PageProps<"/designacoes/limpeza">) {
+  return (
+    <Suspense fallback={<div className="skeleton h-96 rounded-2xl" />}>
+      {searchParams.then(({ semana }) => (
+        <Conteudo semanaParam={semana} />
+      ))}
+    </Suspense>
+  );
+}
+
+async function Conteudo({ semanaParam }: { semanaParam: string | string[] | undefined }) {
+  const base = await getBaseDesignacoes();
+  if (!base) {
+    const { userId, erroPessoa } = await getPessoa();
+    return <CadastroIndisponivel userId={userId} erro={erroPessoa?.message} />;
+  }
+  // Depois de carregar o cadastro (leitura dinâmica): a semana padrão usa a data de hoje.
+  const semana = semanaDaUrl(semanaParam);
+  const { supabase, congregacaoId } = base;
+  const [gruposRes, membrosRes, configRes, excecoesRes] = await Promise.all([
+    supabase
+      .from("grupos_limpeza")
+      .select("id, nome, ordem")
+      .eq("congregacao_id", congregacaoId)
+      .overrideTypes<GrupoLimpeza[], { merge: false }>(),
+    supabase.from("grupos_limpeza_membros").select("pessoa_id, grupo_id").overrideTypes<
+      { pessoa_id: string; grupo_id: number }[],
+      { merge: false }
+    >(),
+    supabase
+      .from("limpeza_config")
+      .select("semana_inicio")
+      .eq("congregacao_id", congregacaoId)
+      .maybeSingle<{ semana_inicio: string }>(),
+    supabase
+      .from("limpeza_semanas")
+      .select("semana, grupo_id")
+      .eq("congregacao_id", congregacaoId)
+      .gte("semana", semana)
+      .lte("semana", deslocarSemana(semana, 8))
+      .overrideTypes<{ semana: string; grupo_id: number }[], { merge: false }>(),
+  ]);
+  const erro = gruposRes.error ?? membrosRes.error ?? configRes.error ?? excecoesRes.error;
+  if (erro) throw new Error(`Erro ao carregar a limpeza: ${erro.message}`);
+
+  return (
+    <div className="space-y-5">
+      <Cabecalho titulo="Limpeza do Salão" caminho="/designacoes/limpeza" semana={semana} />
+      <Limpeza
+        semana={semana}
+        grupos={gruposRes.data ?? []}
+        membros={Object.fromEntries((membrosRes.data ?? []).map((m) => [m.pessoa_id, m.grupo_id]))}
+        inicio={configRes.data?.semana_inicio ?? null}
+        excecoes={(excecoesRes.data ?? []).map((e) => [e.semana, e.grupo_id])}
+        pessoas={base.pessoas}
+        podeEditar={base.areas.has("limpeza")}
+      />
+    </div>
+  );
+}

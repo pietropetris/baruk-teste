@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { BookUser, ClipboardPen, Server, Settings, ShieldCheck, Users, UsersRound } from "lucide-react";
+import { BookUser, CalendarRange, ClipboardPen, Server, Settings, ShieldCheck, Users, UsersRound } from "lucide-react";
 import { LogoPena } from "@/app/logo-pena";
 import { NavLink } from "./nav-link";
 import { BotaoSair, RegistrarServiceWorker } from "./service-worker";
@@ -107,6 +107,12 @@ async function MenuUsuario() {
         <NavLink href="/horas" ativoEm={["/horas", "/publicador"]} title="Meu Relatório">
           <ClipboardPen className="size-4" />
           <span className="sr-only sm:not-sr-only">Meu Relatório</span>
+        </NavLink>
+      )}
+      {pessoa && (
+        <NavLink href="/designacoes" title="Designações">
+          <CalendarRange className="size-4" />
+          <span className="sr-only sm:not-sr-only">Designações</span>
         </NavLink>
       )}
       {pessoa && !secretario && (

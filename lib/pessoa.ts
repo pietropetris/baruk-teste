@@ -22,7 +22,7 @@ export const getPessoa = cache(async () => {
   const { data: pessoa, error } = await supabase
     .from("pessoas")
     .select(
-      "id, nome, designacao, pioneiro_regular, pioneiro_especial, missionario_campo, funcoes, grupo_id, ativo, congregacao_id, congregacao:congregacoes(id, nome)",
+      "id, nome, designacao, pioneiro_regular, pioneiro_especial, missionario_campo, funcoes, grupo_id, ativo, congregacao_id, congregacao:congregacoes!pessoas_congregacao_id_fkey(id, nome)",
     )
     .eq("usuario_id", userId)
     .eq("ativo", true)

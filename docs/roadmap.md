@@ -76,8 +76,21 @@ princípios do projeto: [decisoes.md](decisoes.md).
 - Área própria opcional para os lembretes do servo de contas e do servo de
   publicações (item Contas/Publicações no menu; aba na Visão Congregacional
   para o secretário), escolhida em Configurações (migração 024) (27/10/2026).
+- Designações (migrações 025 e 026): reunião do meio e do fim de semana (com
+  visita do superintendente e semanas de assembleia, congresso ou reunião
+  especial), reuniões de campo (saídas fixas, alternadas e dirigente fixo),
+  limpeza do Salão (grupos em rodízio) e indicadores, som e microfone volante
+  (com sugestão); até 3 Editores de Designações. Montagem manual (05/11/2026).
 
 ## Próximos passos
+
+- [ ] **Designações, próximos passos**: lembretes e notificações (a quem tem
+      parte, dirigentes, grupo de limpeza, indicadores e som); exportar ou
+      imprimir o quadro de anúncios; completar sexo e data de batismo dos
+      publicadores no cadastro (sem eles, a pessoa não aparece nas partes de
+      irmãos ou de batizados). Decidir à parte: preencher a estrutura das
+      partes a partir da apostila baixada do jw.org no navegador (só números e
+      tipos, sem texto; ver os termos de uso).
 
 - [ ] **Conferir a publicação na Vercel** depois do push de 779b6fb (notificações
       de hora em hora, Registrar horas, S-88) e se o `agendar_notificacoes` já
@@ -170,8 +183,8 @@ princípios do projeto: [decisoes.md](decisoes.md).
       congregação e o primeiro secretário; configurar Auth (URL do app,
       redirects, SMTP); e trocar as variáveis de **Production** na Vercel
       para as chaves dele.
-- [ ] Módulos futuros: partes das reuniões, saídas de campo, territórios,
-      discursos em outras congregações; várias congregações usando o app.
+- [ ] Módulos futuros: territórios, discursos em outras congregações; várias
+      congregações usando o app.
 
 ## Fase de distribuição (futuro)
 
