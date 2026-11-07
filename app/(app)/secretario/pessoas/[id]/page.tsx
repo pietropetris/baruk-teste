@@ -43,7 +43,7 @@ async function Edicao({ id }: { id: string }) {
   if (!UUID.test(id)) notFound();
   const { supabase, pessoa: secretario } = await exigirSecretario();
 
-  const [pessoaRes, gruposRes, contatoRes, membrosRes, situacaoRes, familiaRes] = await Promise.all([
+  const [pessoaRes, gruposRes, contatoRes, membrosRes, situacaoRes, familiaRes, dirigenteRes] = await Promise.all([
     supabase
       .from("pessoas")
       .select(
@@ -83,7 +83,14 @@ async function Edicao({ id }: { id: string }) {
       .select("familias(nome)")
       .eq("pessoa_id", id)
       .maybeSingle<{ familias: { nome: string } | null }>(),
+    supabase.rpc("situacao_dirigente_campo", { alvo: id }),
   ]);
+  if (dirigenteRes.error) console.error("Erro ao carregar o dirigente de campo:", dirigenteRes.error);
+  const dirigente = (dirigenteRes.data as { efetivo: boolean; editavel: boolean; motivo: string | null }[] | null)?.[0] ?? {
+    efetivo: false,
+    editavel: false,
+    motivo: "Não foi possível carregar.",
+  };
   if (situacaoRes.error) console.error("Erro ao carregar a situação para partes:", situacaoRes.error);
   if (familiaRes.error) console.error("Erro ao carregar a família:", familiaRes.error);
 
@@ -130,6 +137,7 @@ async function Edicao({ id }: { id: string }) {
           pessoaId={pessoa.id}
           situacao={situacaoRes.data?.situacao ?? "normal"}
           familia={familiaRes.data?.familias?.nome ?? null}
+          dirigente={dirigente}
         />
       </section>
 

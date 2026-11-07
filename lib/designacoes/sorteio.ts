@@ -255,7 +255,7 @@ export function sortear({
         if (saida.dirigente_fixo_id) continue;
         if (!opcoes.manter) s.campo[saida.id] = null;
         if (!s.campo[saida.id]) {
-          s.campo[saida.id] = escolher("homem_batizado", "campo", semana, naSemana);
+          s.campo[saida.id] = escolher("dirigente_campo", "campo", semana, naSemana);
         }
         const d = s.campo[saida.id];
         if (d) naSemana.add(d);
@@ -271,7 +271,7 @@ export function sortear({
 /** Ordem de preenchimento: quem tem menos candidatos vai primeiro. */
 function peso(reuniao: Reuniao, tipo: TipoParte): number {
   const regra = regraDaParte(reuniao, tipo);
-  return regra === "anciao" ? 0 : regra === "servo_anciao" ? 1 : regra === "homem_batizado" ? 2 : regra === "homem" ? 3 : 4;
+  return regra === "anciao" ? 0 : regra === "servo_anciao" ? 1 : regra === "homem_batizado" || regra === "dirigente_campo" ? 2 : regra === "homem" ? 3 : 4;
 }
 
 /** Histórico a partir das partes salvas (antes das semanas sorteadas). */

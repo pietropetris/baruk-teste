@@ -3,9 +3,11 @@
 import { useState, useTransition } from "react";
 import { CircleAlert, LoaderCircle, MapPin, PencilLine, Plus, Repeat, Save, Settings2, Trash2, UserRound } from "lucide-react";
 import { horaCurta, localNaSemana, ROTULO_LOCAL, type Local, type Saida } from "@/lib/designacoes/campo";
-import { NOMES_DIAS, rotuloDia } from "@/lib/designacoes/semana";
+import { deslocarSemana, NOMES_DIAS, rotuloDia, semanaAtual } from "@/lib/designacoes/semana";
+import type { TerritorioDaSaida, TerritorioOpcao } from "@/lib/territorios/tipos";
 import type { PessoaDesignavel } from "@/lib/designacoes/tipos";
-import { excluirSaida, salvarDirigentes, salvarSaida, type SaidaEnviada } from "../actions";
+import { designarTerritoriosSemana, excluirSaida, salvarDirigentes, salvarSaida, type SaidaEnviada } from "../actions";
+import { CampoTerritorio } from "./campo-territorio";
 import { EscolherPessoa, nomeDe } from "./escolher-pessoa";
 
 // Reuniões de campo da semana: cada saída (dia, horário, urbano ou rural) e
@@ -18,6 +20,10 @@ export function Campo({
   dirigentes,
   pessoas,
   podeEditar,
+  territorios,
+  opcoesTerritorio,
+  podeDesignarTerritorio,
+  minhaPessoa,
 }: {
   semana: string;
   saidas: Saida[];
@@ -25,6 +31,11 @@ export function Campo({
   dirigentes: Record<number, string | null>;
   pessoas: PessoaDesignavel[];
   podeEditar: boolean;
+  /** Território de cada saída na semana (migração 033). */
+  territorios: Record<number, TerritorioDaSaida>;
+  opcoesTerritorio: TerritorioOpcao[];
+  podeDesignarTerritorio: boolean;
+  minhaPessoa: string | null;
 }) {
   const [editando, setEditando] = useState(false);
   const [gerenciando, setGerenciando] = useState(false);
@@ -32,6 +43,18 @@ export function Campo({
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, iniciar] = useTransition();
   const designaveis = saidas.filter((s) => !s.dirigente_fixo_id);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [designando, iniciarTerritorios] = useTransition();
+
+  function designarSequencia() {
+    setErro(null);
+    setAviso(null);
+    iniciarTerritorios(async () => {
+      const r = await designarTerritoriosSemana(semana);
+      if (r.ok) setAviso(r.mensagem ?? null);
+      else setErro(r.mensagem);
+    });
+  }
 
   function salvar() {
     setErro(null);
@@ -78,7 +101,7 @@ export function Campo({
                   {editando && !fixo ? (
                     <EscolherPessoa
                       pessoas={pessoas}
-                      regra="homem_batizado"
+                      regra="dirigente_campo"
                       valor={valores[s.id] ?? null}
                       aoMudar={(id) => setValores((v) => ({ ...v, [s.id]: id }))}
                       rotulo={`Dirigente: ${rotuloDia(semana, s.dia_semana)} ${horaCurta(s.horario)}`}
@@ -90,10 +113,33 @@ export function Campo({
                       {fixo && <span className="block text-right text-xs font-normal text-slate-500">dirigente fixo</span>}
                     </span>
                   )}
+                  <CampoTerritorio
+                    semana={semana}
+                    saidaId={s.id}
+                    local={local}
+                    info={territorios[s.id]}
+                    opcoes={opcoesTerritorio}
+                    podeDesignar={podeDesignarTerritorio}
+                    souDirigente={
+                      minhaPessoa !== null &&
+                      atual === minhaPessoa &&
+                      (semana === semanaAtual() || semana === deslocarSemana(semanaAtual(), -1))
+                    }
+                  />
                 </li>
               );
             })}
           </ul>
+        )}
+
+        {podeDesignarTerritorio && saidas.length > 0 && (
+          <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 px-4 py-3 sm:px-5">
+            <button type="button" onClick={designarSequencia} disabled={designando} className="btn-secondary">
+              {designando ? <LoaderCircle className="size-4 animate-spin" /> : <MapPin className="size-4" />}
+              Designar territórios da semana
+            </button>
+            {aviso && <p className="text-sm text-slate-600">{aviso}</p>}
+          </div>
         )}
 
         {podeEditar && (
@@ -298,7 +344,7 @@ function GerenciarSaidas({ semana, saidas, pessoas }: { semana: string; saidas: 
             </span>
             <EscolherPessoa
               pessoas={pessoas}
-              regra="homem_batizado"
+              regra="dirigente_campo"
               valor={form.dirigente_fixo_id}
               aoMudar={(id) => setForm({ ...form, dirigente_fixo_id: id })}
               rotulo="Dirigente fixo"

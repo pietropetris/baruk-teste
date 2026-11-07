@@ -35,6 +35,12 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
 - **Campo**: saídas fixas (dia, horário, urbano/rural/alternado a partir de
   uma semana de referência, dirigente fixo opcional) e dirigente por semana
   (irmão batizado).
+- **Dirigente de campo** (migração 034): o dirigente da saída (semana e fixo) precisa
+  ser "dirigente de campo" (`pessoa_apta` regra `dirigente_campo`): irmão batizado,
+  ligado na ficha (padrão: todos, menos idoso/limitado, repreendido e não habilitado).
+- **Território de cada saída** (migração 033): em Campo, cada saída mostra o
+  território/quadra designado e, para quem designa, os botões de designar.
+  Detalhes em [territorios.md](territorios.md).
 - **Limpeza**: grupos (pessoa em um grupo só), rodízio semanal a partir de
   `limpeza_config.semana_inicio` na ordem dos grupos; exceção por semana.
 - **Situação para partes e famílias** (migração 027; ficha da pessoa e

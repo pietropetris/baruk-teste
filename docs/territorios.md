@@ -40,6 +40,80 @@ tomadas em nov/2026; **etapa 1 feita** (migração 028), o resto planejado.
     500 (`importar_imoveis` ignora repetidas e fora do território).
   - Variáveis: `MAPA_VIDA_URL`, `MAPA_OVERPASS_URL` (`.env.example`).
 
+- **Quadras e partes internas** (etapa 2b, migração 031): `territorio_divisoes`.
+  No urbano chamam-se quadras; no rural, partes (opcionais nos dois; o
+  território continua podendo ficar sem divisão). Desenha-se no cartão do
+  território ("Nova quadra/parte"; toque numa existente para editar) e o
+  banco recorta pelo limite. A **ordem** (setas no cartão) é a sequência
+  em que as designações vão passar. Cada casa pertence à divisão que contém
+  o seu ponto interno, atribuída pelo banco ao gravar a casa e ao
+  salvar/reordenar/excluir divisões. Importação de casas continua por
+  território inteiro.
+- **Tipo do imóvel** (migração 032): casa (padrão), **moradia de irmão**
+  (azul no mapa) ou **Salão do Reino** (verde). Quem edita o território define
+  no formulário da casa; o título aparece ao abrir a casa e no mapa (zoom
+  alto). As importações entram como casa.
+- **"Não visitar"**: só o superintendente de serviço, o servo de territórios e
+  os superintendentes de grupo criam ou alteram (`pode_marcar_nao_visitar`);
+  os demais da comissão veem a casa marcada mas não mudam. O SG só poderá usar
+  quando tiver acesso ao território (etapa seguinte).
+
+## Designação por saída de campo (etapa 3, migração 033)
+
+- **Designação** (`territorio_designacoes`, por saída + semana): a unidade é um
+  território inteiro ou uma quadra/parte. Em **Designações → Campo**, todos veem
+  "Território 12 · Quadra 3" em cada saída (`territorios_da_semana`); quem designa
+  (editores da área Campo, SS, coordenador, servo de territórios) usa **Designar
+  territórios da semana** (sequência automática) ou "Alterar" por saída (escolhe o
+  território e a quadra, ou volta ao automático / remove).
+- **Sequência** (`proxima_unidade`): só territórios do **mesmo tipo do local da saída
+  naquela semana** (urbano/rural; `local_da_saida` repete a conta da alternância).
+  Dentro do território em andamento, pela **ordem das quadras**; quando todas
+  estiverem cobertas, o ciclo fecha (`territorios.ciclo_inicio`,
+  `ciclo_concluido_em`) e segue para outro território do tipo: os nunca
+  trabalhados primeiro (por número), depois o de ciclo concluído há mais tempo.
+  Território sem quadras conta como uma unidade. Unidades já designadas a outra
+  saída (sem trabalho registrado, das últimas 3 semanas em diante) não se repetem.
+- **A cobertura vem só dos trabalhos concluídos** (`territorio_trabalhos.concluida`),
+  nunca das designações: se o dirigente trabalhou outra quadra ou território, o
+  designado continua descoberto e volta; o que foi de fato trabalhado conta. Sem
+  marcar "concluída", a unidade volta na próxima designação.
+- **Dirigente** (`/campo-territorio`, link na saída em Designações → Campo): vê o
+  território designado no mapa (`meu_territorio_campo`, `territorio_para_campo`),
+  toca nas casas (1 toque = feito, 2 = não encontrado, 3 = limpa), pode marcar o
+  restante, e registra (`registrar_trabalho`). Vale na semana da saída e na
+  seguinte; o dirigente é o da semana ou, sem ele, o fixo. Comissão e servo de
+  territórios também registram. Acesso **só por funções** do banco (as tabelas
+  continuam fechadas).
+- **"Trabalhei outro território"**: o dirigente escolhe o território (e a quadra
+  ou "inteiro"), marca as casas e escreve o **motivo** (obrigatório no banco
+  quando território ou quadra diferem do designado; `diferente`).
+- Casas "não visitar" não entram no registro e o dirigente nunca as altera.
+- **Fora desta etapa**: capitães (`territorio_compartilhamentos`); cartão em PDF
+  e uso offline.
+
+## Quem vê e quem edita (migração 034)
+
+- **Edita** (`cuida_territorios_da`): comissão de serviço e servo de territórios.
+- **Só vê** (`ve_territorios_da`): **dirigentes de campo** e **superintendentes de
+  grupo**. Veem o menu Territórios, o mapa, as quadras/partes, as casas (cor por
+  tipo, "não visitar") e o histórico. Não veem as **observações** de território,
+  quadra e casa (só quem cuida). Nada de editar; marcar casas como feitas só pelo
+  dirigente da saída, na semana dela (`/campo-territorio`).
+- **Dirigente de campo** (ficha da pessoa → Designações nas reuniões, interruptor
+  "Dirigente de Campo", só o secretário): por padrão todo irmão batizado, menos
+  quem é "idoso ou limitado"; repreendido e não habilitado nunca. O banco guarda só a
+  exceção (`dirigentes_campo_opcoes`), então mudar sexo, batismo ou situação muda
+  o resultado sozinho. É a regra `dirigente_campo` de `pessoa_apta`, que vale
+  para o dirigente da saída (semana e fixo) e para o sorteio. Quem deixa de ser
+  dirigente sai das saídas desta semana em diante.
+- **"Não visitar"**: SS, servo de territórios e SGs marcam e tiram pela casa, mesmo
+  sem editar (`definir_nao_visitar`).
+- **Histórico** (`historico_territorio`, filtrado no banco): quem só vê recebe os
+  trabalhos concluídos como "Feito em dd/mm/aaaa" por quadra/parte, **sem nome**;
+  quem cuida recebe o completo (dirigente, saída, casas feitas e não encontradas,
+  motivo de ter mudado de território, trabalhos parciais).
+
 ## Decisões
 
 - **Geometria com PostGIS** (extensão padrão do Postgres, não exclusiva do
@@ -83,6 +157,7 @@ tomadas em nov/2026; **etapa 1 feita** (migração 028), o resto planejado.
 1. Migração: PostGIS, `territorios`, servo de territórios, RLS básica
    (comissão + servo de territórios); tela com mapa e desenho de polígonos.
 2. Casas: importação VIDA (e OSM) com prévia; adição manual; "não visitar".
+   2b. Quadras e partes internas (migração 031, feita).
 3. Acesso pela saída de campo e compartilhamento com capitães.
 4. Importação de mapas antigos (KML, foto alinhada) e leitura por IA.
 5. Designações de território (saída/devolução), cartão em PDF, uso offline.

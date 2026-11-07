@@ -60,21 +60,30 @@ export const ehAdminInstalacao = cache(async (): Promise<boolean> => {
 });
 
 export const getAcessos = cache(async () => {
-  const { pessoa } = await getPessoa();
+  const { supabase, pessoa } = await getPessoa();
   const [grupos, adminInstalacao, { servos, areas }] = await Promise.all([
     getGruposSupervisionados(),
     ehAdminInstalacao(),
     getServosEAreas(),
   ]);
   const todos = veTodosRegistros(pessoa);
+  const editaTerritorios = todos || servos.includes("servo_territorios");
+  // Dirigentes de campo e SGs só veem os territórios (migração 034).
+  let veTerritorios = editaTerritorios || grupos.length > 0;
+  if (!veTerritorios && pessoa) {
+    const { data } = await supabase.rpc("posso_ver_territorios");
+    veTerritorios = data === true;
+  }
   return {
     secretario: ehSecretario(pessoa),
     coordenador: ehCoordenador(pessoa),
     superintendenteServico: ehSuperintendenteServico(pessoa),
     adminInstalacao,
     superintendente: grupos.length > 0,
-    /** Territórios (migração 028): comissão de serviço e servo de territórios. */
-    territorios: todos || servos.includes("servo_territorios"),
+    /** Vê os territórios: quem edita, dirigentes de campo e SGs (migrações 028 e 034). */
+    territorios: veTerritorios,
+    /** Edita os territórios: comissão de serviço e servo de territórios. */
+    territoriosEditar: editaTerritorios,
     /** Áreas próprias de lembretes dos servos que a pessoa ativou (migração 024). */
     areasServo: areas,
     /**

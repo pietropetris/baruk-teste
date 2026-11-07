@@ -33,8 +33,8 @@ aberto: [docs/roadmap.md](docs/roadmap.md).
   então não use `begin`/`commit` nas novas. `000_base.sql` é o estado completo
   até a 016 (cria um banco novo); as antigas 002–016 ficam em
   `supabase/migracoes-antigas/`, só como histórico. Após cada migração,
-  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **030**
-  (a próxima é a **031**).
+  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **034**
+  (a próxima é a **035**).
 - Páginas com dados do usuário: componente async dentro de `<Suspense>`
   (exigência do `cacheComponents`); `params`/`searchParams` são Promises.
   Hooks como `usePathname` também precisam de `<Suspense>`.
@@ -122,6 +122,7 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   - `designacoes/` — Designações, para todos (abas: Meio de semana, Fim de
     semana, Campo, Limpeza, Indicadores e som; seletor de semana `?semana=`).
     Componentes em `designacoes/_componentes/`; regras e dados em `lib/designacoes/`.
+  - `campo-territorio/` — o dirigente registra o que trabalhou do território da saída (migração 033).
   - `_visao/` e `_registros/` — componentes compartilhados (pastas privadas);
     `_visao/captura-voz.tsx` é a captura de voz comum aos microfones.
   - `_assistente/` — assistente de voz (microfone flutuante, no layout).

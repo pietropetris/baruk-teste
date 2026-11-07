@@ -6,6 +6,7 @@ import { Ban, Download, House, Loader2, Plus, Trash2, TriangleAlert } from "luci
 import { buscarOsm, buscarVida, type Candidata, type FontesCasas } from "@/lib/territorios/importar";
 import type { Territorio } from "@/lib/territorios/tipos";
 import {
+  definirNaoVisitar,
   excluirImoveis,
   importarLote,
   salvarImovel,
@@ -17,6 +18,15 @@ import {
 
 // Painéis das casas de um território (migração 030; ver docs/territorios.md).
 // O mapa (mapa-territorios.tsx) desenha; aqui ficam os formulários.
+
+/** Título de cada tipo de imóvel (migração 032) e a cor no mapa. */
+export const ROTULO_TIPO: Record<Imovel["tipo"], string> = {
+  casa: "Casa",
+  moradia_irmao: "Moradia de irmão",
+  salao: "Salão do Reino",
+};
+
+export const COR_TIPO = { moradia_irmao: "#2563EB", salao: "#16A34A" } as const;
 
 export const ROTULO_ORIGEM: Record<Imovel["origem"], string> = {
   manual: "Desenhada à mão",
@@ -33,14 +43,18 @@ export function ResumoCasas({
   erro,
   onAdicionar,
   onImportar,
+  somenteLeitura = false,
 }: {
   imoveis: Imovel[];
   carregando: boolean;
   erro: string | null;
   onAdicionar: () => void;
   onImportar: () => void;
+  somenteLeitura?: boolean;
 }) {
   const naoVisitar = imoveis.filter((i) => i.nao_visitar).length;
+  const moradias = imoveis.filter((i) => i.tipo === "moradia_irmao").length;
+  const saloes = imoveis.filter((i) => i.tipo === "salao").length;
   return (
     <div className="space-y-2 border-t border-slate-100 pt-3">
       <p className="flex items-center gap-2 text-sm text-slate-700">
@@ -54,8 +68,24 @@ export function ResumoCasas({
           </span>
         )}
       </p>
+      {(moradias > 0 || saloes > 0) && (
+        <p className="flex flex-wrap gap-x-3 text-xs text-slate-600">
+          {moradias > 0 && (
+            <span className="flex items-center gap-1">
+              <span className="inline-block size-2.5 rounded-sm" style={{ background: COR_TIPO.moradia_irmao }} />
+              {moradias} {moradias === 1 ? "moradia de irmão" : "moradias de irmãos"}
+            </span>
+          )}
+          {saloes > 0 && (
+            <span className="flex items-center gap-1">
+              <span className="inline-block size-2.5 rounded-sm" style={{ background: COR_TIPO.salao }} />
+              {saloes === 1 ? "Salão do Reino" : `${saloes} Salões do Reino`}
+            </span>
+          )}
+        </p>
+      )}
       {erro && <p className="text-sm text-red-600">{erro}</p>}
-      <div className="flex gap-2">
+      <div className={somenteLeitura ? "hidden" : "flex gap-2"}>
         <button type="button" onClick={onAdicionar} className="btn-secondary flex-1 px-3">
           <Plus className="size-4" /> Casa
         </button>
@@ -63,7 +93,65 @@ export function ResumoCasas({
           <Download className="size-4" /> Importar
         </button>
       </div>
-      {imoveis.length > 0 && <p className="text-xs text-slate-500">Toque numa casa no mapa para editar.</p>}
+      {imoveis.length > 0 && <p className="text-xs text-slate-500">Toque numa casa no mapa para {somenteLeitura ? "ver" : "editar"}.</p>}
+    </div>
+  );
+}
+
+/**
+ * Casa para quem só vê (dirigente de campo e SG, migração 034): título, número,
+ * quadra e se é para não visitar; o SG (e SS e servo de territórios) também
+ * marca ou tira o "não visitar".
+ */
+export function DetalheCasa({
+  casa,
+  divisao,
+  podeNaoVisitar,
+  onFechar,
+  onAlterada,
+}: {
+  casa: Imovel | null;
+  divisao: string | null;
+  podeNaoVisitar: boolean;
+  onFechar: () => void;
+  onAlterada: () => void;
+}) {
+  const [pendente, iniciar] = useTransition();
+  const [erro, setErro] = useState<string | null>(null);
+  if (!casa) return null;
+
+  function alternar() {
+    if (!casa) return;
+    setErro(null);
+    iniciar(async () => {
+      const r = await definirNaoVisitar(casa.id, !casa.nao_visitar);
+      if (r.erro) setErro(r.erro);
+      else onAlterada();
+    });
+  }
+
+  return (
+    <div className="card space-y-3 p-4">
+      <h2 className="font-semibold">{ROTULO_TIPO[casa.tipo]}</h2>
+      <p className="text-sm text-slate-600">
+        {casa.numero ? `Número ${casa.numero}` : "Sem número"}
+        {divisao && ` · ${divisao}`}
+      </p>
+      {casa.nao_visitar && (
+        <p className="flex items-center gap-1.5 text-sm font-medium text-red-600">
+          <Ban className="size-4" /> Não visitar
+        </p>
+      )}
+      {podeNaoVisitar && (
+        <button type="button" onClick={alternar} disabled={pendente} className="btn-secondary w-full">
+          {pendente && <Loader2 className="size-4 animate-spin" />}
+          {casa.nao_visitar ? "Tirar “não visitar”" : "Marcar como “não visitar”"}
+        </button>
+      )}
+      {erro && <p className="text-sm text-red-600">{erro}</p>}
+      <button type="button" onClick={onFechar} className="btn-secondary w-full">
+        Fechar
+      </button>
     </div>
   );
 }
@@ -74,6 +162,8 @@ export function FormCasa({
   casa,
   contorno,
   desenhando,
+  podeNaoVisitar,
+  divisao,
   tipoDesenho,
   onTipoDesenho,
   onCancelar,
@@ -84,6 +174,10 @@ export function FormCasa({
   casa: Imovel | null;
   contorno: Polygon | null;
   desenhando: boolean;
+  /** Só SS, servo de territórios e SGs criam ou alteram "não visitar" (migração 031). */
+  podeNaoVisitar: boolean;
+  /** Nome da quadra ou parte da casa, se houver. */
+  divisao: string | null;
   tipoDesenho: "rectangle" | "angled-rectangle";
   onTipoDesenho: (t: "rectangle" | "angled-rectangle") => void;
   onCancelar: () => void;
@@ -109,13 +203,16 @@ export function FormCasa({
 
   return (
     <form action={acao} key={casa?.id ?? "nova"} className="card space-y-4 p-4">
-      <h2 className="font-semibold">{casa ? "Casa" : "Nova casa"}</h2>
+      <h2 className="font-semibold">{casa ? ROTULO_TIPO[casa.tipo] : "Nova casa"}</h2>
       <input type="hidden" name="territorio" value={territorio} />
       <input type="hidden" name="id" value={casa?.id ?? ""} />
       <input type="hidden" name="contorno" value={!casa && contorno ? JSON.stringify(contorno) : ""} />
 
       {casa ? (
-        <p className="text-xs text-slate-500">{ROTULO_ORIGEM[casa.origem]}</p>
+        <p className="text-xs text-slate-500">
+          {ROTULO_ORIGEM[casa.origem]}
+          {divisao && ` · ${divisao}`}
+        </p>
       ) : (
         <div className="space-y-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
           <div className="flex gap-1 rounded-lg bg-white p-1 shadow-xs">
@@ -148,6 +245,16 @@ export function FormCasa({
       )}
 
       <label className="block space-y-1 text-sm">
+        <span className="label">Tipo</span>
+        <select name="tipo" defaultValue={casa?.tipo ?? "casa"} className="input">
+          {(Object.keys(ROTULO_TIPO) as Imovel["tipo"][]).map((t) => (
+            <option key={t} value={t}>
+              {ROTULO_TIPO[t]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block space-y-1 text-sm">
         <span className="label">Número (opcional)</span>
         <input name="numero" maxLength={30} defaultValue={casa?.numero ?? ""} className="input" />
       </label>
@@ -155,10 +262,22 @@ export function FormCasa({
         <span className="label">Observações</span>
         <textarea name="observacoes" rows={2} maxLength={1000} defaultValue={casa?.observacoes ?? ""} className="input" />
       </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="nao_visitar" defaultChecked={casa?.nao_visitar ?? false} className="size-4" />
+      <input type="hidden" name="nao_visitar_editavel" value={podeNaoVisitar ? "1" : "0"} />
+      <label className={`flex items-center gap-2 text-sm ${podeNaoVisitar ? "" : "opacity-70"}`}>
+        <input
+          type="checkbox"
+          name="nao_visitar"
+          defaultChecked={casa?.nao_visitar ?? false}
+          disabled={!podeNaoVisitar}
+          className="size-4"
+        />
         <Ban className="size-4 text-red-600" /> Não visitar
       </label>
+      {!podeNaoVisitar && (
+        <p className="-mt-2 text-xs text-slate-500">
+          Só o superintendente de serviço, o servo de territórios e os superintendentes de grupo marcam “não visitar”.
+        </p>
+      )}
 
       {(estado.status === "erro" || erro) && <p className="text-sm text-red-600">{erro ?? estado.mensagem}</p>}
 

@@ -33,6 +33,16 @@ export async function definirSituacaoPartes(pessoaId: unknown, situacao: unknown
   return resultado(error, "Não foi possível salvar a situação.");
 }
 
+/** Dirigente de campo (migração 034): padrão todo irmão batizado, menos limitado; só o secretário muda. */
+export async function definirDirigenteCampo(pessoaId: unknown, ligado: unknown): Promise<Resultado> {
+  if (typeof pessoaId !== "string" || !UUID.test(pessoaId)) return falha("Pessoa inválida.");
+  if (typeof ligado !== "boolean") return falha("Valor inválido.");
+  const ctx = await secretarioDaAcao();
+  if (!ctx) return falha("Apenas o secretário define o dirigente de campo.");
+  const { error } = await ctx.supabase.rpc("definir_dirigente_campo", { alvo: pessoaId, novo: ligado });
+  return resultado(error, "Não foi possível salvar.");
+}
+
 export async function criarFamilia(nome: unknown): Promise<Resultado> {
   const valor = texto(nome);
   if (!valor) return falha("Dê um nome à família.");

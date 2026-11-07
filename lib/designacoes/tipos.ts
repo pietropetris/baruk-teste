@@ -100,13 +100,21 @@ export const LIMITES = {
 } as const;
 
 /** Quem pode receber a parte (igual a pessoa_apta no banco). */
-export type Regra = "qualquer" | "homem" | "batizado" | "homem_batizado" | "servo_anciao" | "anciao";
+export type Regra =
+  | "qualquer"
+  | "homem"
+  | "batizado"
+  | "homem_batizado"
+  | "dirigente_campo"
+  | "servo_anciao"
+  | "anciao";
 
 export const ROTULO_REGRA: Record<Regra, string> = {
   qualquer: "irmãos e irmãs",
   homem: "irmãos",
   batizado: "batizados",
   homem_batizado: "irmãos batizados",
+  dirigente_campo: "dirigentes de campo",
   servo_anciao: "servos ministeriais e anciãos",
   anciao: "anciãos",
 };
@@ -160,6 +168,8 @@ export type PessoaDesignavel = {
   pode_partes: boolean | null;
   /** Idoso ou limitado: recebe poucas partes. */
   limitado: boolean | null;
+  /** Migração 034: irmão batizado que dirige saídas de campo (o secretário define na ficha). */
+  dirigente_campo: boolean | null;
 };
 
 /** Designado e ajudante: mesmo sexo (conhecido) ou mesma família (igual a podem_fazer_par no banco). */
@@ -179,6 +189,8 @@ export function apta(p: PessoaDesignavel, regra: Regra): boolean {
       return p.batizado === true;
     case "homem_batizado":
       return p.homem === true && p.batizado === true;
+    case "dirigente_campo":
+      return p.homem === true && p.batizado === true && p.dirigente_campo !== false;
     case "servo_anciao":
       return p.designacao === "servo_ministerial" || p.designacao === "anciao";
     case "anciao":

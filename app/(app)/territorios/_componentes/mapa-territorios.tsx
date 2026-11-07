@@ -9,16 +9,26 @@ import { Layers, Loader2, MapPin, Pencil, Plus, Trash2, TriangleAlert, Undo2, X 
 import type { ConfigMapa } from "@/lib/territorios/config";
 import type { Candidata, FontesCasas } from "@/lib/territorios/importar";
 import { compararNumero, formatarArea, type LimiteDesenhado, type Territorio } from "@/lib/territorios/tipos";
-import { carregarImoveis, excluirTerritorio, salvarTerritorio, type Imovel, type TerritorioState } from "../actions";
-import { FormCasa, PainelImportar, ResumoCasas } from "./casas";
+import {
+  carregarDivisoes,
+  carregarImoveis,
+  excluirTerritorio,
+  salvarTerritorio,
+  type Divisao,
+  type Imovel,
+  type TerritorioState,
+} from "../actions";
+import { COR_TIPO, DetalheCasa, FormCasa, PainelImportar, ResumoCasas, ROTULO_TIPO } from "./casas";
+import { Historico } from "./historico";
+import { FormDivisao, ResumoDivisoes } from "./divisoes";
 
 // Mapa dos territórios: MapLibre mostra os limites salvos; o terra-draw
 // desenha e edita o limite do território aberto. O banco valida e corrige o
 // desenho (salvar_territorio, migração 028).
 
 // lista: territórios; novo/editar: limite; casa: nova casa ou dados de uma;
-// importar: busca de casas com prévia.
-type Modo = "lista" | "novo" | "editar" | "casa" | "importar";
+// importar: busca de casas com prévia; divisao: quadra ou parte interna.
+type Modo = "lista" | "novo" | "editar" | "casa" | "importar" | "divisao";
 
 const VERMELHO = "#DC2626";
 
@@ -28,8 +38,27 @@ function colecaoCasas(imoveis: Imovel[], selecionada: string | null): FeatureCol
     features: imoveis.map((i) => ({
       type: "Feature",
       geometry: i.contorno,
-      properties: { id: i.id, nao_visitar: i.nao_visitar, selecionada: i.id === selecionada },
+      properties: {
+        id: i.id,
+        nao_visitar: i.nao_visitar,
+        selecionada: i.id === selecionada,
+        tipo: i.tipo,
+        titulo: i.tipo === "casa" ? "" : ROTULO_TIPO[i.tipo],
+      },
     })),
+  };
+}
+
+function colecaoDivisoes(divisoes: Divisao[], oculta: string | null): FeatureCollection {
+  return {
+    type: "FeatureCollection",
+    features: divisoes
+      .filter((d) => d.id !== oculta)
+      .map((d) => ({
+        type: "Feature",
+        geometry: d.contorno,
+        properties: { id: d.id, nome: d.nome },
+      })),
   };
 }
 
@@ -80,12 +109,17 @@ export function MapaTerritorios({
   local,
   fontes,
   casasPorTerritorio,
+  podeNaoVisitar,
+  podeEditar,
 }: {
   territorios: Territorio[];
   config: ConfigMapa;
   local: LocalCongregacao | null;
   fontes: FontesCasas;
   casasPorTerritorio: Record<string, number>;
+  podeNaoVisitar: boolean;
+  /** false = só vê (dirigente de campo e superintendente de grupo; migração 034). */
+  podeEditar: boolean;
 }) {
   const ordenados = useMemo(() => [...territorios].sort((a, b) => compararNumero(a.numero, b.numero)), [territorios]);
   const elemento = useRef<HTMLDivElement>(null);
@@ -108,6 +142,23 @@ export function MapaTerritorios({
   const [casaRascunho, setCasaRascunho] = useState<Polygon | null>(null);
   const [tipoDesenho, setTipoDesenho] = useState<"rectangle" | "angled-rectangle">("rectangle");
   const [previa, setPrevia] = useState<Candidata[] | null>(null);
+  // Quadras e partes do território selecionado (migração 031).
+  const [divisoes, setDivisoes] = useState<Divisao[]>([]);
+  const [carregandoDivisoes, setCarregandoDivisoes] = useState(false);
+  const [erroDivisoes, setErroDivisoes] = useState<string | null>(null);
+  const [versaoDivisoes, setVersaoDivisoes] = useState(0);
+  const [divisaoSelecionada, setDivisaoSelecionada] = useState<string | null>(null);
+  const [divisaoRascunho, setDivisaoRascunho] = useState<Polygon | null>(null);
+  // A divisão aberta está no desenho (só as de uma área); senão continua no mapa.
+  const [divisaoNoDesenho, setDivisaoNoDesenho] = useState(false);
+  // O aviso de "salvo" some ao mexer em outra coisa.
+  const [avisoVisivel, setAvisoVisivel] = useState(false);
+  // O clique no mapa é registrado uma vez; a função sempre vê o estado atual.
+  const abrirDivisaoRef = useRef<(id: string) => void>(() => {});
+  const podeEditarRef = useRef(podeEditar);
+  useEffect(() => {
+    podeEditarRef.current = podeEditar;
+  }, [podeEditar]);
   const modoRef = useRef(modo);
   useEffect(() => {
     modoRef.current = modo;
@@ -184,13 +235,37 @@ export function MapaTerritorios({
             "line-dasharray": ["case", ["get", "rural"], ["literal", [3, 2]], ["literal", [1, 0]]],
           },
         });
+        m.addSource("divisoes", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        m.addLayer({
+          id: "divisoes-fundo",
+          type: "fill",
+          source: "divisoes",
+          paint: { "fill-color": VERDE, "fill-opacity": 0.06 },
+        });
+        m.addLayer({
+          id: "divisoes-borda",
+          type: "line",
+          source: "divisoes",
+          paint: { "line-color": VERDE, "line-width": 2, "line-dasharray": [4, 2] },
+        });
         m.addSource("casas", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         m.addLayer({
           id: "casas-fundo",
           type: "fill",
           source: "casas",
           paint: {
-            "fill-color": ["case", ["get", "nao_visitar"], VERMELHO, ["get", "selecionada"], "#FFFFFF", DOURADO],
+            "fill-color": [
+              "case",
+              ["get", "selecionada"],
+              "#FFFFFF",
+              ["==", ["get", "tipo"], "moradia_irmao"],
+              COR_TIPO.moradia_irmao,
+              ["==", ["get", "tipo"], "salao"],
+              COR_TIPO.salao,
+              ["get", "nao_visitar"],
+              VERMELHO,
+              DOURADO,
+            ],
             "fill-opacity": ["case", ["get", "selecionada"], 0.8, 0.55],
           },
         });
@@ -199,7 +274,16 @@ export function MapaTerritorios({
           type: "line",
           source: "casas",
           paint: {
-            "line-color": ["case", ["get", "nao_visitar"], VERMELHO, VERDE],
+            "line-color": [
+              "case",
+              ["get", "nao_visitar"],
+              VERMELHO,
+              ["==", ["get", "tipo"], "moradia_irmao"],
+              COR_TIPO.moradia_irmao,
+              ["==", ["get", "tipo"], "salao"],
+              COR_TIPO.salao,
+              VERDE,
+            ],
             "line-width": ["case", ["get", "selecionada"], 2.5, 1],
           },
         });
@@ -220,6 +304,24 @@ export function MapaTerritorios({
             layout: { "text-field": ["get", "numero"], "text-size": 14, "text-font": ["Noto Sans Bold"] },
             paint: { "text-color": VERDE, "text-halo-color": "#FFFFFF", "text-halo-width": 2 },
           });
+          // Título das moradias de irmãos e dos Salões do Reino.
+          m.addLayer({
+            id: "casas-titulo",
+            type: "symbol",
+            source: "casas",
+            minzoom: 16,
+            filter: ["!=", ["get", "titulo"], ""],
+            layout: { "text-field": ["get", "titulo"], "text-size": 11, "text-offset": [0, -1.2], "text-font": ["Noto Sans Bold"] },
+            paint: { "text-color": VERDE, "text-halo-color": "#FFFFFF", "text-halo-width": 2 },
+          });
+          m.addLayer({
+            id: "divisoes-nome",
+            type: "symbol",
+            source: "divisoes",
+            minzoom: 15,
+            layout: { "text-field": ["get", "nome"], "text-size": 12, "text-font": ["Noto Sans Bold"] },
+            paint: { "text-color": VERDE, "text-halo-color": "#FFFFFF", "text-halo-width": 2 },
+          });
         }
 
         m.on("click", "casas-fundo", (e) => {
@@ -231,10 +333,19 @@ export function MapaTerritorios({
           setCasaSelecionada(id);
           setModo("casa");
         });
-        m.on("click", "territorios-fundo", (e) => {
-          if (modoRef.current !== "lista") return;
+        m.on("click", "divisoes-fundo", (e) => {
+          if (modoRef.current !== "lista" || !podeEditarRef.current) return;
+          if (desenho.current?.getMode() !== "static") return;
           // Toque numa casa: fica com a casa (acima).
           if (m.queryRenderedFeatures(e.point, { layers: ["casas-fundo"] }).length) return;
+          const id = e.features?.[0]?.properties?.id as string | undefined;
+          if (!id) return;
+          abrirDivisaoRef.current(id);
+        });
+        m.on("click", "territorios-fundo", (e) => {
+          if (modoRef.current !== "lista") return;
+          // Toque numa casa ou numa quadra: fica com ela (acima).
+          if (m.queryRenderedFeatures(e.point, { layers: ["casas-fundo", "divisoes-fundo"] }).length) return;
           const id = e.features?.[0]?.properties?.id as string | undefined;
           if (id) setSelecionado(id);
         });
@@ -297,7 +408,10 @@ export function MapaTerritorios({
           }
           if (contexto.mode !== "polygon") return;
           const f = d.getSnapshotFeature(id);
-          if (f?.geometry.type === "Polygon") setRascunho(f.geometry as Polygon);
+          if (f?.geometry.type === "Polygon") {
+            if (modoRef.current === "divisao") setDivisaoRascunho(f.geometry as Polygon);
+            else setRascunho(f.geometry as Polygon);
+          }
           setDesenhando(false);
           d.setMode("select");
           d.selectFeature(id);
@@ -308,7 +422,9 @@ export function MapaTerritorios({
           const f = d
             .getSnapshot()
             .find((x) => x.geometry.type === "Polygon" && !x.properties.currentlyDrawing);
-          if (f) setRascunho(f.geometry as Polygon);
+          if (!f) return;
+          if (modoRef.current === "divisao") setDivisaoRascunho(f.geometry as Polygon);
+          else setRascunho(f.geometry as Polygon);
         });
         desenho.current = d;
         setPronto(true);
@@ -352,6 +468,32 @@ export function MapaTerritorios({
     };
   }, [selecionado, versaoCasas]);
 
+  // Quadras e partes do território selecionado.
+  useEffect(() => {
+    if (!selecionado) return;
+    let ativo = true;
+    (async () => {
+      setCarregandoDivisoes(true);
+      setErroDivisoes(null);
+      const r = await carregarDivisoes(selecionado);
+      if (!ativo) return;
+      setCarregandoDivisoes(false);
+      if (r.erro) setErroDivisoes(r.erro);
+      setDivisoes(r.divisoes ?? []);
+    })();
+    return () => {
+      ativo = false;
+    };
+  }, [selecionado, versaoDivisoes]);
+
+  const divisoesVisiveis = useMemo(() => (selecionado ? divisoes : []), [selecionado, divisoes]);
+  useEffect(() => {
+    if (!pronto) return;
+    const fonte = mapa.current?.getSource("divisoes") as GeoJSONSource | undefined;
+    // A que está sendo editada fica só no desenho.
+    fonte?.setData(colecaoDivisoes(divisoesVisiveis, modo === "divisao" && divisaoNoDesenho ? divisaoSelecionada : null));
+  }, [pronto, divisoesVisiveis, modo, divisaoSelecionada, divisaoNoDesenho]);
+
   const casasVisiveis = useMemo(() => (selecionado ? imoveis : []), [selecionado, imoveis]);
   useEffect(() => {
     if (!pronto) return;
@@ -381,6 +523,77 @@ export function MapaTerritorios({
     setCasaRascunho(null);
     setDesenhando(true);
     setModo("casa");
+  }
+
+  const divisaoAtual = divisoes.find((d) => d.id === divisaoSelecionada) ?? null;
+
+  /** Desenha uma quadra ou parte nova. */
+  function novaDivisao() {
+    const d = desenho.current;
+    if (!d) return;
+    d.clear();
+    d.setMode("polygon");
+    setAvisoVisivel(false);
+    setDivisaoSelecionada(null);
+    setDivisaoRascunho(null);
+    setDivisaoNoDesenho(false);
+    setDesenhando(true);
+    setModo("divisao");
+  }
+
+  /** Abre uma existente; o desenho dela é editável (se tiver uma área só). */
+  function abrirDivisao(id: string) {
+    const d = desenho.current;
+    const div = divisoes.find((x) => x.id === id);
+    if (!d || !div) return;
+    d.clear();
+    setAvisoVisivel(false);
+    setDivisaoSelecionada(id);
+    setDivisaoRascunho(null);
+    setDesenhando(false);
+    setModo("divisao");
+    setDivisaoNoDesenho(div.contorno.coordinates.length === 1);
+    if (div.contorno.coordinates.length === 1) {
+      const fid = crypto.randomUUID();
+      const f: Feature<Polygon> & { id: string } = {
+        id: fid,
+        type: "Feature",
+        geometry: { type: "Polygon", coordinates: div.contorno.coordinates[0] },
+        properties: { mode: "polygon" },
+      };
+      d.addFeatures([f as Parameters<TerraDraw["addFeatures"]>[0][number]]);
+      d.setMode("select");
+      d.selectFeature(fid);
+    }
+  }
+  /** Quem só vê: enquadra a quadra; quem edita: abre para editar. */
+  function verDivisao(id: string) {
+    if (podeEditar) return abrirDivisao(id);
+    const div = divisoes.find((x) => x.id === id);
+    const limites = div ? caixa(div.contorno.coordinates) : null;
+    if (limites) mapa.current?.fitBounds(limites, { padding: 60, maxZoom: 19 });
+  }
+  useEffect(() => {
+    abrirDivisaoRef.current = abrirDivisao;
+  });
+
+  function redesenharDivisao() {
+    const d = desenho.current;
+    if (!d) return;
+    d.clear();
+    d.setMode("polygon");
+    setDivisaoRascunho(null);
+    setDivisaoNoDesenho(true);
+    setDesenhando(true);
+  }
+
+  function fecharDivisao() {
+    limparDesenho();
+    setDivisaoNoDesenho(false);
+    setDivisaoRascunho(null);
+    setDivisaoSelecionada(null);
+    setDesenhando(false);
+    setModo("lista");
   }
 
   function fecharCasa() {
@@ -418,6 +631,11 @@ export function MapaTerritorios({
     const m = mapa.current;
     if (!m) return;
     m.setPaintProperty("territorios-borda", "line-color", satelite ? "#FFFFFF" : VERDE);
+    m.setPaintProperty("divisoes-borda", "line-color", satelite ? DOURADO : VERDE);
+    if (m.getLayer("divisoes-nome")) {
+      m.setPaintProperty("divisoes-nome", "text-color", satelite ? "#FFFFFF" : VERDE);
+      m.setPaintProperty("divisoes-nome", "text-halo-color", satelite ? VERDE : "#FFFFFF");
+    }
     if (m.getLayer("territorios-numero")) {
       m.setPaintProperty("territorios-numero", "text-color", satelite ? "#FFFFFF" : VERDE);
       m.setPaintProperty("territorios-numero", "text-halo-color", satelite ? VERDE : "#FFFFFF");
@@ -497,15 +715,10 @@ export function MapaTerritorios({
       setRascunho(null);
       setModo("lista");
       if (r.id) setSelecionado(r.id);
+      setAvisoVisivel(true);
     }
     return r;
   }, INICIAL);
-
-  // O aviso de "salvo" some ao mexer em outra coisa.
-  const [avisoVisivel, setAvisoVisivel] = useState(false);
-  useEffect(() => {
-    if (estado.status === "sucesso") setAvisoVisivel(true);
-  }, [estado]);
 
   const [excluindo, iniciarExclusao] = useTransition();
   const [erroExclusao, setErroExclusao] = useState<string | null>(null);
@@ -556,7 +769,9 @@ export function MapaTerritorios({
         )}
         {desenhando && (
           <p className="absolute inset-x-2 top-12 mr-12 rounded-lg bg-white/95 px-3 py-2 text-xs text-slate-700 shadow">
-            {modo === "casa"
+            {modo === "divisao"
+              ? "Toque nos cantos, um por um. Para fechar, toque de novo no primeiro ponto."
+              : modo === "casa"
               ? tipoDesenho === "rectangle"
                 ? "Toque num canto da casa e depois no canto oposto."
                 : "Toque em dois cantos da frente da casa e depois no fundo dela."
@@ -567,12 +782,41 @@ export function MapaTerritorios({
 
       {/* A partir do tablet, a lista rola sozinha e o mapa fica parado. */}
       <div className="space-y-4 md:max-h-[calc(100dvh-12rem)] md:overflow-y-auto lg:max-h-[calc(100dvh-8.5rem)]">
-        {modo === "casa" && atual ? (
+        {modo === "divisao" && atual && podeEditar ? (
+          <FormDivisao
+            territorio={atual}
+            divisao={divisaoAtual}
+            contorno={divisaoRascunho}
+            desenhando={desenhando}
+            onRedesenhar={redesenharDivisao}
+            onCancelar={fecharDivisao}
+            onSalvo={() => {
+              fecharDivisao();
+              setVersaoDivisoes((v) => v + 1);
+              setVersaoCasas((v) => v + 1);
+            }}
+            onExcluida={() => {
+              fecharDivisao();
+              setVersaoDivisoes((v) => v + 1);
+              setVersaoCasas((v) => v + 1);
+            }}
+          />
+        ) : modo === "casa" && atual && !podeEditar ? (
+          <DetalheCasa
+            casa={casaAtual}
+            divisao={divisoes.find((x) => x.id === casaAtual?.divisao_id)?.nome ?? null}
+            podeNaoVisitar={podeNaoVisitar}
+            onFechar={fecharCasa}
+            onAlterada={() => setVersaoCasas((v) => v + 1)}
+          />
+        ) : modo === "casa" && atual ? (
           <FormCasa
             territorio={atual.id}
             casa={casaAtual}
             contorno={casaRascunho}
             desenhando={desenhando}
+            podeNaoVisitar={podeNaoVisitar}
+            divisao={divisoes.find((x) => x.id === casaAtual?.divisao_id)?.nome ?? null}
             tipoDesenho={tipoDesenho}
             onTipoDesenho={(t) => novaCasa(t)}
             onCancelar={fecharCasa}
@@ -597,9 +841,11 @@ export function MapaTerritorios({
           />
         ) : modo === "lista" ? (
           <>
-            <button type="button" onClick={novo} disabled={!pronto} className="btn-primary w-full">
-              <Plus className="size-4" /> Novo território
-            </button>
+            {podeEditar && (
+              <button type="button" onClick={novo} disabled={!pronto} className="btn-primary w-full">
+                <Plus className="size-4" /> Novo território
+              </button>
+            )}
 
             {local ? (
               <button
@@ -654,7 +900,7 @@ export function MapaTerritorios({
                   </button>
                 </div>
                 {atual.observacoes && <p className="whitespace-pre-line text-sm text-slate-600">{atual.observacoes}</p>}
-                <div className="flex gap-2">
+                <div className={podeEditar ? "flex gap-2" : "hidden"}>
                   <button type="button" onClick={() => editar(atual)} className="btn-secondary flex-1">
                     <Pencil className="size-4" /> Editar
                   </button>
@@ -669,23 +915,38 @@ export function MapaTerritorios({
                   </button>
                 </div>
                 {erroExclusao && <p className="text-sm text-red-600">{erroExclusao}</p>}
+                <ResumoDivisoes
+                  territorio={atual}
+                  divisoes={divisoes}
+                  carregando={carregandoDivisoes}
+                  erro={erroDivisoes}
+                  semDivisao={divisoes.length ? imoveis.filter((i) => !i.divisao_id).length : 0}
+                  onAdicionar={novaDivisao}
+                  onAbrir={verDivisao}
+                  onMudou={() => setVersaoDivisoes((v) => v + 1)}
+                  somenteLeitura={!podeEditar}
+                />
                 <ResumoCasas
                   imoveis={imoveis}
                   carregando={carregandoCasas}
                   erro={erroCasas}
+                  somenteLeitura={!podeEditar}
                   onAdicionar={() => novaCasa()}
                   onImportar={() => {
                     setAvisoVisivel(false);
                     setModo("importar");
                   }}
                 />
+                <Historico territorio={atual.id} versao={versaoDivisoes} />
               </div>
             )}
 
             <div className="card divide-y divide-slate-100">
               {ordenados.length === 0 ? (
                 <p className="p-4 text-sm text-slate-500">
-                  Nenhum território ainda. Toque em “Novo território” e desenhe o limite no mapa.
+                  {podeEditar
+                    ? "Nenhum território ainda. Toque em “Novo território” e desenhe o limite no mapa."
+                    : "Nenhum território cadastrado ainda."}
                 </p>
               ) : (
                 ordenados.map((t) => (

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getPessoa } from "@/lib/pessoa";
 import { getAcessos } from "@/lib/permissoes";
@@ -16,7 +17,7 @@ export default function Pagina() {
     <div data-tela-cheia className="space-y-4">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Territórios</h1>
-        <p className="mt-1 text-sm text-slate-500">Limites de cada território no mapa.</p>
+        <p className="mt-1 text-sm text-slate-500">Limites, quadras e casas de cada território no mapa.</p>
       </div>
       <Suspense fallback={<div className="skeleton h-[32rem] w-full rounded-xl" />}>
         <Conteudo />
@@ -27,10 +28,10 @@ export default function Pagina() {
 
 async function Conteudo() {
   const { supabase, pessoa } = await getPessoa();
-  const { territorios: temAcesso } = await getAcessos();
+  const { territorios: temAcesso, territoriosEditar } = await getAcessos();
   if (!pessoa || !temAcesso) redirect("/");
 
-  const [{ data, error }, { data: congregacao }, { data: contagem }] = await Promise.all([
+  const [{ data, error }, { data: congregacao }, { data: contagem }, { data: podeNaoVisitar }] = await Promise.all([
     supabase.rpc("territorios_mapa"),
     supabase
       .from("congregacoes")
@@ -43,6 +44,7 @@ async function Conteudo() {
         localizacao_caixa: number[] | null;
       }>(),
     supabase.rpc("contagem_imoveis"),
+    supabase.rpc("posso_marcar_nao_visitar"),
   ]);
   const casasPorTerritorio = Object.fromEntries(
     ((contagem ?? []) as { territorio_id: string; casas: number }[]).map((c) => [c.territorio_id, c.casas]),
@@ -62,13 +64,32 @@ async function Conteudo() {
         }
       : null;
 
+  // Quem só vê (dirigente de campo, SG) registra o trabalho pela própria saída.
+  let temSaida = false;
+  if (!territoriosEditar) {
+    const r = await supabase.rpc("meu_territorio_campo");
+    temSaida = ((r.data ?? []) as unknown[]).length > 0;
+  }
+
   return (
+    <>
+      {temSaida && (
+        <p className="rounded-lg bg-primaria-50 p-3 text-sm text-primaria-800">
+          Você tem uma saída de campo com território designado.{" "}
+          <Link href="/campo-territorio" className="font-medium underline">
+            Registrar o trabalho
+          </Link>
+        </p>
+      )}
     <MapaTerritorios
       territorios={(data ?? []) as Territorio[]}
       config={configMapa()}
       local={local}
       fontes={fontesCasas()}
       casasPorTerritorio={casasPorTerritorio}
+      podeNaoVisitar={podeNaoVisitar === true}
+      podeEditar={territoriosEditar}
     />
+    </>
   );
 }

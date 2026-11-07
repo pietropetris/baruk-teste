@@ -80,6 +80,8 @@ export async function excluirTerritorio(id: string): Promise<{ erro?: string }> 
 
 // ---- Casas (migração 030) -------------------------------------------------------
 
+export type TipoImovel = "casa" | "moradia_irmao" | "salao";
+
 export type Imovel = {
   id: string;
   contorno: import("geojson").Polygon;
@@ -87,6 +89,10 @@ export type Imovel = {
   numero: string | null;
   observacoes: string | null;
   nao_visitar: boolean;
+  /** Quadra ou parte que contém a casa (calculado pelo banco, migração 031). */
+  divisao_id: string | null;
+  /** Casa comum, moradia de irmão (azul no mapa) ou Salão do Reino (verde); migração 032. */
+  tipo: TipoImovel;
 };
 
 export async function carregarImoveis(territorio: string): Promise<{ imoveis?: Imovel[]; erro?: string }> {
@@ -123,7 +129,10 @@ export async function salvarImovel(_prev: ImovelState, formData: FormData): Prom
     contorno_geojson: contorno,
     numero_imovel: String(formData.get("numero") ?? ""),
     observacoes_imovel: String(formData.get("observacoes") ?? ""),
-    nao_visitar_imovel: formData.get("nao_visitar") === "on",
+    // Só quem pode marcar "não visitar" tem a caixa habilitada; para os outros
+    // o valor atual é mantido (nulo).
+    tipo_imovel: ["casa", "moradia_irmao", "salao"].includes(String(formData.get("tipo"))) ? String(formData.get("tipo")) : null,
+    nao_visitar_imovel: formData.get("nao_visitar_editavel") === "1" ? formData.get("nao_visitar") === "on" : null,
   });
   if (error) {
     console.error("Erro ao salvar casa:", error.code, error.message);
@@ -166,4 +175,124 @@ export async function importarLote(
 /** Depois do último lote: atualiza a página (contagens). */
 export async function terminarImportacao() {
   refresh();
+}
+
+// ---- Quadras e partes (migração 031) ----------------------------------------------
+
+export type Divisao = {
+  id: string;
+  nome: string;
+  ordem: number;
+  contorno: import("geojson").MultiPolygon;
+  observacoes: string | null;
+  casas: number;
+  area_m2: number;
+};
+
+export async function carregarDivisoes(territorio: string): Promise<{ divisoes?: Divisao[]; erro?: string }> {
+  if (!UUID.test(territorio)) return { erro: "Território inválido." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("divisoes_do_territorio", { territorio });
+  if (error) {
+    console.error("Erro ao carregar divisões:", error.code, error.message);
+    return { erro: mensagemDoBanco(error, "Não foi possível carregar as quadras.") };
+  }
+  return { divisoes: (data ?? []) as Divisao[] };
+}
+
+export type DivisaoState = { status: "idle" | "sucesso" | "erro"; mensagem?: string; id?: string };
+
+/** Nova quadra/parte (com contorno desenhado) ou dados de uma existente. */
+export async function salvarDivisao(_prev: DivisaoState, formData: FormData): Promise<DivisaoState> {
+  const id = String(formData.get("id") ?? "");
+  const territorio = String(formData.get("territorio") ?? "");
+  if (!UUID.test(territorio) || (id !== "" && !UUID.test(id))) return { status: "erro", mensagem: "Divisão inválida." };
+  let contorno: unknown = null;
+  const texto = String(formData.get("contorno") ?? "");
+  if (texto) {
+    try {
+      contorno = JSON.parse(texto);
+    } catch {
+      return { status: "erro", mensagem: "Desenhe a divisão no mapa." };
+    }
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("salvar_divisao", {
+    divisao: id || null,
+    territorio,
+    nome_divisao: String(formData.get("nome") ?? ""),
+    contorno_geojson: contorno,
+    observacoes_divisao: String(formData.get("observacoes") ?? ""),
+  });
+  if (error) {
+    console.error("Erro ao salvar divisão:", error.code, error.message);
+    return { status: "erro", mensagem: mensagemDoBanco(error, "Não foi possível salvar.") };
+  }
+  refresh();
+  return { status: "sucesso", mensagem: "Salvo.", id: data as string };
+}
+
+export async function excluirDivisao(territorio: string, divisao: string): Promise<{ erro?: string }> {
+  if (!UUID.test(territorio) || !UUID.test(divisao)) return { erro: "Divisão inválida." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("excluir_divisao", { territorio, divisao });
+  if (error) {
+    console.error("Erro ao excluir divisão:", error.code, error.message);
+    return { erro: mensagemDoBanco(error, "Não foi possível excluir.") };
+  }
+  refresh();
+  return {};
+}
+
+/** Nova sequência das quadras/partes (todas, na ordem). */
+export async function reordenarDivisoes(territorio: string, ids: string[]): Promise<{ erro?: string }> {
+  if (!UUID.test(territorio) || !ids.every((i) => UUID.test(i))) return { erro: "Divisão inválida." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reordenar_divisoes", { territorio, divisoes: ids });
+  if (error) {
+    console.error("Erro ao reordenar divisões:", error.code, error.message);
+    return { erro: mensagemDoBanco(error, "Não foi possível mudar a ordem.") };
+  }
+  refresh();
+  return {};
+}
+
+// ---- "Não visitar" e histórico (migração 034) -------------------------------------
+
+/** SS, servo de territórios e SGs marcam ou tiram "não visitar" sem editar a casa. */
+export async function definirNaoVisitar(imovel: string, valor: boolean): Promise<{ erro?: string }> {
+  if (!UUID.test(imovel) || typeof valor !== "boolean") return { erro: "Casa inválida." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("definir_nao_visitar", { imovel, valor });
+  if (error) {
+    console.error("Erro ao definir não visitar:", error.code, error.message);
+    return { erro: mensagemDoBanco(error, "Não foi possível salvar.") };
+  }
+  refresh();
+  return {};
+}
+
+/** Linha do histórico. Para quem só vê, só data e unidade (o resto vem nulo do banco). */
+export type TrabalhoHistorico = {
+  data: string;
+  unidade: string;
+  concluida: boolean;
+  diferente: boolean | null;
+  dirigente: string | null;
+  motivo: string | null;
+  feitas: number | null;
+  nao_encontradas: number | null;
+  saida_dia: number | null;
+  saida_horario: string | null;
+};
+
+export async function carregarHistorico(territorio: string): Promise<{ linhas?: TrabalhoHistorico[]; erro?: string }> {
+  if (!UUID.test(territorio)) return { erro: "Território inválido." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("historico_territorio", { territorio });
+  if (error) {
+    console.error("Erro ao carregar o histórico:", error.code, error.message);
+    return { erro: mensagemDoBanco(error, "Não foi possível carregar o histórico.") };
+  }
+  return { linhas: (data ?? []) as TrabalhoHistorico[] };
 }

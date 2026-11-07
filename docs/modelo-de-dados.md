@@ -66,6 +66,27 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   observações, `nao_visitar`). Mesmo acesso dos territórios; grava-se por
   `salvar_imovel`, `excluir_imoveis` e `importar_imoveis` (lotes de até
   500, até 20 mil casas por território, ignora repetidas e fora do território).
+- `territorio_divisoes` (migração 031): quadras (urbano) e partes internas
+  (rural) de um território — nome, `ordem` (sequência das designações),
+  contorno MultiPolygon recortado pelo limite. `territorio_imoveis.divisao_id`
+  é calculado pelo banco (trigger + `reatribuir_casas`). Grava-se por
+  `salvar_divisao`, `reordenar_divisoes` e `excluir_divisao`.
+  "Não visitar" só muda por SS, servo de territórios e SGs
+  (`pode_marcar_nao_visitar`).
+- `territorio_imoveis.tipo` (migração 032): `casa`, `moradia_irmao` ou `salao`; `salvar_imovel` recebe `tipo_imovel` (nulo mantém).
+- `territorio_designacoes` (migração 033): unidade (território + quadra opcional)
+  de cada saída e semana. `territorio_trabalhos` (+ `territorio_trabalho_casas`):
+  o que o dirigente trabalhou (território/quadra, concluída, diferente do
+  designado, motivo) e o estado de cada casa (feito / não encontrado).
+  `territorios.ciclo_inicio` / `ciclo_concluido_em` controlam o ciclo. Leitura
+  direta só da comissão e do servo de territórios; o resto, por funções
+  (`territorios_da_semana`, `meu_territorio_campo`, `territorio_para_campo`,
+  `registrar_trabalho`, `designar_territorio`).
+- `dirigentes_campo_opcoes` (migração 034): só a exceção do "Dirigente de campo"
+  por pessoa (sem linha = padrão: irmão batizado, menos limitado). Sem acesso
+  direto; o secretário grava por `definir_dirigente_campo`. Leitura dos
+  territórios por `ve_territorios_da` (comissão, servo de territórios, dirigentes
+  de campo e SGs); histórico em `historico_territorio`.
 - Login de uma pessoa: convite por e-mail (`inviteUserByEmail`), a pessoa
   define a senha em `/definir-senha`. Não há cadastro aberto.
 

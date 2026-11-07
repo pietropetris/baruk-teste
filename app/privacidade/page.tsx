@@ -74,6 +74,14 @@ export default function PrivacidadePage() {
             comissão de serviço vê; quem monta as designações vê apenas que a pessoa não recebe partes ou recebe
             poucas, nunca o motivo.
           </li>
+          <li>
+            <strong>Territórios:</strong> os limites dos territórios, as quadras ou partes, as casas e construções
+            (contorno, número, observações, se é moradia de irmão ou Salão do Reino e se é para não visitar), qual
+            território foi designado a cada saída de campo e o que o dirigente registrou: o território trabalhado, o
+            estado de cada casa (feito ou não encontrado), o motivo de ter trabalhado outro território e quem
+            dirigiu a saída. Não se guarda o nome dos moradores. A ficha de cada pessoa guarda também se ela é
+            “dirigente de campo” (só o secretário vê e muda).
+          </li>
           <li>Os pedidos de exclusão de dados feitos pelo app.</li>
         </Lista>
       </Secao>
@@ -106,6 +114,13 @@ export default function PrivacidadePage() {
             motivo) — nada além disso do cadastro.
           </li>
         </Lista>
+        <p>
+          Territórios: a comissão de serviço e o servo de territórios veem e editam tudo, inclusive quem dirigiu
+          cada trabalho. Os dirigentes de campo (por padrão, os irmãos batizados, menos idosos ou limitados) e os
+          superintendentes de grupo veem os mapas, as casas e o histórico, mas só como “feito em tal data”, sem o
+          nome de quem trabalhou, e sem as observações. O dirigente de uma saída registra o que trabalhou na semana
+          da saída e na seguinte. Todos da congregação veem apenas qual território foi designado a cada saída.
+        </p>
         <p>Essas regras são garantidas no próprio banco de dados, e não apenas nas telas.</p>
       </Secao>
 

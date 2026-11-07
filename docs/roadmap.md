@@ -82,6 +82,10 @@ princípios do projeto: [decisoes.md](decisoes.md).
   limpeza do Salão (grupos em rodízio) e indicadores, som e microfone volante
   (com sugestão); até 3 Editores de Designações. Montagem manual (05/11/2026).
 
+- Territórios: casas (migração 030) e quadras (urbano) / partes internas (rural) com as casas dentro, em sequência (migração 031); "não visitar" restrito a SS, servo de territórios e SGs (06/11/2026).
+- Territórios, designação por saída de campo (migração 033): sequência automática das quadras/partes por tipo de local, ciclo por território e "Trabalhei outro território" com motivo e estado das casas (06/11/2026).
+- Dirigente de campo (interruptor na ficha), Territórios para dirigentes e SGs só para ver, "não visitar" pelos SGs e histórico simples/completo (migração 034) (06/11/2026).
+
 ## Próximos passos
 
 - [ ] **Designações, próximos passos**: lembretes e notificações (a quem tem
@@ -183,7 +187,7 @@ princípios do projeto: [decisoes.md](decisoes.md).
       congregação e o primeiro secretário; configurar Auth (URL do app,
       redirects, SMTP); e trocar as variáveis de **Production** na Vercel
       para as chaves dele.
-- [ ] Territórios: decisões e ordem em [territorios.md](territorios.md).
+- [ ] Territórios, próximos passos: capitães, lembrete ao dirigente e atalho no menu para registrar o trabalho, cartão em PDF e uso offline; ver [territorios.md](territorios.md).
 - [ ] Módulos futuros: discursos em outras congregações; várias
       congregações usando o app.
 

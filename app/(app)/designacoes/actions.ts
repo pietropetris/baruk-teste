@@ -292,3 +292,52 @@ export async function definirExcecaoLimpeza(semana: unknown, grupoId: unknown): 
         : { error: { message: "Grupo inválido." } };
   return resultado(error, "Não foi possível salvar a semana.", "Semana salva.");
 }
+
+// Território de cada saída (migração 033) ------------------------------------
+
+/** Designa o território de uma saída; território nulo = a próxima da sequência. */
+export async function designarTerritorio(
+  semana: unknown,
+  saidaId: unknown,
+  territorio: unknown,
+  divisao: unknown,
+): Promise<Resultado> {
+  if (!semanaValida(semana)) return falha("Semana inválida.");
+  if (!Number.isInteger(saidaId)) return falha("Saída inválida.");
+  const ctx = await contexto();
+  if (!ctx) return falha("Seu cadastro não está ativo.");
+  const { error } = await ctx.supabase.rpc("designar_territorio", {
+    saida: saidaId as number,
+    semana_ref: semana,
+    territorio: idOuNulo(territorio),
+    divisao: idOuNulo(divisao),
+  });
+  return resultado(error, "Não foi possível designar o território.", "Território designado.");
+}
+
+/** Preenche com a sequência as saídas da semana que ainda não têm território. */
+export async function designarTerritoriosSemana(semana: unknown): Promise<Resultado> {
+  if (!semanaValida(semana)) return falha("Semana inválida.");
+  const ctx = await contexto();
+  if (!ctx) return falha("Seu cadastro não está ativo.");
+  const { data, error } = await ctx.supabase.rpc("designar_territorios_semana", { semana_ref: semana });
+  if (error) return resultado(error, "Não foi possível designar os territórios.");
+  const r = data as { designadas: number; sem_unidade: number };
+  const aviso =
+    r.sem_unidade > 0
+      ? ` ${r.sem_unidade} ${r.sem_unidade === 1 ? "saída ficou" : "saídas ficaram"} sem território disponível (todos cobertos ou já designados, ou sem território cadastrado deste tipo).`
+      : "";
+  return resultado(null, "", `${r.designadas} ${r.designadas === 1 ? "saída designada" : "saídas designadas"}.${aviso}`);
+}
+
+export async function removerDesignacaoTerritorio(semana: unknown, saidaId: unknown): Promise<Resultado> {
+  if (!semanaValida(semana)) return falha("Semana inválida.");
+  if (!Number.isInteger(saidaId)) return falha("Saída inválida.");
+  const ctx = await contexto();
+  if (!ctx) return falha("Seu cadastro não está ativo.");
+  const { error } = await ctx.supabase.rpc("remover_designacao_territorio", {
+    saida: saidaId as number,
+    semana_ref: semana,
+  });
+  return resultado(error, "Não foi possível remover.");
+}

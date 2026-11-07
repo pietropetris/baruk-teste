@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { CircleAlert, CircleCheck, LoaderCircle, Users } from "lucide-react";
-import { definirSituacaoPartes, type SituacaoPartes } from "./familias/actions";
+import { Interruptor } from "../../_visao/interruptor";
+import { definirDirigenteCampo, definirSituacaoPartes, type SituacaoPartes } from "./familias/actions";
 
 const OPCOES: { valor: SituacaoPartes; rotulo: string; ajuda: string }[] = [
   { valor: "normal", rotulo: "Normal", ajuda: "Recebe partes normalmente." },
@@ -21,11 +22,14 @@ export function SituacaoPartesCard({
   pessoaId,
   situacao,
   familia,
+  dirigente,
 }: {
   pessoaId: string;
   situacao: SituacaoPartes;
   /** Nome da família, se a pessoa está em uma. */
   familia: string | null;
+  /** Dirigente de campo (migração 034): valor atual, se dá para mudar e o porquê de não dar. */
+  dirigente: { efetivo: boolean; editavel: boolean; motivo: string | null };
 }) {
   const [valor, setValor] = useState(situacao);
   const [estado, setEstado] = useState<{ ok: boolean; texto: string } | null>(null);
@@ -67,6 +71,11 @@ export function SituacaoPartesCard({
           {OPCOES.find((o) => o.valor === valor)?.ajuda}
         </span>
       </label>
+      <DirigenteCampo
+        key={`${situacao}-${dirigente.efetivo}-${dirigente.editavel}`}
+        pessoaId={pessoaId}
+        dirigente={dirigente}
+      />
       {estado && (
         <p
           role={estado.ok ? "status" : "alert"}
@@ -83,6 +92,60 @@ export function SituacaoPartesCard({
           Gerenciar famílias
         </Link>
       </p>
+    </div>
+  );
+}
+
+/**
+ * Dirigente de Campo (migração 034): vem ligado para todo irmão batizado, menos
+ * quem é idoso ou limitado; repreendido e não habilitado nunca. Quem fica
+ * desligado sai das saídas de campo desta semana em diante.
+ */
+function DirigenteCampo({
+  pessoaId,
+  dirigente,
+}: {
+  pessoaId: string;
+  dirigente: { efetivo: boolean; editavel: boolean; motivo: string | null };
+}) {
+  const [ligado, setLigado] = useState(dirigente.efetivo);
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, iniciar] = useTransition();
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-4">
+        <span>
+          <span id="dirigente-campo" className="label block">
+            Dirigente de Campo
+          </span>
+          <span className="text-xs text-slate-500">
+            {dirigente.editavel
+              ? "Pode dirigir saídas de campo e ver os territórios. Vem ligado para os irmãos batizados, menos idosos ou limitados."
+              : (dirigente.motivo ?? "Não disponível.")}
+          </span>
+        </span>
+        <span className="flex items-center gap-2">
+          {salvando && <LoaderCircle className="size-3.5 animate-spin text-slate-400" />}
+          <Interruptor
+            ligado={ligado}
+            desativado={!dirigente.editavel || salvando}
+            rotulo="Dirigente de Campo"
+            aoMudar={(novo) => {
+              setErro(null);
+              setLigado(novo);
+              iniciar(async () => {
+                const r = await definirDirigenteCampo(pessoaId, novo);
+                if (!r.ok) {
+                  setLigado(!novo);
+                  setErro(r.mensagem);
+                }
+              });
+            }}
+          />
+        </span>
+      </div>
+      {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
     </div>
   );
 }
