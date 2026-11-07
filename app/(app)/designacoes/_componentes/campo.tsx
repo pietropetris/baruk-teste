@@ -24,6 +24,7 @@ export function Campo({
   opcoesTerritorio,
   podeDesignarTerritorio,
   minhaPessoa,
+  varias = false,
 }: {
   semana: string;
   saidas: Saida[];
@@ -36,6 +37,8 @@ export function Campo({
   opcoesTerritorio: TerritorioOpcao[];
   podeDesignarTerritorio: boolean;
   minhaPessoa: string | null;
+  /** Lista de várias semanas: as saídas fixas se gerenciam na visão de uma semana só. */
+  varias?: boolean;
 }) {
   const [editando, setEditando] = useState(false);
   const [gerenciando, setGerenciando] = useState(false);
@@ -169,10 +172,12 @@ export function Campo({
                     Designar dirigentes
                   </button>
                 )}
-                <button type="button" onClick={() => setGerenciando((g) => !g)} className="btn-secondary">
-                  <Settings2 className="size-4" />
-                  Gerenciar saídas
-                </button>
+                {!varias && (
+                  <button type="button" onClick={() => setGerenciando((g) => !g)} className="btn-secondary">
+                    <Settings2 className="size-4" />
+                    Gerenciar saídas
+                  </button>
+                )}
               </>
             )}
             {erro && (

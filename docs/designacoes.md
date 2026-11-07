@@ -52,7 +52,35 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   distingue). Ao marcar uma das duas, a pessoa sai das designações da semana
   atual em diante (`definir_situacao_partes`). Nas partes do ministério, designado e
   ajudante do mesmo sexo ou da mesma família (trigger `validar_par_parte`).
-- **Sorteio** (aba Sorteio, só para quem edita; `lib/designacoes/sorteio.ts`,
+- **Exportação em PDF e JPEG** (botão "Exportar" ao lado do seletor de semana;
+  feita no navegador, nada sai do aparelho; sem migração): o desenho é um canvas
+  A4 em pé (`lib/designacoes/exportacao/`), e o PDF e o JPEG saem da mesma
+  imagem (300 dpi; no PDF o texto é imagem). `modelo.ts` guarda medidas e cores
+  (ponto de partida da personalização futura), `desenho.ts` as peças comuns
+  (cabeçalho com a pena do Baruk, rodapé, ícones lucide discretos, texto com
+  reticências), `meio-semana.ts` o desenho de uma reunião e `arquivos.ts` a
+  montagem (JPEG; vários viram .zip; PDF por pdf-lib). **Feito: meio de semana**,
+  duas reuniões por folha, com indicadores, som e microfone, rótulo de visita e de
+  Semana Especial (com horário) e aviso de assembleia/congresso; a dialog marca
+  as semanas, mostra a prévia e baixa. Os dados vêm de `dadosExportacaoMeio`
+  (só leitura do que todos já veem). Só entra o que está cadastrado (nada de
+  texto de publicações). Falta replicar para fim de semana (até 5 por folha),
+  campo (um mês por folha, em tabela, sem territórios), limpeza (mais de um mês
+  por folha) e indicadores e som.
+- **Seletor de semana** (migração 035 e ajustes): "Semana de 3 – 9 de nov. de 2026",
+  calendário (toque num dia abre a semana dele) e, para quem edita a área,
+  **Montar/editar múltiplas semanas** (`?semanas=4`): a semana e as 3 seguintes
+  em lista, "Exibir mais semanas" soma mais 4 (até 52). Na lista de limpeza, uma
+  linha por semana com o grupo (exceção ou rodízio); nas saídas de campo,
+  "Gerenciar saídas" só aparece na visão de uma semana.
+- **Reunião especial**: não cancela as reuniões. A semana segue normal, com o
+  rótulo **Semana Especial** visível a todos e, opcionalmente, o horário
+  personalizado de cada reunião (`semanas_reuniao.horario_meio`/`horario_fim`,
+  `definir_horario_semana`; só nessa semana). Assembleia e congresso continuam
+  cancelando as reuniões.
+- **Sorteio** (aba **escondida**: `MOSTRAR_SORTEIO = false` em `designacoes/abas.tsx`; a
+  página, o código e as regras continuam e a URL /designacoes/sorteio abre; só
+  para quem edita; `lib/designacoes/sorteio.ts`,
   função pura): semanas escolhidas (até 8) e áreas (meio de semana, fim de
   semana — presidente e leitor; o discurso público fica manual —,
   indicadores e som, campo; a limpeza já roda pelo rodízio). Pontos: semanas

@@ -1,28 +1,38 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { getBaseDesignacoes, getSemana } from "@/lib/designacoes/dados";
-import { semanaDaUrl } from "@/lib/designacoes/semana";
+import { getBaseDesignacoes, getSemana, type BaseDesignacoes } from "@/lib/designacoes/dados";
+import { quantasSemanas, semanaDaUrl } from "@/lib/designacoes/semana";
 import { semReuniao } from "@/lib/designacoes/tipos";
 import { CadastroIndisponivel } from "../_visao/cadastro-indisponivel";
 import { getPessoa } from "@/lib/pessoa";
+import { BlocoSemana, listaSemanas, MaisSemanas } from "./_componentes/bloco-semana";
 import { Cabecalho } from "./_componentes/cabecalho";
 import { EventoSemana } from "./_componentes/evento";
+import { ExportarMeio } from "./_componentes/exportar-meio";
 import { ResumoApoio } from "./_componentes/resumo-apoio";
 import { ReuniaoMeio } from "./_componentes/reuniao-meio";
 
 export const metadata: Metadata = { title: "Reunião do meio de semana" };
 
+const CAMINHO = "/designacoes";
+
 export default function MeioDeSemanaPage({ searchParams }: PageProps<"/designacoes">) {
   return (
     <Suspense fallback={<div className="skeleton h-96 rounded-2xl" />}>
-      {searchParams.then(({ semana }) => (
-        <Conteudo semanaParam={semana} />
+      {searchParams.then(({ semana, semanas }) => (
+        <Conteudo semanaParam={semana} semanasParam={semanas} />
       ))}
     </Suspense>
   );
 }
 
-async function Conteudo({ semanaParam }: { semanaParam: string | string[] | undefined }) {
+async function Conteudo({
+  semanaParam,
+  semanasParam,
+}: {
+  semanaParam: string | string[] | undefined;
+  semanasParam: string | string[] | undefined;
+}) {
   const base = await getBaseDesignacoes();
   if (!base) {
     const { userId, erroPessoa } = await getPessoa();
@@ -30,18 +40,42 @@ async function Conteudo({ semanaParam }: { semanaParam: string | string[] | unde
   }
   // Depois de carregar o cadastro (leitura dinâmica): a semana padrão usa a data de hoje.
   const semana = semanaDaUrl(semanaParam);
-  const dados = await getSemana(semana);
+  const quantas = quantasSemanas(semanasParam);
   const podeEditar = base.areas.has("meio_semana");
 
   return (
     <div className="space-y-5">
-      <Cabecalho titulo="Reunião do meio de semana" caminho="/designacoes" semana={semana} />
+      <Cabecalho
+        titulo="Reunião do meio de semana"
+        caminho={CAMINHO}
+        semana={semana}
+        semanas={quantas}
+        podeMultiplas={podeEditar}
+        acoes={<ExportarMeio semana={semana} />}
+      />
+      {listaSemanas(semana, quantas).map((s) => (
+        <Semana key={s} semana={s} varias={quantas > 1} base={base} />
+      ))}
+      {quantas > 1 && <MaisSemanas caminho={CAMINHO} semana={semana} quantas={quantas} />}
+    </div>
+  );
+}
+
+async function Semana({ semana, varias, base }: { semana: string; varias: boolean; base: BaseDesignacoes }) {
+  const dados = await getSemana(semana);
+  const podeEditar = base.areas.has("meio_semana");
+  return (
+    <BlocoSemana semana={semana} varias={varias}>
       <EventoSemana
         key={semana}
         semana={semana}
         evento={dados.evento}
         superintendente={dados.superintendente}
         podeEditar={podeEditar || base.areas.has("fim_semana")}
+        horarioMeio={dados.horarioMeio}
+        horarioFim={dados.horarioFim}
+        editaMeio={podeEditar}
+        editaFim={base.areas.has("fim_semana")}
       />
       {semReuniao(dados.evento) ? null : (
         <>
@@ -57,6 +91,6 @@ async function Conteudo({ semanaParam }: { semanaParam: string | string[] | unde
           <ResumoApoio partes={dados.partes} pessoas={base.pessoas} reuniao="meio_semana" semana={semana} />
         </>
       )}
-    </div>
+    </BlocoSemana>
   );
 }

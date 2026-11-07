@@ -16,8 +16,8 @@ export const ROTULO_EVENTO: Record<Evento, string> = {
   reuniao_especial: "Reunião especial",
 };
 
-/** Eventos que cancelam as reuniões da semana. */
-export const semReuniao = (e: Evento) => e === "assembleia" || e === "congresso" || e === "reuniao_especial";
+/** Eventos que cancelam as reuniões da semana (a reunião especial não: só muda o horário). */
+export const semReuniao = (e: Evento) => e === "assembleia" || e === "congresso";
 
 export type Secao =
   | "abertura"

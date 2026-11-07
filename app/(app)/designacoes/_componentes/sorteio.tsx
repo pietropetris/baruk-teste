@@ -152,7 +152,7 @@ export function Sorteio({
             >
               {(opcoesSemanas.includes(de) ? opcoesSemanas : [de, ...opcoesSemanas]).map((s) => (
                 <option key={s} value={s}>
-                  {rotuloSemana(s)}
+                  Semana de {rotuloSemana(s)}
                 </option>
               ))}
             </select>

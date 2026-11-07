@@ -1,27 +1,36 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { ordenarSaidas, type Saida } from "@/lib/designacoes/campo";
-import { getBaseDesignacoes } from "@/lib/designacoes/dados";
-import { semanaDaUrl } from "@/lib/designacoes/semana";
+import { getBaseDesignacoes, type BaseDesignacoes } from "@/lib/designacoes/dados";
+import { quantasSemanas, semanaDaUrl } from "@/lib/designacoes/semana";
 import { getPessoa } from "@/lib/pessoa";
 import type { TerritorioDaSaida, TerritorioOpcao } from "@/lib/territorios/tipos";
 import { CadastroIndisponivel } from "../../_visao/cadastro-indisponivel";
+import { BlocoSemana, listaSemanas, MaisSemanas } from "../_componentes/bloco-semana";
 import { Cabecalho } from "../_componentes/cabecalho";
 import { Campo } from "../_componentes/campo";
 
 export const metadata: Metadata = { title: "Reuniões de campo" };
 
+const CAMINHO = "/designacoes/campo";
+
 export default function CampoPage({ searchParams }: PageProps<"/designacoes/campo">) {
   return (
     <Suspense fallback={<div className="skeleton h-96 rounded-2xl" />}>
-      {searchParams.then(({ semana }) => (
-        <Conteudo semanaParam={semana} />
+      {searchParams.then(({ semana, semanas }) => (
+        <Conteudo semanaParam={semana} semanasParam={semanas} />
       ))}
     </Suspense>
   );
 }
 
-async function Conteudo({ semanaParam }: { semanaParam: string | string[] | undefined }) {
+async function Conteudo({
+  semanaParam,
+  semanasParam,
+}: {
+  semanaParam: string | string[] | undefined;
+  semanasParam: string | string[] | undefined;
+}) {
   const base = await getBaseDesignacoes();
   if (!base) {
     const { userId, erroPessoa } = await getPessoa();
@@ -29,30 +38,21 @@ async function Conteudo({ semanaParam }: { semanaParam: string | string[] | unde
   }
   // Depois de carregar o cadastro (leitura dinâmica): a semana padrão usa a data de hoje.
   const semana = semanaDaUrl(semanaParam);
+  const quantas = quantasSemanas(semanasParam);
   const { supabase, congregacaoId } = base;
-  const [saidasRes, designacoesRes] = await Promise.all([
+
+  const [saidasRes, podeRes, { pessoa }] = await Promise.all([
     supabase
       .from("saidas_campo")
       .select("id, dia_semana, horario, local, alternancia_inicio, alternancia_local, dirigente_fixo_id")
       .eq("congregacao_id", congregacaoId)
       .overrideTypes<Saida[], { merge: false }>(),
-    supabase
-      .from("designacoes_campo")
-      .select("saida_id, dirigente_id")
-      .eq("congregacao_id", congregacaoId)
-      .eq("semana", semana)
-      .overrideTypes<{ saida_id: number; dirigente_id: string | null }[], { merge: false }>(),
-  ]);
-  const erro = saidasRes.error ?? designacoesRes.error;
-  if (erro) throw new Error(`Erro ao carregar as reuniões de campo: ${erro.message}`);
-
-  // Território de cada saída (migração 033). Falha aqui não derruba a tela.
-  const { pessoa } = await getPessoa();
-  const [territoriosRes, podeRes] = await Promise.all([
-    supabase.rpc("territorios_da_semana", { semana_ref: semana }),
     supabase.rpc("posso_designar_territorio"),
+    getPessoa(),
   ]);
-  if (territoriosRes.error) console.error("Erro ao carregar os territórios da semana:", territoriosRes.error.message);
+  if (saidasRes.error) throw new Error(`Erro ao carregar as reuniões de campo: ${saidasRes.error.message}`);
+
+  // Lista de territórios para designar (migração 033). Falha aqui não derruba a tela.
   const podeDesignarTerritorio = podeRes.data === true;
   let opcoes: TerritorioOpcao[] = [];
   if (podeDesignarTerritorio) {
@@ -60,25 +60,82 @@ async function Conteudo({ semanaParam }: { semanaParam: string | string[] | unde
     if (r.error) console.error("Erro ao carregar os territórios:", r.error.message);
     opcoes = (r.data ?? []) as TerritorioOpcao[];
   }
+  const saidas = ordenarSaidas(saidasRes.data ?? []);
+
+  return (
+    <div className="space-y-5">
+      <Cabecalho
+        titulo="Reuniões de campo"
+        caminho={CAMINHO}
+        semana={semana}
+        semanas={quantas}
+        podeMultiplas={base.areas.has("campo")}
+      />
+      {listaSemanas(semana, quantas).map((s) => (
+        <Semana
+          key={s}
+          semana={s}
+          varias={quantas > 1}
+          base={base}
+          saidas={saidas}
+          opcoes={opcoes}
+          podeDesignarTerritorio={podeDesignarTerritorio}
+          minhaPessoa={pessoa?.id ?? null}
+        />
+      ))}
+      {quantas > 1 && <MaisSemanas caminho={CAMINHO} semana={semana} quantas={quantas} />}
+    </div>
+  );
+}
+
+async function Semana({
+  semana,
+  varias,
+  base,
+  saidas,
+  opcoes,
+  podeDesignarTerritorio,
+  minhaPessoa,
+}: {
+  semana: string;
+  varias: boolean;
+  base: BaseDesignacoes;
+  saidas: Saida[];
+  opcoes: TerritorioOpcao[];
+  podeDesignarTerritorio: boolean;
+  minhaPessoa: string | null;
+}) {
+  const { supabase, congregacaoId } = base;
+  const [designacoesRes, territoriosRes] = await Promise.all([
+    supabase
+      .from("designacoes_campo")
+      .select("saida_id, dirigente_id")
+      .eq("congregacao_id", congregacaoId)
+      .eq("semana", semana)
+      .overrideTypes<{ saida_id: number; dirigente_id: string | null }[], { merge: false }>(),
+    supabase.rpc("territorios_da_semana", { semana_ref: semana }),
+  ]);
+  if (designacoesRes.error) throw new Error(`Erro ao carregar as reuniões de campo: ${designacoesRes.error.message}`);
+  if (territoriosRes.error) console.error("Erro ao carregar os territórios da semana:", territoriosRes.error.message);
   const territorios = Object.fromEntries(
     ((territoriosRes.data ?? []) as TerritorioDaSaida[]).map((x) => [x.saida_id, x]),
   );
 
   return (
-    <div className="space-y-5">
-      <Cabecalho titulo="Reuniões de campo" caminho="/designacoes/campo" semana={semana} />
+    <BlocoSemana semana={semana} varias={varias}>
       <Campo
         key={semana}
         semana={semana}
-        saidas={ordenarSaidas(saidasRes.data ?? [])}
+        saidas={saidas}
         dirigentes={Object.fromEntries((designacoesRes.data ?? []).map((d) => [d.saida_id, d.dirigente_id]))}
         pessoas={base.pessoas}
         podeEditar={base.areas.has("campo")}
         territorios={territorios}
         opcoesTerritorio={opcoes}
         podeDesignarTerritorio={podeDesignarTerritorio}
-        minhaPessoa={pessoa?.id ?? null}
+        minhaPessoa={minhaPessoa}
+        varias={varias}
       />
-    </div>
+    </BlocoSemana>
   );
 }

@@ -16,12 +16,19 @@ const SECUNDARIAS: Aba[] = [
   { href: "/designacoes/indicadores", rotulo: "Indicadores e som", icone: Mic2 },
 ];
 
+/**
+ * A aba Sorteio está escondida por ora (a página e o código continuam em
+ * /designacoes/sorteio). Mude para true para mostrá-la de novo a quem monta as
+ * designações.
+ */
+const MOSTRAR_SORTEIO = false;
+
 /** Só para quem monta as designações. */
 const SORTEIO: Aba = { href: "/designacoes/sorteio", rotulo: "Sorteio", icone: Dices };
 
 /** Todas as abas, na ordem (subitens da barra lateral no desktop). */
 export function abasDesignacoes(sorteio: boolean): Aba[] {
-  return [...PRINCIPAIS, ...SECUNDARIAS, ...(sorteio ? [SORTEIO] : [])];
+  return [...PRINCIPAIS, ...SECUNDARIAS, ...(sorteio && MOSTRAR_SORTEIO ? [SORTEIO] : [])];
 }
 
 export function AbasDesignacoes({ sorteio }: { sorteio: boolean }) {
@@ -29,7 +36,7 @@ export function AbasDesignacoes({ sorteio }: { sorteio: boolean }) {
     <AbasArea
       rotulo="Designações"
       principais={PRINCIPAIS}
-      secundarias={[...SECUNDARIAS, ...(sorteio ? [SORTEIO] : [])]}
+      secundarias={[...SECUNDARIAS, ...(sorteio && MOSTRAR_SORTEIO ? [SORTEIO] : [])]}
       pathname={usePathname()}
     />
   );

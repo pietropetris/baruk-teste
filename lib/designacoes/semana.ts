@@ -72,3 +72,9 @@ export function rotuloDia(semana: string, dia: number): string {
   const [, m, d] = diaDaSemana(semana, dia).split("-").map(Number);
   return `${NOMES_DIAS[dia]}, ${d}/${m}`;
 }
+
+/** Quantas semanas listar (?semanas=4, 8, 12… até 52; qualquer outro valor = 1). */
+export function quantasSemanas(valor: string | string[] | undefined): number {
+  const n = typeof valor === "string" ? Number(valor) : NaN;
+  return Number.isInteger(n) && n >= 4 && n <= 52 && n % 4 === 0 ? n : 1;
+}

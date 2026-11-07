@@ -85,6 +85,8 @@ princípios do projeto: [decisoes.md](decisoes.md).
 - Territórios: casas (migração 030) e quadras (urbano) / partes internas (rural) com as casas dentro, em sequência (migração 031); "não visitar" restrito a SS, servo de territórios e SGs (06/11/2026).
 - Territórios, designação por saída de campo (migração 033): sequência automática das quadras/partes por tipo de local, ciclo por território e "Trabalhei outro território" com motivo e estado das casas (06/11/2026).
 - Dirigente de campo (interruptor na ficha), Territórios para dirigentes e SGs só para ver, "não visitar" pelos SGs e histórico simples/completo (migração 034) (06/11/2026).
+- Designações: aba Sorteio escondida, seletor "Semana de" com calendário, "Montar/editar múltiplas semanas" e Semana Especial com horário personalizado (migração 035) (06/11/2026).
+- Exportação das designações em PDF e JPEG: reunião do meio de semana (duas por folha, com indicadores e som), com o layout do Baruk (06/11/2026).
 
 ## Próximos passos
 
@@ -96,6 +98,14 @@ princípios do projeto: [decisoes.md](decisoes.md).
       partes a partir da apostila baixada do jw.org no navegador (só números e
       tipos, sem texto; ver os termos de uso).
 
+- [ ] **Exportação das designações, próximos passos**: replicar o modelo do meio de
+      semana para fim de semana (até 5 reuniões por folha, com indicadores e som),
+      campo (um mês por folha, em tabela, sem territórios), limpeza (mais de um mês
+      por folha) e indicadores e som; ver `docs/designacoes.md`.
+- [ ] **Personalizar o layout das exportações (futuro)**: um sistema para editar o
+      layout dentro do Baruk (cores, medidas, o que aparece) ou importar um layout
+      personalizado; `lib/designacoes/exportacao/modelo.ts` já concentra as medidas
+      e cores, e o desenho é separado por área.
 - [ ] **Conferir a publicação na Vercel** depois do push de 779b6fb (notificações
       de hora em hora, Registrar horas, S-88) e se o `agendar_notificacoes` já
       foi rodado no banco.

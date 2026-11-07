@@ -1,6 +1,8 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { getBaseDesignacoes, getSemana } from "@/lib/designacoes/dados";
+import type { DadosExportacao } from "@/lib/designacoes/exportacao/tipos";
 import { semanaValida } from "@/lib/designacoes/semana";
 import type { Evento, Reuniao } from "@/lib/designacoes/tipos";
 import { mensagemDoBanco } from "@/lib/permissoes";
@@ -85,6 +87,23 @@ export async function definirEvento(semana: unknown, evento: unknown, superinten
     nome_superintendente: textoOuNulo(superintendente, 120),
   });
   return resultado(error, "Não foi possível salvar a semana.", "Semana salva.");
+}
+
+/** Horário personalizado de uma reunião na semana especial (vazio limpa). */
+export async function definirHorarioSemana(semana: unknown, reuniao: unknown, horario: unknown): Promise<Resultado> {
+  if (!semanaValida(semana)) return falha("Semana inválida.");
+  if (reuniao !== "meio_semana" && reuniao !== "fim_semana") return falha("Reunião inválida.");
+  const texto = typeof horario === "string" ? horario.trim() : "";
+  if (texto !== "" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(texto)) return falha("Horário inválido.");
+  const ctx = await contexto();
+  if (!ctx) return falha("Seu cadastro não está ativo.");
+  const { error } = await ctx.supabase.rpc("definir_horario_semana", {
+    congregacao: ctx.congregacao,
+    semana_reuniao: semana,
+    tipo_reuniao: reuniao,
+    horario_novo: texto === "" ? null : texto,
+  });
+  return resultado(error, "Não foi possível salvar o horário.", "Horário salvo.");
 }
 
 export async function salvarApoio(semana: unknown, partes: unknown): Promise<Resultado> {
@@ -340,4 +359,51 @@ export async function removerDesignacaoTerritorio(semana: unknown, saidaId: unkn
     semana_ref: semana,
   });
   return resultado(error, "Não foi possível remover.");
+}
+
+// Exportação (PDF e JPEG) -------------------------------------------------------
+
+/**
+ * Dados das reuniões do meio de semana para exportar, com os nomes já
+ * resolvidos. É só leitura do que todos da congregação já veem; o desenho do
+ * PDF/JPEG acontece no navegador.
+ */
+export async function dadosExportacaoMeio(
+  semanas: unknown,
+): Promise<{ ok: true; dados: DadosExportacao } | { ok: false; mensagem: string }> {
+  if (!Array.isArray(semanas) || semanas.length === 0 || semanas.length > 52 || !semanas.every(semanaValida)) {
+    return { ok: false, mensagem: "Escolha as semanas." };
+  }
+  const base = await getBaseDesignacoes();
+  const { pessoa } = await getPessoa();
+  if (!base || !pessoa) return { ok: false, mensagem: "Seu cadastro não está ativo." };
+
+  const nomes = new Map(base.pessoas.map((p) => [p.id, p.nome]));
+  const nomeDe = (id: string | null, externo: string | null) => (id ? (nomes.get(id) ?? null) : externo);
+  const unicas = [...new Set(semanas as string[])].sort();
+  const dados = await Promise.all(unicas.map((s) => getSemana(s)));
+
+  return {
+    ok: true,
+    dados: {
+      congregacao: pessoa.congregacao?.nome ?? "Congregação",
+      semanas: unicas.map((semana, i) => ({
+        semana,
+        evento: dados[i].evento,
+        superintendente: dados[i].superintendente,
+        horario: dados[i].horarioMeio,
+        partes: dados[i].partes
+          .filter((p) => p.reuniao === "meio_semana")
+          .map((p) => ({
+            secao: p.secao,
+            tipo: p.tipo,
+            ordem: p.ordem,
+            tema: p.tema,
+            minutos: p.minutos,
+            designado: nomeDe(p.designado_id, p.nome_externo),
+            ajudante: nomeDe(p.ajudante_id, null),
+          })),
+      })),
+    },
+  };
 }

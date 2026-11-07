@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { CalendarX2, CircleAlert, LoaderCircle, Save, Star } from "lucide-react";
 import { ROTULO_EVENTO, semReuniao, type Evento } from "@/lib/designacoes/tipos";
-import { definirEvento } from "../actions";
+import { definirEvento, definirHorarioSemana } from "../actions";
 
 const EVENTOS = Object.keys(ROTULO_EVENTO) as Evento[];
 
@@ -17,11 +17,20 @@ export function EventoSemana({
   evento,
   superintendente,
   podeEditar,
+  horarioMeio = null,
+  horarioFim = null,
+  editaMeio = false,
+  editaFim = false,
 }: {
   semana: string;
   evento: Evento;
   superintendente: string | null;
   podeEditar: boolean;
+  /** Horário personalizado das reuniões na semana especial (migração 035). */
+  horarioMeio?: string | null;
+  horarioFim?: string | null;
+  editaMeio?: boolean;
+  editaFim?: boolean;
 }) {
   const [escolha, setEscolha] = useState(evento);
   const [nome, setNome] = useState(superintendente ?? "");
@@ -29,13 +38,20 @@ export function EventoSemana({
   const [salvando, iniciar] = useTransition();
   const mudou = escolha !== evento || (escolha === "visita_superintendente" && nome !== (superintendente ?? ""));
 
+  const horarios = [
+    horarioMeio ? `reunião do meio de semana às ${horarioMeio}` : null,
+    horarioFim ? `reunião do fim de semana às ${horarioFim}` : null,
+  ].filter(Boolean);
   const aviso =
     evento === "normal" ? null : (
-      <p className="flex items-center gap-2 text-sm font-medium text-primaria-800">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-medium text-primaria-800">
         {semReuniao(evento) ? <CalendarX2 className="size-4 shrink-0" /> : <Star className="size-4 shrink-0" />}
-        {ROTULO_EVENTO[evento]}
+        {evento === "reuniao_especial" ? "Semana Especial" : ROTULO_EVENTO[evento]}
         {evento === "visita_superintendente" && superintendente ? ` (${superintendente})` : ""}
         {semReuniao(evento) ? ": não há reuniões na congregação nesta semana." : ""}
+        {evento === "reuniao_especial" && horarios.length > 0 && (
+          <span className="font-normal">· {horarios.join(" · ")}</span>
+        )}
       </p>
     );
 
@@ -45,6 +61,8 @@ export function EventoSemana({
 
   return (
     <div className="card flex flex-wrap items-end gap-3 p-4">
+      {/* Quem edita também vê o aviso (ex.: Semana Especial e horários), como todos. */}
+      {aviso && <div className="basis-full rounded-lg bg-primaria-50/60 px-3 py-2">{aviso}</div>}
       <label className="space-y-1.5">
         <span className="label">Esta semana</span>
         <select
@@ -88,6 +106,22 @@ export function EventoSemana({
           Salvar
         </button>
       )}
+      {evento === "reuniao_especial" && escolha === "reuniao_especial" && (editaMeio || editaFim) && (
+        <div className="basis-full space-y-2 border-t border-slate-100 pt-3">
+          <p className="text-xs text-slate-500">
+            As reuniões acontecem normalmente; só o horário costuma mudar. Deixe vazio para manter o horário de sempre.
+          </p>
+          <div className="flex flex-wrap gap-4">
+            {editaMeio && <HorarioReuniao semana={semana} reuniao="meio_semana" rotulo="Meio de semana" valor={horarioMeio} />}
+            {editaFim && <HorarioReuniao semana={semana} reuniao="fim_semana" rotulo="Fim de semana" valor={horarioFim} />}
+          </div>
+        </div>
+      )}
+      {escolha === "reuniao_especial" && evento !== "reuniao_especial" && (
+        <p className="basis-full text-xs text-slate-500">
+          Salve a semana como especial para definir o horário personalizado das reuniões.
+        </p>
+      )}
       {semReuniao(escolha) && (
         <p className="basis-full text-xs text-slate-500">
           As reuniões de meio e de fim de semana ficam canceladas nesta semana.
@@ -102,6 +136,56 @@ export function EventoSemana({
       {erro && (
         <p role="alert" className="flex basis-full items-center gap-1.5 text-sm text-red-700">
           <CircleAlert className="size-4 shrink-0" />
+          {erro}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Horário personalizado de uma reunião na semana especial (vazio = o de sempre). */
+function HorarioReuniao({
+  semana,
+  reuniao,
+  rotulo,
+  valor,
+}: {
+  semana: string;
+  reuniao: "meio_semana" | "fim_semana";
+  rotulo: string;
+  valor: string | null;
+}) {
+  const [hora, setHora] = useState(valor ?? "");
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, iniciar] = useTransition();
+  const mudou = hora !== (valor ?? "");
+  return (
+    <div className="space-y-1">
+      <label className="flex flex-wrap items-end gap-2">
+        <span className="space-y-1.5">
+          <span className="label block">{rotulo}</span>
+          <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} className="input w-32 px-2.5 py-1.5" />
+        </span>
+        {mudou && (
+          <button
+            type="button"
+            disabled={salvando}
+            onClick={() =>
+              iniciar(async () => {
+                setErro(null);
+                const r = await definirHorarioSemana(semana, reuniao, hora);
+                if (!r.ok) setErro(r.mensagem);
+              })
+            }
+            className="btn-primary py-1.5"
+          >
+            {salvando ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
+            Salvar
+          </button>
+        )}
+      </label>
+      {erro && (
+        <p role="alert" className="text-sm text-red-700">
           {erro}
         </p>
       )}

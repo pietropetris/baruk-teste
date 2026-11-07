@@ -29,21 +29,30 @@ export const getBaseDesignacoes = cache(async () => {
 export type Semana = {
   evento: Evento;
   superintendente: string | null;
+  /** Horário personalizado da reunião do meio de semana ("19:30"), só na reunião especial (migração 035). */
+  horarioMeio: string | null;
+  /** O mesmo para a reunião do fim de semana. */
+  horarioFim: string | null;
   partes: Parte[];
 };
 
 /** Evento e partes (reuniões e apoio) de uma semana. */
 export const getSemana = cache(async (semana: string): Promise<Semana> => {
   const base = await getBaseDesignacoes();
-  if (!base) return { evento: "normal", superintendente: null, partes: [] };
+  if (!base) return { evento: "normal", superintendente: null, horarioMeio: null, horarioFim: null, partes: [] };
   const { supabase, congregacaoId } = base;
   const [semanaRes, partesRes] = await Promise.all([
     supabase
       .from("semanas_reuniao")
-      .select("evento, superintendente_nome")
+      .select("evento, superintendente_nome, horario_meio, horario_fim")
       .eq("congregacao_id", congregacaoId)
       .eq("semana", semana)
-      .maybeSingle<{ evento: Evento; superintendente_nome: string | null }>(),
+      .maybeSingle<{
+        evento: Evento;
+        superintendente_nome: string | null;
+        horario_meio: string | null;
+        horario_fim: string | null;
+      }>(),
     supabase
       .from("partes_reuniao")
       .select("id, reuniao, secao, ordem, tipo, tema, minutos, designado_id, ajudante_id, nome_externo")
@@ -57,6 +66,8 @@ export const getSemana = cache(async (semana: string): Promise<Semana> => {
   return {
     evento: semanaRes.data?.evento ?? "normal",
     superintendente: semanaRes.data?.superintendente_nome ?? null,
+    horarioMeio: semanaRes.data?.horario_meio?.slice(0, 5) ?? null,
+    horarioFim: semanaRes.data?.horario_fim?.slice(0, 5) ?? null,
     partes: partesRes.data ?? [],
   };
 });
@@ -78,3 +89,6 @@ export async function apoioRecente(desde: string, ate: string): Promise<Map<stri
   for (const { designado_id: id } of data ?? []) if (id) mapa.set(id, (mapa.get(id) ?? 0) + 1);
   return mapa;
 }
+
+/** O que as páginas das designações recebem de getBaseDesignacoes (não nulo). */
+export type BaseDesignacoes = NonNullable<Awaited<ReturnType<typeof getBaseDesignacoes>>>;

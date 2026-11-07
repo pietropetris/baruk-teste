@@ -1,34 +1,48 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { deslocarSemana, rotuloSemana, semanaAtual } from "@/lib/designacoes/semana";
+import { semanaAtual } from "@/lib/designacoes/semana";
+import { SeletorSemana } from "./seletor-semana";
 
 /**
- * Título da página e seletor de semana (‹ 3 – 9 de nov. de 2026 ›). No
- * celular o seletor fica embaixo do título, na largura toda; a partir de
- * "sm", no canto direito. "Esta semana" aparece quando outra está aberta.
+ * Título da página e seletor de semana (‹ Semana de 3 – 9 de nov. de 2026 ›,
+ * com o calendário e, para quem edita, "Montar/editar múltiplas semanas"). No
+ * celular o seletor fica embaixo do título; a partir de "sm", no canto
+ * direito. "Ir para esta semana" aparece quando outra está aberta.
  */
-export function Cabecalho({ titulo, caminho, semana }: { titulo: string; caminho: string; semana: string }) {
-  const botao =
-    "flex size-9 shrink-0 items-center justify-center rounded-lg text-primaria-600 transition hover:bg-primaria-50";
+export function Cabecalho({
+  titulo,
+  caminho,
+  semana,
+  semanas = 1,
+  podeMultiplas = false,
+  acoes,
+}: {
+  titulo: string;
+  caminho: string;
+  semana: string;
+  /** Quantas semanas a lista mostra (1 = só esta). */
+  semanas?: number;
+  /** Quem edita esta área pode abrir a lista de várias semanas. */
+  podeMultiplas?: boolean;
+  /** Botões extras ao lado do seletor (ex.: Exportar). */
+  acoes?: React.ReactNode;
+}) {
   const atual = semanaAtual();
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{titulo}</h1>
         {semana !== atual && (
-          <Link href={caminho} className="mt-1 inline-block text-sm font-medium text-primaria-600 hover:underline">
+          <Link
+            href={semanas > 1 ? `${caminho}?semanas=${semanas}` : caminho}
+            className="mt-1 inline-block text-sm font-medium text-primaria-600 hover:underline"
+          >
             Ir para esta semana
           </Link>
         )}
       </div>
-      <div className="card flex w-full items-center justify-between gap-1 p-1 sm:w-fit">
-        <Link href={`${caminho}?semana=${deslocarSemana(semana, -1)}`} className={botao} aria-label="Semana anterior">
-          <ChevronLeft className="size-5" />
-        </Link>
-        <span className="min-w-44 px-2 text-center text-sm font-medium">{rotuloSemana(semana)}</span>
-        <Link href={`${caminho}?semana=${deslocarSemana(semana, 1)}`} className={botao} aria-label="Próxima semana">
-          <ChevronRight className="size-5" />
-        </Link>
+      <div className="flex w-full flex-wrap items-center gap-2 sm:w-fit sm:flex-nowrap">
+        <SeletorSemana caminho={caminho} semana={semana} semanas={semanas} podeMultiplas={podeMultiplas} />
+        {acoes}
       </div>
     </div>
   );
