@@ -3,13 +3,38 @@
 Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
 
 
+- **Área Lembretes** (`/lembretes`, para todos com cadastro; escondida sem
+  canal configurado): abas **Relatório** (avisos do relatório mensal),
+  **Funções** (lembretes das funções; só para quem tem algum), **Eventos**,
+  **Designações**, **Silêncio** e **Histórico** (migração 036; no celular as
+  duas últimas ficam no "Mais"). Menu: item "Lembretes" (sino); no computador, cartão
+  "Onde você recebe" ao lado; no celular, abas no rodapé e aviso no topo se
+  nenhum canal estiver ativo. Código em `app/(app)/lembretes/`
+  (`_relatorio/`, `_funcoes/`, `_canais.tsx`). Em Configurações fica só o
+  *onde receber*.
+- **Eventos** (`eventos_congregacao`): o secretário cadastra tipo, nome
+  (obrigatório em "Outro"), data, hora e observação; todos da congregação
+  veem. Cada pessoa escolhe avisar ou não, quantos dias antes (no dia, 1, 2 ou
+  7) e a hora (padrão: 1 dia antes, 18h). Envio em `lib/notificacoes/agenda.ts`
+  (tipo `evento`, referência = id do evento); não avisa evento que já começou.
+- **Designações**: resumo semanal por pessoa (tipo `designacoes`, referência =
+  segunda da semana) com partes das reuniões (inclui ajudante, leitor,
+  indicador, som e microfone), dirigência de saída de campo e limpeza. Domingo
+  (semana seguinte) ou segunda (semana atual), hora a escolher; vale até a
+  quarta da semana. Só sai se houver algo.
+- **Silêncio** (`lib/notificacoes/silencio.ts`, aplicado em `entrega.ts`, vale
+  para todos os avisos): "Não perturbe" por horário (pode passar da meia-noite)
+  e pausa até uma data. Aviso em silêncio não é reservado: sai na execução
+  seguinte se ainda valer.
+- **Histórico**: a pessoa lê as próprias linhas de `notificacoes_enviadas`
+  (policy da 036).
 - **Opcionais e por escolha da pessoa** (card Notificações em Configurações,
   `configuracoes/_notificacoes/`; `/notificacoes` redireciona para lá):
   "Neste aparelho" (Web Push, em cada aparelho) e "por e-mail" (e-mail do
   login). Desligadas até a pessoa ativar; quem não tem login não recebe.
   Canais só aparecem se configurados (`lib/notificacoes/config.ts`,
   `.env.example`): chaves VAPID para push, SMTP para e-mail.
-- **O que vai** (`lib/notificacoes/avisos.ts`): dia 1 — lembrete a quem não
+- **O que vai** (aba Relatório; `lib/notificacoes/avisos.ts`): dia 1 — lembrete a quem não
   enviou o relatório do mês que fechou; dia 5 — último aviso + resumo ao
   secretário ("6 de 32 ainda não enviaram"). Cada pessoa liga/desliga cada
   aviso e escolhe a hora (7h–22h, padrão 18h; colunas em
@@ -27,8 +52,8 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   de teste recentes não contam para meses anteriores). Depois, apague de
   `notificacoes_enviadas` as linhas do teste, senão os avisos reais daquele mês
   não saem.
-- **Lembretes das funções** (migrações 022 e 023; card "Lembretes da função" em Configurações,
-  `configuracoes/_lembretes/`; regras em `lib/notificacoes/funcoes.ts`, envio
+- **Lembretes das funções** (migrações 022 e 023; aba Funções,
+  `lembretes/_funcoes/`; regras em `lib/notificacoes/funcoes.ts`, envio
   em `lembretes-funcoes.ts`, na mesma rota de hora em hora):
   - Depósito de donativos (semanal; dia e hora): servo de contas.
   - Fechamento de contas (mensal; padrão dia 1, de 5 dias antes até o dia
@@ -43,15 +68,12 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
     notificação traz "Já fiz" e "Me lembre de novo" (botões do Android e do
     computador, por `/api/notificacoes/responder` com chave assinada; no
     iPhone, os botões ficam no card). "Já fiz" zera até o próximo ciclo.
-  - **Área própria** (migração 024, `notificacoes_preferencias.lembretes_area_propria`,
-    vale em todos os aparelhos): no card, o grupo de cada servo (servo de
-    contas: depósito, fechamento e auditoria; servo de publicações:
-    inventário) tem "Mostrar numa área própria". Ligado, os lembretes saem de
-    Configurações e vão para Contas/Publicações (menu) ou, para o secretário,
-    para a aba da Visão Congregacional; a notificação passa a abrir a área.
-    O interruptor fica **só em Configurações** (a área não tem botão para
-    voltar). Os lembretes das outras funções (secretário, coordenador,
-    administrador da conta bancária) ficam sempre em Configurações.
+  - **Sem área própria por servo**: a "área própria" da migração 024
+    (Contas/Publicações no menu, abas do secretário, interruptor em
+    Configurações) foi substituída pela aba Funções; `/contas`, `/publicacoes`
+    e `/secretario/contas|publicacoes` redirecionam para `/lembretes/funcoes`
+    (`next.config.ts`) e a notificação abre essa aba. A coluna
+    `notificacoes_preferencias.lembretes_area_propria` ficou sem uso.
   - Sem escolhas gravadas, ligados só para o servo responsável (servo de
     contas nos das contas, servo de publicações no inventário; depósito na
     segunda às 9h); repetições e insistência começam desligadas para todos. Horários anteriores a `ativado_em` ou de mais de 24 h

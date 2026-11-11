@@ -1,5 +1,5 @@
 import "server-only";
-import { getServosEAreas } from "@/lib/notificacoes/areas";
+import { getServos } from "@/lib/notificacoes/servos";
 import { canaisNotificacao } from "@/lib/notificacoes/config";
 import {
   LEMBRETES,
@@ -8,9 +8,8 @@ import {
   papelLembrete,
   relogio,
   rotuloCiclo,
-  servoComArea,
+  ASSUNTO_LEMBRETE,
   type ConfigLembrete,
-  type ServoComArea,
 } from "@/lib/notificacoes/funcoes";
 import { COLUNAS_CICLO, COLUNAS_LEMBRETE, estadoDe, type LinhaLembrete } from "@/lib/notificacoes/lembretes-funcoes";
 import { getPessoa } from "@/lib/pessoa";
@@ -18,17 +17,17 @@ import type { ItemLembrete } from "./gerenciar";
 
 /**
  * Lembretes das funções da pessoa logada, com o estado do ciclo atual. Comum
- * ao card de Configurações e às áreas próprias (Contas, Publicações). null =
+ * à aba Funções da área Lembretes. null =
  * nenhum canal de notificação configurado, sem cadastro ou sem lembretes.
  */
-export async function carregarLembretes(): Promise<{ itens: ItemLembrete[]; areas: ServoComArea[] } | null> {
+export async function carregarLembretes(): Promise<ItemLembrete[] | null> {
   const canais = canaisNotificacao();
   if (!canais.push && !canais.email) return null;
 
   const { supabase, pessoa } = await getPessoa();
   if (!pessoa) return null;
 
-  const { servos, areas } = await getServosEAreas();
+  const servos = await getServos();
   const disponiveis = LEMBRETES.flatMap((def) => {
     const papel = papelLembrete(def.tipo, pessoa.funcoes, servos);
     return papel ? [{ def, papel }] : [];
@@ -68,13 +67,12 @@ export async function carregarLembretes(): Promise<{ itens: ItemLembrete[]; area
     return {
       tipo: def.tipo,
       papel,
-      // Lembrete do próprio servo (pode ir para a área dele); os outros ficam em Configurações.
-      grupo: servoComArea(def.responsavel) && servos.includes(def.responsavel) ? def.responsavel : null,
+      assunto: ASSUNTO_LEMBRETE[def.responsavel] ?? "Outros",
       config,
       ciclo: { referencia: ciclo.referencia, rotulo: rotuloCiclo(ciclo) },
       pendente: Boolean(estado?.ultimoEnvio && !estado.concluidoEm),
       concluidoEm: estado?.concluidoEm ?? null,
     };
   });
-  return { itens, areas };
+  return itens;
 }

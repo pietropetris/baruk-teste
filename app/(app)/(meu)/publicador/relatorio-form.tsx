@@ -308,7 +308,7 @@ export function RelatorioForm({
 
       {state.status === "sucesso" && convidarLembretes && (
         <Link
-          href="/configuracoes#notificacoes"
+          href="/lembretes"
           className="flex items-center gap-2 rounded-lg border border-primaria-100 bg-primaria-50/60 px-3 py-2.5 text-sm text-primaria-800 transition hover:bg-primaria-50"
         >
           <Bell className="size-4 shrink-0" />

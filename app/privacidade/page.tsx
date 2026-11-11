@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Como o Baruk usa seus dados" };
 
 // Política de privacidade. Ao mudar o que o app guarda ou envia, atualize o
 // texto e a data abaixo.
-const ULTIMA_ALTERACAO = "06/11/2026";
+const ULTIMA_ALTERACAO = "10/11/2026";
 
 export default function PrivacidadePage() {
   return (
@@ -56,7 +56,7 @@ export default function PrivacidadePage() {
           </li>
           <li>
             <strong>Notificações</strong>, só se você ativar: o endereço de envio do seu aparelho e as suas
-            escolhas de avisos e horários. Nos lembretes das funções (depósito, fechamento, auditoria e
+            escolhas de avisos e horários (incluindo silêncio e pausa). Os avisos de eventos e de designações trazem o nome do evento ou das suas próprias partes, e a lista dos avisos enviados a você fica visível só para você. Nos lembretes das funções (depósito, fechamento, auditoria e
             inventário de publicações), também quando cada aviso saiu e se você o marcou como feito. Os valores
             das contas e o inventário não passam pelo Baruk.
           </li>

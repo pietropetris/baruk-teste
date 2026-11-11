@@ -1,13 +1,17 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ConfigEmail, ConfigPush } from "./config";
+import { dataAtual, horaAtual } from "@/lib/mes";
 import { criarCorreio, enviarEmail, enviarPush, type Aviso, type Correio } from "./envio";
+import { COLUNAS_SILENCIO, silenciada, silencioDe, type LinhaSilencio, type Silencio } from "./silencio";
 
 // Entrega de um aviso a uma pessoa em todos os canais que ela ativou: Web
 // Push nos aparelhos e e-mail do login (se quiser e-mail). Cada envio é
 // reservado antes em notificacoes_enviadas (pessoa, tipo, referência, canal),
 // o que impede repetição; se falhar, a reserva é desfeita para a próxima
-// execução tentar de novo. Comum aos lembretes do relatório e das contas.
+// execução tentar de novo. Quem está em silêncio ou em pausa (migração 036) não
+// recebe nada: o aviso nem é reservado, então sai na próxima execução depois
+// do silêncio, se o lembrete ainda valer. Comum a todos os lembretes.
 
 type Canal = "push" | "email";
 
@@ -41,6 +45,22 @@ export function criarEntrega({
   const aparelhosDe = Map.groupBy(inscricoes, (i) => i.pessoa_id);
   const correio: Correio | null = email ? criarCorreio(email) : null;
 
+  // Silêncio de quem usa (carregado uma vez, na primeira necessidade).
+  let silencios: Promise<Map<string, Silencio>> | null = null;
+  async function emSilencio(pessoaId: string) {
+    silencios ??= (async () => {
+      const { data, error } = await admin
+        .from("notificacoes_preferencias")
+        .select(`pessoa_id, ${COLUNAS_SILENCIO}`)
+        .or("silencio_ativo.eq.true,pausa_ate.not.is.null")
+        .overrideTypes<(LinhaSilencio & { pessoa_id: string })[], { merge: false }>();
+      if (error) console.error("[notificações] Erro ao carregar o silêncio:", error.message);
+      return new Map((data ?? []).map((l) => [l.pessoa_id, silencioDe(l)]));
+    })();
+    const s = (await silencios).get(pessoaId);
+    return s ? silenciada(s, horaAtual(), dataAtual()) : false;
+  }
+
   /** Marca o envio antes de enviar; devolve false se já tinha sido enviado. */
   async function reservar(pessoaId: string, tipo: string, referencia: string, canal: Canal) {
     if (jaEnviadas.has(`${pessoaId}|${tipo}|${referencia}|${canal}`)) return false;
@@ -61,6 +81,7 @@ export function criarEntrega({
 
   /** Envia o aviso; devolve true se chegou por algum canal. */
   async function avisar(p: Destinatario, tipo: string, referencia: string, aviso: Aviso): Promise<boolean> {
+    if (await emSilencio(p.id)) return false;
     contagem.avisos++;
     let chegou = false;
     const aparelhos = aparelhosDe.get(p.id) ?? [];

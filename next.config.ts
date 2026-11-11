@@ -25,6 +25,16 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // Lembretes dos servos: antes tinham área própria (Contas, Publicações);
+  // agora ficam na aba Funções da área Lembretes. Mantém links e notificações antigos.
+  async redirects() {
+    return [
+      { source: "/contas", destination: "/lembretes/funcoes", permanent: true },
+      { source: "/publicacoes", destination: "/lembretes/funcoes", permanent: true },
+      { source: "/secretario/contas", destination: "/lembretes/funcoes", permanent: true },
+      { source: "/secretario/publicacoes", destination: "/lembretes/funcoes", permanent: true },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

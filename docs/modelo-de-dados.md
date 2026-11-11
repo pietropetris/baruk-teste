@@ -38,6 +38,10 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   administrador da conta bancária (migração 022): um de cada por congregação,
   ancião ou servo ministerial ativo; fora de `funcoes`. Só `designar_servo`
   grava; cadastro desativado ou que vira publicador sai da função (trigger).
+- `eventos_congregacao` — eventos que o secretário cadastra (tipo, título,
+  data, hora, observação); todos da congregação leem (migração 036).
+  `notificacoes_preferencias` ganhou as escolhas de eventos, designações e
+  silêncio/pausa; `notificacoes_enviadas` passa a ser legível pela própria pessoa.
 - `lembretes_funcao` — escolhas de cada pessoa para os lembretes das funções
   (contas e inventário de publicações; dia, hora, repetições, insistência; `ativado_em`); o trigger confere
   quem pode ter cada lembrete (`papel_lembrete`).

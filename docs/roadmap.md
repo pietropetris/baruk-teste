@@ -76,6 +76,8 @@ princípios do projeto: [decisoes.md](decisoes.md).
 - Área própria opcional para os lembretes do servo de contas e do servo de
   publicações (item Contas/Publicações no menu; aba na Visão Congregacional
   para o secretário), escolhida em Configurações (migração 024) (27/10/2026).
+  Substituída em 10/11/2026 pela área Lembretes para todos (abas Relatório,
+  Funções e Eventos).
 - Designações (migrações 025 e 026): reunião do meio e do fim de semana (com
   visita do superintendente e semanas de assembleia, congresso ou reunião
   especial), reuniões de campo (saídas fixas, alternadas e dirigente fixo),

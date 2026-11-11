@@ -1,11 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { BellRing, ChevronRight, CircleAlert, CircleCheck, Clock, LoaderCircle, Plus, X } from "lucide-react";
+import { ChevronDown, CircleAlert, CircleCheck, Clock, LoaderCircle, Plus, X } from "lucide-react";
 import { Interruptor } from "../../_visao/interruptor";
 import {
-  AREAS_SERVO,
   HORAS_LEMBRETE,
   INTERVALO_HORAS,
   MAX_EXTRAS,
@@ -13,26 +11,24 @@ import {
   definicaoLembrete,
   diasDoLembrete,
   rotuloDia,
-  type AreaServo,
   type ConfigLembrete,
   type Horario,
   type Insistencia,
   type Papel,
-  type ServoComArea,
   type TipoLembrete,
 } from "@/lib/notificacoes/funcoes";
 import { formatarDataHora } from "@/lib/mes";
-import { alternarAreaPropria, responderLembrete, salvarLembreteFuncao } from "./actions";
+import { responderLembrete, salvarLembreteFuncao } from "./actions";
 
-// Lembretes das funções (migrações 022 e 023): cada lembrete com o seu horário,
-// repetições e "continuar me lembrando". Grava a cada mudança, como o card
-// Notificações.
+// Lembretes das funções (migrações 022 e 023), na aba Funções da área
+// Lembretes: cada lembrete com o seu horário, repetições e "continuar me
+// lembrando". Grava a cada mudança.
 
 export type ItemLembrete = {
   tipo: TipoLembrete;
   papel: Papel;
-  /** Servo dono do lembrete (pode ir para a área própria dele); null = fica sempre em Configurações. */
-  grupo: ServoComArea | null;
+  /** Assunto do grupo na tela ("Contas", "Publicações"). */
+  assunto: string;
   config: ConfigLembrete;
   /** Ciclo em andamento (semana, mês ou trimestre). */
   ciclo: { referencia: string; rotulo: string };
@@ -41,148 +37,24 @@ export type ItemLembrete = {
   concluidoEm: string | null;
 };
 
-/**
- * Card de Configurações. Os lembretes do servo de contas e do servo de
- * publicações ficam num grupo com o interruptor "Mostrar numa área própria"
- * (só aqui, não na área); ligado, o grupo vira um link para a área.
- */
-export function GerenciarLembretes({
-  itens,
-  areas,
-  secretario,
-}: {
-  itens: ItemLembrete[];
-  areas: ServoComArea[];
-  /** Para o secretário, a área é uma aba da Visão Congregacional. */
-  secretario: boolean;
-}) {
-  const grupos = AREAS_SERVO.filter((a) => itens.some((i) => i.grupo === a.servo));
-  const outros = itens.filter((i) => i.grupo === null);
-
+/** Os lembretes agrupados por assunto, um card por assunto. */
+export function GruposLembretes({ itens }: { itens: ItemLembrete[] }) {
+  const assuntos = [...new Set(itens.map((i) => i.assunto))];
   return (
-    <section id="lembretes" className="card scroll-mt-20 overflow-hidden">
-      <div className="px-5 pt-5 sm:px-6">
-        <h2 className="flex items-center gap-2 font-semibold">
-          <BellRing className="size-4 text-primaria-600" />
-          Lembretes da função
-        </h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Lembretes da sua função, separados dos lembretes do relatório. Chegam pelos canais ativados em
-          Notificações (horário de Brasília).
-        </p>
-      </div>
-      <div className="mt-4 divide-y divide-slate-100 border-t border-slate-100">
-        {grupos.map((area) => (
-          <GrupoServo
-            key={area.servo}
-            area={area}
-            itens={itens.filter((i) => i.grupo === area.servo)}
-            ativa={areas.includes(area.servo)}
-            href={secretario ? area.hrefSecretario : area.href}
-            secretario={secretario}
-          />
-        ))}
-        {outros.length > 0 && (
-          <>
-            {grupos.length > 0 && (
-              <p className="bg-slate-50/60 px-5 py-3 text-sm font-medium text-slate-900 sm:px-6">Outras funções</p>
-            )}
-            <ListaLembretes itens={outros} />
-          </>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function GrupoServo({
-  area,
-  itens,
-  ativa: ativaInicial,
-  href,
-  secretario,
-}: {
-  area: AreaServo;
-  itens: ItemLembrete[];
-  ativa: boolean;
-  href: string;
-  secretario: boolean;
-}) {
-  const [ativa, setAtiva] = useState(ativaInicial);
-  const [ocupado, setOcupado] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
-  const id = `area-${area.servo}`;
-
-  async function alternar(ligar: boolean) {
-    setAtiva(ligar);
-    setOcupado(true);
-    setErro(null);
-    const r = await alternarAreaPropria(area.servo, ligar);
-    if (!r.ok) {
-      setAtiva(!ligar);
-      setErro(r.mensagem);
-    }
-    setOcupado(false);
-  }
-
-  return (
-    <div>
-      <div className="space-y-2 bg-slate-50/60 px-5 py-3 sm:px-6">
-        <p className="text-sm font-medium text-slate-900">{area.titulo}</p>
-        <div className="flex items-center gap-3">
-          <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer text-sm text-slate-600">
-            Mostrar numa área própria
-            <span className="block text-xs text-slate-500">
-              {secretario
-                ? `Os lembretes saem daqui e ficam na aba ${area.rotulo} da Visão Congregacional.`
-                : `Os lembretes saem daqui e ficam no item ${area.rotulo} do menu.`}
-            </span>
-          </label>
-          {ocupado ? (
-            <LoaderCircle className="size-5 shrink-0 animate-spin text-slate-400" />
-          ) : (
-            <Interruptor id={id} ligado={ativa} aoMudar={alternar} />
-          )}
-        </div>
-        {erro && (
-          <p role="alert" className="flex items-center gap-2 text-sm text-red-700">
-            <CircleAlert className="size-4 shrink-0" />
-            {erro}
-          </p>
-        )}
-      </div>
-      {ativa ? (
-        <Link
-          href={href}
-          className="flex items-center gap-3 border-t border-slate-100 px-5 py-3.5 text-sm font-medium text-primaria-700 transition hover:bg-slate-50 sm:px-6"
-        >
-          <span className="flex-1">
-            Abrir {area.rotulo}
-            {itens.some((i) => i.pendente && i.config.ativo) && (
-              <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-normal text-amber-800">
-                pendente
-              </span>
-            )}
-          </span>
-          <ChevronRight className="size-4 shrink-0 text-slate-300" />
-        </Link>
-      ) : (
-        <div className="border-t border-slate-100">
-          <ListaLembretes itens={itens} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Os lembretes, um abaixo do outro (card de Configurações e áreas próprias). */
-export function ListaLembretes({ itens }: { itens: ItemLembrete[] }) {
-  return (
-    <div className="divide-y divide-slate-100">
-      {itens.map((item) => (
-        <Lembrete key={item.tipo} item={item} />
+    <>
+      {assuntos.map((assunto) => (
+        <section key={assunto} className="card overflow-hidden">
+          <h2 className="px-5 pt-4 pb-2 text-sm font-semibold text-slate-900 sm:px-6">{assunto}</h2>
+          <div className="divide-y divide-slate-100 border-t border-slate-100">
+            {itens
+              .filter((i) => i.assunto === assunto)
+              .map((item) => (
+                <Lembrete key={item.tipo} item={item} />
+              ))}
+          </div>
+        </section>
       ))}
-    </div>
+    </>
   );
 }
 
@@ -192,6 +64,7 @@ function Lembrete({ item }: { item: ItemLembrete }) {
   const [repeticoes, setRepeticoes] = useState(item.config.extras.length > 0);
   const [erro, setErro] = useState<string | null>(null);
   const [respondendo, setRespondendo] = useState(false);
+  const [aberto, setAberto] = useState(false);
   const completo = item.papel === "completo";
   const id = `lembrete-${item.tipo}`;
   const diasPrincipais = diasDoLembrete(item.tipo, true);
@@ -244,7 +117,11 @@ function Lembrete({ item }: { item: ItemLembrete }) {
             </span>
           </span>
           <span className="block text-slate-500">
-            {item.papel === "simples" ? "Um aviso por mês, no dia e horário que você escolher." : def.descricao}
+            {config.ativo
+              ? resumo(item.tipo, config)
+              : item.papel === "simples"
+                ? "Um aviso por mês, no dia e horário que você escolher."
+                : def.descricao}
           </span>
         </label>
         <Interruptor id={id} ligado={config.ativo} aoMudar={(ativo) => alterar({ ativo })} />
@@ -278,6 +155,21 @@ function Lembrete({ item }: { item: ItemLembrete }) {
             </p>
           )}
 
+          <button
+            type="button"
+            onClick={() => setAberto((a) => !a)}
+            aria-expanded={aberto}
+            aria-controls={`${id}-ajustes`}
+            className="flex items-center gap-1 text-sm font-medium text-primaria-700 hover:underline"
+          >
+            Ajustar horários
+            <ChevronDown className={`size-4 transition ${aberto ? "rotate-180" : ""}`} />
+          </button>
+        </>
+      )}
+
+      {config.ativo && aberto && (
+        <div id={`${id}-ajustes`} className="space-y-3">
           <Horarios
             tipo={item.tipo}
             rotulo="Lembrete"
@@ -356,7 +248,7 @@ function Lembrete({ item }: { item: ItemLembrete }) {
               )}
             </div>
           )}
-        </>
+        </div>
       )}
 
       {erro && (
@@ -367,6 +259,14 @@ function Lembrete({ item }: { item: ItemLembrete }) {
       )}
     </div>
   );
+}
+
+/** Linha de resumo do lembrete ligado ("Segunda-feira às 9h · 2 repetições"). */
+function resumo(tipo: TipoLembrete, c: ConfigLembrete): string {
+  const partes = [`${rotuloDia(tipo, c.dia)} às ${c.hora}h`];
+  if (c.extras.length > 0) partes.push(`${c.extras.length} ${c.extras.length === 1 ? "repetição" : "repetições"}`);
+  if (c.insistir) partes.push("insiste até você responder");
+  return partes.join(" · ");
 }
 
 /** Nova repetição: mesmo dia do principal, três horas depois (até as 22h). */

@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BellOff, CircleAlert, CircleCheck, LoaderCircle, Mail, Send, Smartphone } from "lucide-react";
+import Link from "next/link";
+import { BellOff, BellRing, ChevronRight, CircleAlert, CircleCheck, LoaderCircle, Mail, Send, Smartphone } from "lucide-react";
 import { Interruptor } from "../../_visao/interruptor";
-import { AVISOS, HORAS, type ChaveAviso, type EscolhaAviso, type EscolhasAvisos } from "@/lib/notificacoes/avisos";
-import { removerInscricao, salvarEscolhas, salvarInscricao, salvarPreferenciaEmail, testarNotificacao } from "./actions";
+import { removerInscricao, salvarInscricao, salvarPreferenciaEmail, testarNotificacao } from "./actions";
 import { registrarServiceWorker } from "@/lib/service-worker";
 
 // Ativação das notificações pela própria pessoa: neste aparelho (Web Push) e
@@ -60,24 +60,18 @@ export function GerenciarNotificacoes({
   emailDisponivel,
   emailLogin,
   emailAtivo: emailInicial,
-  escolhas: escolhasIniciais,
-  secretario,
 }: {
   /** null = Web Push não configurado nesta instalação. */
   chavePublica: string | null;
   emailDisponivel: boolean;
   emailLogin: string | null;
   emailAtivo: boolean;
-  /** Quais avisos a pessoa quer e a que horas. */
-  escolhas: EscolhasAvisos;
-  secretario: boolean;
 }) {
   const [estado, setEstado] = useState<EstadoAparelho>("carregando");
   const [inscricao, setInscricao] = useState<PushSubscription | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<Aviso>(null);
   const [emailAtivo, setEmailAtivo] = useState(emailInicial);
-  const [escolhas, setEscolhas] = useState(escolhasIniciais);
 
   useEffect(() => {
     if (!chavePublica) return;
@@ -159,19 +153,6 @@ export function GerenciarNotificacoes({
     setOcupado(false);
   }
 
-  /** Muda um aviso (ligado/desligado ou horário) e grava na hora. */
-  async function alterarEscolha(chave: ChaveAviso, mudanca: Partial<EscolhaAviso>) {
-    const anteriores = escolhas;
-    const novas = { ...escolhas, [chave]: { ...escolhas[chave], ...mudanca } };
-    setEscolhas(novas);
-    setAviso(null);
-    const r = await salvarEscolhas(novas);
-    if (!r.ok) {
-      setEscolhas(anteriores);
-      setAviso({ tipo: "erro", texto: r.mensagem });
-    }
-  }
-
   async function alternarEmail(ativo: boolean) {
     setEmailAtivo(ativo);
     const r = await salvarPreferenciaEmail(ativo);
@@ -181,14 +162,14 @@ export function GerenciarNotificacoes({
     }
   }
 
-  // Um card só, dentro de Configurações: onde receber (aparelho e e-mail) e
-  // o que receber (cada aviso com o seu horário).
+  // Só o "onde receber" (aparelho e e-mail). O "o que receber" fica na área
+  // Lembretes, com link no fim do card.
   return (
     <section id="notificacoes" className="card scroll-mt-20 overflow-hidden">
       <div className="px-5 pt-5 sm:px-6">
         <h2 className="font-semibold">Notificações</h2>
         <p className="mt-1 text-sm text-slate-500">
-          Lembretes do relatório mensal. Você escolhe se quer receber e onde.
+          Onde os seus lembretes chegam. Quais lembretes você recebe e a que horas, você escolhe em Lembretes.
         </p>
       </div>
 
@@ -264,46 +245,14 @@ export function GerenciarNotificacoes({
           </div>
         )}
 
-        <div className="bg-slate-50/60 px-5 py-3 sm:px-6">
-          <p className="text-sm font-medium text-slate-900">O que você recebe</p>
-          <p className="text-xs text-slate-500">
-            Escolha os avisos e o horário de cada um (horário de Brasília). Quem já enviou o relatório não
-            recebe nada.
-          </p>
-        </div>
-        {AVISOS.filter((a) => !a.secretario || secretario).map((a) => {
-          const e = escolhas[a.chave];
-          const id = `aviso-${a.chave}`;
-          return (
-            <div key={a.chave} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 sm:px-6">
-              <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer text-sm">
-                <span className={`block font-medium ${e.ativo ? "text-slate-900" : "text-slate-500"}`}>
-                  {a.rotulo}
-                </span>
-                <span className="block text-slate-500">{a.descricao}</span>
-              </label>
-              <div className="flex items-center gap-3">
-                <label className="flex items-center gap-2 text-sm text-slate-600">
-                  às
-                  <select
-                    value={e.hora}
-                    disabled={!e.ativo}
-                    onChange={(ev) => alterarEscolha(a.chave, { hora: Number(ev.target.value) })}
-                    aria-label={`Horário: ${a.rotulo}`}
-                    className="input w-auto py-1.5"
-                  >
-                    {HORAS.map((h) => (
-                      <option key={h} value={h}>
-                        {h}h
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <Interruptor id={id} ligado={e.ativo} aoMudar={(ativo) => alterarEscolha(a.chave, { ativo })} />
-              </div>
-            </div>
-          );
-        })}
+        <Link
+          href="/lembretes"
+          className="flex items-center gap-3 px-5 py-3.5 text-sm font-medium text-primaria-700 transition hover:bg-slate-50 sm:px-6"
+        >
+          <BellRing className="size-4 shrink-0" />
+          <span className="flex-1">Escolher meus lembretes</span>
+          <ChevronRight className="size-4 shrink-0 text-slate-300" />
+        </Link>
       </div>
 
       {aviso && (

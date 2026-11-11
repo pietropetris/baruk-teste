@@ -3,7 +3,7 @@ import type { Funcao, FuncaoServo } from "@/lib/types";
 
 // Lembretes das funções: das contas (migração 022: depósito semanal dos
 // donativos, fechamento mensal e auditoria trimestral) e das publicações
-// (migração 023: inventário mensal). Comum à tela (Configurações), às
+// (migração 023: inventário mensal). Comum à tela (área Lembretes), às
 // Server Actions e ao envio (lembretes-funcoes.ts). Sem nada de servidor.
 //
 // As contas de horário usam o "relógio": milissegundos em que os campos UTC
@@ -100,53 +100,14 @@ export const LEMBRETES: DefinicaoLembrete[] = [
 
 export const definicaoLembrete = (tipo: TipoLembrete) => LEMBRETES.find((l) => l.tipo === tipo)!;
 
-/**
- * Área própria dos lembretes de um servo (migração 024): em vez de ficarem em
- * Configurações, ficam num item do menu ou, para o secretário, numa aba da
- * Visão Congregacional. A pessoa escolhe em Configurações.
- */
-export type ServoComArea = "servo_contas" | "servo_publicacoes";
-
-export type AreaServo = {
-  servo: ServoComArea;
-  /** Nome no menu. */
-  rotulo: string;
-  /** Nome da função (grupo em Configurações). */
-  titulo: string;
-  href: string;
-  /** Para o secretário: aba da Visão Congregacional. */
-  hrefSecretario: string;
+/** Assunto de cada grupo de lembretes na aba Funções (um por função de servo responsável). */
+export const ASSUNTO_LEMBRETE: Partial<Record<FuncaoServo, string>> = {
+  servo_contas: "Contas",
+  servo_publicacoes: "Publicações",
 };
 
-export const AREAS_SERVO: AreaServo[] = [
-  { servo: "servo_contas", rotulo: "Contas", titulo: "Servo de contas", href: "/contas", hrefSecretario: "/secretario/contas" },
-  {
-    servo: "servo_publicacoes",
-    rotulo: "Publicações",
-    titulo: "Servo de publicações",
-    href: "/publicacoes",
-    hrefSecretario: "/secretario/publicacoes",
-  },
-];
-
-export const areaDoServo = (servo: ServoComArea) => AREAS_SERVO.find((a) => a.servo === servo)!;
-
-export const servoComArea = (v: unknown): v is ServoComArea => v === "servo_contas" || v === "servo_publicacoes";
-
-/** Onde a pessoa vê (e responde) um lembrete: a área própria, se escolheu, ou Configurações. */
-export function caminhoDoLembrete(
-  tipo: TipoLembrete,
-  servos: FuncaoServo[],
-  areas: ServoComArea[],
-  secretario: boolean,
-): string {
-  const { responsavel } = definicaoLembrete(tipo);
-  if (servoComArea(responsavel) && servos.includes(responsavel) && areas.includes(responsavel)) {
-    const area = areaDoServo(responsavel);
-    return secretario ? area.hrefSecretario : area.href;
-  }
-  return "/configuracoes#lembretes";
-}
+/** Onde a pessoa vê (e responde) os lembretes das funções: aba Funções da área Lembretes. */
+export const CAMINHO_LEMBRETES_FUNCAO = "/lembretes/funcoes";
 
 export const MAX_EXTRAS = 10;
 export const HORAS_LEMBRETE = Array.from({ length: 16 }, (_, i) => 7 + i); // 7h a 22h

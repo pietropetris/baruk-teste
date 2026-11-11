@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { getServosEAreas } from "@/lib/notificacoes/areas";
+import { getServos } from "@/lib/notificacoes/servos";
 import { getPessoa } from "@/lib/pessoa";
 import { createClient } from "@/lib/supabase/server";
 import type { Funcao, Grupo, Pessoa } from "@/lib/types";
@@ -61,10 +61,10 @@ export const ehAdminInstalacao = cache(async (): Promise<boolean> => {
 
 export const getAcessos = cache(async () => {
   const { supabase, pessoa } = await getPessoa();
-  const [grupos, adminInstalacao, { servos, areas }] = await Promise.all([
+  const [grupos, adminInstalacao, servos] = await Promise.all([
     getGruposSupervisionados(),
     ehAdminInstalacao(),
-    getServosEAreas(),
+    getServos(),
   ]);
   const todos = veTodosRegistros(pessoa);
   const editaTerritorios = todos || servos.includes("servo_territorios");
@@ -84,8 +84,6 @@ export const getAcessos = cache(async () => {
     territorios: veTerritorios,
     /** Edita os territórios: comissão de serviço e servo de territórios. */
     territoriosEditar: editaTerritorios,
-    /** Áreas próprias de lembretes dos servos que a pessoa ativou (migração 024). */
-    areasServo: areas,
     /**
      * Registros de Publicador: "todos" (secretário, coordenador, SS), "grupo"
      * (superintendente de grupo) ou "proprio" (apenas o seu).

@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { deslocarMes, diaAtual, horaAtual, mesAtual, mesValido } from "@/lib/mes";
 import { segredoNotificacoes } from "@/lib/notificacoes/config";
+import { enviarAgenda } from "@/lib/notificacoes/agenda";
 import { enviarLembretes } from "@/lib/notificacoes/lembretes";
 import { enviarLembretesFuncoes } from "@/lib/notificacoes/lembretes-funcoes";
 
@@ -13,6 +14,7 @@ import { enviarLembretesFuncoes } from "@/lib/notificacoes/lembretes-funcoes";
 //   ?referencia=AAAA-MM  simula o mês do relatório (padrão: o mês que fechou)
 //   ?agora=AAAA-MM-DDTHH  simula a hora de Brasília dos lembretes das funções
 //                         (migrações 022 e 023; os do relatório seguem ?dia e ?hora)
+//                         e dos eventos e designações (migração 036)
 
 function autorizado(request: NextRequest, segredo: string): boolean {
   const recebido = Buffer.from(request.headers.get("authorization") ?? "");
@@ -36,11 +38,11 @@ export async function POST(request: NextRequest) {
     const resultado = await enviarLembretes(dia, hora, atual, request.nextUrl.origin);
     const agora = request.nextUrl.searchParams.get("agora");
     const simulada = agora && /^\d{4}-\d{2}-\d{2}T\d{2}$/.test(agora) ? new Date(`${agora}:00:00-03:00`) : null;
-    const funcoes = await enviarLembretesFuncoes(
-      simulada && !Number.isNaN(simulada.getTime()) ? simulada : new Date(),
-      request.nextUrl.origin,
-    );
-    return Response.json({ ...resultado, funcoes });
+    const instante = simulada && !Number.isNaN(simulada.getTime()) ? simulada : new Date();
+    const funcoes = await enviarLembretesFuncoes(instante, request.nextUrl.origin);
+    // Eventos da congregação e resumo das designações (migração 036).
+    const agenda = await enviarAgenda(instante, request.nextUrl.origin);
+    return Response.json({ ...resultado, funcoes, agenda });
   } catch (e) {
     console.error("[notificações] Erro no envio:", e);
     return Response.json({ erro: "Falha ao enviar as notificações." }, { status: 500 });

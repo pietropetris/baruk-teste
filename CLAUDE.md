@@ -33,8 +33,8 @@ aberto: [docs/roadmap.md](docs/roadmap.md).
   então não use `begin`/`commit` nas novas. `000_base.sql` é o estado completo
   até a 016 (cria um banco novo); as antigas 002–016 ficam em
   `supabase/migracoes-antigas/`, só como histórico. Após cada migração,
-  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **035**
-  (a próxima é a **036**).
+  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **036**
+  (a próxima é a **037**).
 - Páginas com dados do usuário: componente async dentro de `<Suspense>`
   (exigência do `cacheComponents`); `params`/`searchParams` são Promises.
   Hooks como `usePathname` também precisam de `<Suspense>`.
@@ -105,19 +105,21 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
     próprio publicador (o secretário usa a aba dele).
   - `grupo/` — "Meu Grupo" (superintendente de grupo).
   - `configuracoes/` — Configurações: Aparência (tema, no aparelho),
-    Notificações, Lembretes da função (`_lembretes/`, só para quem tem a
-    função) e Privacidade (links para os textos e `exclusao/`, o pedido de exclusão).
+    Notificações (só *onde receber*: aparelho e e-mail) e Privacidade (links para
+    os textos e `exclusao/`, o pedido de exclusão).
+  - `lembretes/` — área Lembretes, para todos (escondida sem canal de
+    notificação): abas Relatório, Funções (`_funcoes/`, só para quem tem
+    lembretes de função), Eventos (o secretário cadastra), Designações,
+    Silêncio e Histórico (migração 036). Cartão "Onde
+    você recebe" ao lado no desktop. Menu mobile: ícones no cabeçalho + ⋮
+    (`menu-celular.tsx`) com todos os itens pelo nome; a lista de itens é
+    única (`menu-itens.ts`, usada também pela barra lateral).
   - `_administracao/` — seção Administração (funções, SGs, histórico), no fim
     de Pessoas da Congregação (botão "Administração" no topo rola até ela).
   - `administracao/` — a mesma seção para o coordenador que **não** é
     secretário (escudo no menu; abas Funções e Acessos) e para o SS que não
     é secretário (só Funções, sem abas); o secretário que
     abre `/administracao` vai para `/secretario/pessoas#administracao`.
-  - `contas/` e `publicacoes/` — área própria dos lembretes do servo de
-    contas e do servo de publicações (item do menu), quando a pessoa a liga
-    em Configurações; para o secretário, `secretario/contas` e
-    `secretario/publicacoes` (abas da Visão Congregacional; no celular, no ⋮).
-    Página comum em `_servos/area.tsx` (lembretes + histórico do que foi feito).
   - `instalacao/` — administrador da instalação (congregações e coordenadores).
   - `designacoes/` — Designações, para todos (abas: Meio de semana, Fim de
     semana, Campo, Limpeza, Indicadores e som; seletor de semana `?semana=`).
@@ -200,8 +202,7 @@ Leia o arquivo do módulo **antes** de mexer nele (e atualize-o junto com o cód
     publicações (pelo **SS**) e administrador da conta bancária (pelo
     **coordenador**); `designar_servo` confere quem designa. Os outros veem
     sem editar. No app, essas funções têm por enquanto só os lembretes
-    (ver `docs/notificacoes.md`), em Configurações ou numa área própria
-    (Contas/Publicações, migração 024).
+    (ver `docs/notificacoes.md`), na aba Funções da área Lembretes.
 - **Meses e prazos**
   - Telas abrem no **último mês fechado**; o publicador envia o mês anterior ou o atual.
   - Mês em andamento sem relatório = "Em aberto" (cinza); mês fechado =

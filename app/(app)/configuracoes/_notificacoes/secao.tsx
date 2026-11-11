@@ -1,5 +1,4 @@
 import { canaisNotificacao, configPush } from "@/lib/notificacoes/config";
-import { COLUNAS_PREFERENCIAS, escolhasDe, type LinhaPreferencias } from "@/lib/notificacoes/avisos";
 import { getPessoa } from "@/lib/pessoa";
 import { GerenciarNotificacoes } from "./gerenciar";
 
@@ -19,9 +18,9 @@ export async function SecaoNotificacoes() {
     supabase.auth.getClaims(),
     supabase
       .from("notificacoes_preferencias")
-      .select(COLUNAS_PREFERENCIAS)
+      .select("email")
       .eq("pessoa_id", pessoa.id)
-      .maybeSingle<LinhaPreferencias>(),
+      .maybeSingle<{ email: boolean }>(),
   ]);
 
   return (
@@ -30,8 +29,6 @@ export async function SecaoNotificacoes() {
       emailDisponivel={canais.email}
       emailLogin={(claims.data?.claims.email as string | undefined) ?? null}
       emailAtivo={preferencia.data?.email ?? false}
-      escolhas={escolhasDe(preferencia.data ?? null)}
-      secretario={pessoa.funcoes.includes("secretario")}
     />
   );
 }

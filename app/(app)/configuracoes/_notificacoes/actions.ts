@@ -1,7 +1,6 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { AVISOS, horaValida, type EscolhasAvisos } from "@/lib/notificacoes/avisos";
 import { configPush } from "@/lib/notificacoes/config";
 import { enviarPush } from "@/lib/notificacoes/envio";
 import { getPessoa } from "@/lib/pessoa";
@@ -70,8 +69,8 @@ export async function testarNotificacao(endpoint: string): Promise<Resultado> {
   if (!data) return falha("Este aparelho não está ativado.");
   const r = await enviarPush(config, data, {
     titulo: "Notificações ativadas",
-    texto: "Pronto! Você vai receber os lembretes do relatório neste aparelho.",
-    caminho: "/configuracoes",
+    texto: "Pronto! Você vai receber seus lembretes neste aparelho.",
+    caminho: "/lembretes",
   });
   return r === "ok" ? { ok: true } : falha("A notificação de teste não foi entregue. Tente ativar de novo.");
 }
@@ -88,26 +87,5 @@ export async function salvarPreferenciaEmail(ativo: boolean): Promise<Resultado>
     return falha("Não foi possível salvar a preferência.");
   }
   refresh();
-  return { ok: true };
-}
-
-/** Grava quais avisos a pessoa quer e a que horas. */
-export async function salvarEscolhas(escolhas: EscolhasAvisos): Promise<Resultado> {
-  const linha: Record<string, boolean | number> = {};
-  for (const a of AVISOS) {
-    const e = escolhas?.[a.chave];
-    if (!e || typeof e.ativo !== "boolean" || !horaValida(e.hora)) return falha("Escolha inválida.");
-    linha[a.colunaAtivo] = e.ativo;
-    linha[a.colunaHora] = e.hora;
-  }
-  const { supabase, pessoa } = await getPessoa();
-  if (!pessoa) return falha("Seu cadastro não está ativo.");
-  const { error } = await supabase
-    .from("notificacoes_preferencias")
-    .upsert({ pessoa_id: pessoa.id, ...linha, atualizado_em: new Date().toISOString() }, { onConflict: "pessoa_id" });
-  if (error) {
-    console.error("Erro ao salvar escolhas de notificações:", error);
-    return falha("Não foi possível salvar as escolhas.");
-  }
   return { ok: true };
 }

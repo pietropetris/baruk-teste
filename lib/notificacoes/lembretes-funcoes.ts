@@ -11,9 +11,8 @@ import {
   configPadrao,
   deveAvisar,
   papelLembrete,
-  caminhoDoLembrete,
+  CAMINHO_LEMBRETES_FUNCAO,
   relogio,
-  servoComArea,
   textoLembrete,
   type ConfigLembrete,
   type EstadoCiclo,
@@ -87,7 +86,7 @@ export async function enviarLembretesFuncoes(instante: Date, origem: string): Pr
         .gte("referencia", desde)
         .overrideTypes<LinhaCiclo[], { merge: false }>(),
       admin.from("push_inscricoes").select("id, pessoa_id, endpoint, p256dh, auth"),
-      admin.from("notificacoes_preferencias").select("pessoa_id, email, lembretes_area_propria"),
+      admin.from("notificacoes_preferencias").select("pessoa_id, email"),
       admin
         .from("notificacoes_enviadas")
         .select("pessoa_id, tipo, referencia, canal")
@@ -102,13 +101,6 @@ export async function enviarLembretesFuncoes(instante: Date, origem: string): Pr
   const lembretes = new Map((lembretesRes.data ?? []).map((l) => [`${l.pessoa_id}|${l.tipo}`, l]));
   const ciclos = new Map((ciclosRes.data ?? []).map((c) => [`${c.pessoa_id}|${c.tipo}|${c.referencia}`, c]));
   const querEmail = new Set((preferenciasRes.data ?? []).filter((p) => p.email).map((p) => p.pessoa_id as string));
-  // Áreas próprias escolhidas (migração 024): a notificação abre a área, não Configurações.
-  const areasDe = new Map(
-    (preferenciasRes.data ?? []).map((p) => [
-      p.pessoa_id as string,
-      ((p.lembretes_area_propria as string[] | null) ?? []).filter(servoComArea),
-    ]),
-  );
   const entrega = criarEntrega({
     admin,
     push,
@@ -158,7 +150,7 @@ export async function enviarLembretesFuncoes(instante: Date, origem: string): Pr
         : null;
       const aviso: Aviso = {
         ...textoLembrete(ciclo, Boolean(estado?.ultimoEnvio)),
-        caminho: caminhoDoLembrete(def.tipo, servos, areasDe.get(p.id) ?? [], p.funcoes.includes("secretario")),
+        caminho: CAMINHO_LEMBRETES_FUNCAO,
         marca: `baruk-${def.tipo}`,
         respostas: chave ? { feito: def.feitoCurto, adiar: "Me lembre de novo", chave } : undefined,
       };

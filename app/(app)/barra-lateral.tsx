@@ -3,87 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  BookUser,
-  CalendarRange,
-  ChevronDown,
-  ClipboardPen,
-  LogOut,
-  Map as IconeMapa,
-  Server,
-  Settings,
-  ShieldCheck,
-  UserRound,
-  Users,
-  UsersRound,
-  type LucideIcon,
-} from "lucide-react";
+import { ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
 import { LogoPena } from "@/app/logo-pena";
 import { sair } from "@/app/auth/actions";
-import type { Aba } from "./_visao/abas-area";
-import { ABAS_MEU_RELATORIO } from "./(meu)/abas";
-import type { ServoComArea } from "@/lib/notificacoes/funcoes";
-import { AREAS_SERVO } from "@/lib/notificacoes/funcoes";
-import { abasDoSecretario } from "./secretario/abas";
-import { ICONE_AREA } from "./_servos/icones";
-import { ABAS_ADMINISTRACAO } from "./administracao/abas";
-import { abasDesignacoes } from "./designacoes/abas";
-
-/** O que o login atual pode ver (calculado no servidor, em layout.tsx). */
-export type MenuLateral = {
-  congregacao: { nome: string; numero: number } | null;
-  usuario: string;
-  temCadastro: boolean;
-  secretario: boolean;
-  /**
-   * Coordenador ("completa", com Acessos) ou SS ("funcoes") que não é
-   * secretário (o secretário vê a administração em Pessoas).
-   */
-  administracao: "completa" | "funcoes" | null;
-  adminInstalacao: boolean;
-  superintendente: boolean;
-  registros: "todos" | "grupo" | "proprio";
-  /** Áreas próprias dos lembretes dos servos (Contas, Publicações; para o secretário, abas). */
-  areasServo: ServoComArea[];
-  /** Monta designações (aba Sorteio). */
-  sorteioDesignacoes: boolean;
-  /** Territórios: comissão de serviço e servo de territórios (migração 028). */
-  territorios: boolean;
-};
-
-type Item = { rotulo: string; icone: LucideIcon } & ({ href: string } | { subitens: Aba[] });
-
-function itensDoMenu(m: MenuLateral): Item[] {
-  const itens: Item[] = [];
-  if (m.temCadastro) itens.push({ rotulo: "Meu Relatório", icone: ClipboardPen, subitens: ABAS_MEU_RELATORIO });
-  if (m.temCadastro && !m.secretario) {
-    itens.push({
-      rotulo: m.registros === "proprio" ? "Meu Registro" : "Registros",
-      icone: BookUser,
-      href: "/registros",
-    });
-  }
-  if (m.temCadastro) itens.push({ rotulo: "Designações", icone: CalendarRange, subitens: abasDesignacoes(m.sorteioDesignacoes) });
-  if (m.territorios) itens.push({ rotulo: "Territórios", icone: IconeMapa, href: "/territorios" });
-  if (m.superintendente) itens.push({ rotulo: "Meu Grupo", icone: UsersRound, href: "/grupo" });
-  if (m.secretario) {
-    itens.push({ rotulo: "Visão Congregacional", icone: Users, subitens: abasDoSecretario(m.areasServo) });
-  } else {
-    for (const a of AREAS_SERVO.filter((a) => m.areasServo.includes(a.servo))) {
-      itens.push({ rotulo: a.rotulo, icone: ICONE_AREA[a.servo], href: a.href });
-    }
-  }
-  if (m.administracao === "completa") {
-    itens.push({ rotulo: "Administração", icone: ShieldCheck, subitens: ABAS_ADMINISTRACAO });
-  } else if (m.administracao === "funcoes") {
-    itens.push({ rotulo: "Administração", icone: ShieldCheck, href: "/administracao" });
-  }
-  if (m.adminInstalacao) itens.push({ rotulo: "Instalação", icone: Server, href: "/instalacao" });
-  return itens;
-}
-
-const ativo = (pathname: string, href: string, exato?: boolean) =>
-  exato ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+import { ativo, itensDoMenu, type MenuLateral } from "./menu-itens";
 
 const ITEM = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition";
 const NORMAL = "text-slate-600 hover:bg-slate-100 hover:text-slate-900";

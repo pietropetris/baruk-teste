@@ -4,11 +4,11 @@ import Link from "next/link";
 import { ChevronRight, FileText, ShieldCheck, Trash2, type LucideIcon } from "lucide-react";
 import { Aparencia } from "./aparencia";
 import { SecaoNotificacoes } from "./_notificacoes/secao";
-import { SecaoLembretes } from "./_lembretes/secao";
 
 export const metadata: Metadata = { title: "Configurações" };
 
-// Configurações do aplicativo: aparência (neste aparelho), notificações e privacidade.
+// Configurações do aplicativo: aparência (neste aparelho), onde receber notificações e privacidade.
+// Os lembretes em si ficam na área Lembretes (/lembretes).
 export default function ConfiguracoesPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-5">
@@ -18,9 +18,6 @@ export default function ConfiguracoesPage() {
       <Aparencia />
       <Suspense fallback={<div className="skeleton h-64 rounded-2xl" />}>
         <SecaoNotificacoes />
-      </Suspense>
-      <Suspense fallback={null}>
-        <SecaoLembretes />
       </Suspense>
 
       <section className="card overflow-hidden">
