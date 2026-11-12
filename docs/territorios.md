@@ -89,6 +89,10 @@ tomadas em nov/2026; **etapa 1 feita** (migração 028), o resto planejado.
   ou "inteiro"), marca as casas e escreve o **motivo** (obrigatório no banco
   quando território ou quadra diferem do designado; `diferente`).
 - Casas "não visitar" não entram no registro e o dirigente nunca as altera.
+- **Atalho no menu**: o item "Registrar território" aparece para o dirigente que tem
+  território designado ainda sem trabalho concluído (`temTerritorioParaRegistrar`,
+  em `app/(app)/layout.tsx`). **Lembretes**: véspera com o território e aviso após a
+  saída para registrar (ver [notificacoes.md](notificacoes.md)).
 - **Fora desta etapa**: capitães (`territorio_compartilhamentos`); cartão em PDF
   e uso offline.
 

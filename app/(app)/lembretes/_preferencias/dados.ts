@@ -9,6 +9,10 @@ type Linha = LinhaSilencio & {
   designacoes_ativo: boolean;
   designacoes_dia: number;
   hora_designacoes: number;
+  vespera_ativo: boolean;
+  hora_vespera: number;
+  editor_ativo: boolean;
+  hora_editor: number;
 };
 
 /**
@@ -22,12 +26,25 @@ export async function carregarPreferencias() {
   const { data, error } = await supabase
     .from("notificacoes_preferencias")
     .select(
-      `${COLUNAS_SILENCIO}, eventos_ativo, eventos_dias_antes, hora_eventos, designacoes_ativo, designacoes_dia, hora_designacoes`,
+      `${COLUNAS_SILENCIO}, eventos_ativo, eventos_dias_antes, hora_eventos, designacoes_ativo, designacoes_dia, hora_designacoes, vespera_ativo, hora_vespera, editor_ativo, hora_editor`,
     )
     .eq("pessoa_id", pessoa.id)
     .maybeSingle<Linha>();
   if (error) console.error("Erro ao carregar as preferências de lembretes:", error);
+  const { count } = await supabase
+    .from("editores_designacoes")
+    .select("pessoa_id", { count: "exact", head: true })
+    .eq("pessoa_id", pessoa.id);
   return {
+    editor: {
+      eEditor: (count ?? 0) > 0,
+      ativo: data?.editor_ativo ?? true,
+      hora: data?.hora_editor ?? 18,
+    },
+    vespera: {
+      ativo: data?.vespera_ativo ?? true,
+      hora: data?.hora_vespera ?? 18,
+    },
     eventos: {
       ativo: data?.eventos_ativo ?? true,
       diasAntes: data?.eventos_dias_antes ?? 1,

@@ -1,7 +1,7 @@
 import "server-only";
 import { COLUNAS_EVENTO, dataCurta, horaCurta, nomeDoEvento, type Evento } from "@/lib/eventos";
 import { grupoDaSemana, type GrupoLimpeza } from "@/lib/designacoes/limpeza";
-import { somarDias, segundaDe } from "@/lib/designacoes/semana";
+import { diaDaSemana, rotuloSemana, somarDias, segundaDe } from "@/lib/designacoes/semana";
 import { ROTULO_PARTE, type TipoParte } from "@/lib/designacoes/tipos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { configEmail, configPush } from "./config";
@@ -29,6 +29,10 @@ type Preferencia = {
   designacoes_ativo: boolean;
   designacoes_dia: number;
   hora_designacoes: number;
+  vespera_ativo: boolean;
+  hora_vespera: number;
+  editor_ativo: boolean;
+  hora_editor: number;
 };
 
 const PADRAO: Omit<Preferencia, "pessoa_id"> = {
@@ -39,6 +43,10 @@ const PADRAO: Omit<Preferencia, "pessoa_id"> = {
   designacoes_ativo: true,
   designacoes_dia: 0,
   hora_designacoes: 18,
+  vespera_ativo: true,
+  hora_vespera: 18,
+  editor_ativo: true,
+  hora_editor: 18,
 };
 
 const FUSO = "America/Sao_Paulo";
@@ -87,13 +95,13 @@ export async function enviarAgenda(instante: Date, origem: string): Promise<Resu
     admin
       .from("notificacoes_preferencias")
       .select(
-        "pessoa_id, email, eventos_ativo, eventos_dias_antes, hora_eventos, designacoes_ativo, designacoes_dia, hora_designacoes",
+        "pessoa_id, email, eventos_ativo, eventos_dias_antes, hora_eventos, designacoes_ativo, designacoes_dia, hora_designacoes, vespera_ativo, hora_vespera, editor_ativo, hora_editor",
       )
       .overrideTypes<Preferencia[], { merge: false }>(),
     admin
       .from("notificacoes_enviadas")
       .select("pessoa_id, tipo, referencia, canal")
-      .in("tipo", ["evento", "designacoes"])
+      .in("tipo", ["evento", "designacoes", "designacoes_vespera", "designacoes_editor", "territorio_registro"])
       .gte("enviada_em", new Date(instante.getTime() - 45 * 86_400_000).toISOString()),
     admin
       .from("eventos_congregacao")
@@ -146,36 +154,156 @@ export async function enviarAgenda(instante: Date, origem: string): Promise<Resu
     // Designações ---------------------------------------------------------------
     const agora = emHoras(hoje, hora);
     const semanas = [segundaDe(hoje), somarDias(segundaDe(hoje), 7)];
-    // Janela de cada pessoa: do horário escolhido até a quarta-feira da semana.
-    const candidatos = pessoas.flatMap((p) => {
+    const [dados, fotos, editoresRes] = await Promise.all([
+      carregarDesignacoes(admin, semanas),
+      carregarFotos(admin, semanas),
+      admin.from("editores_designacoes").select("congregacao_id, pessoa_id"),
+    ]);
+    if (editoresRes.error) throw new Error(`Erro ao carregar os editores: ${editoresRes.error.message}`);
+    const chaveFoto = (pessoaId: string, semana: string) => `${pessoaId}|${semana}`;
+    const gravarFoto = async (pessoaId: string, semana: string, itens: string[]) => {
+      const { error } = await admin
+        .from("designacoes_avisadas")
+        .upsert({ pessoa_id: pessoaId, semana, itens, atualizado_em: new Date().toISOString() }, { onConflict: "pessoa_id,semana" });
+      if (error) console.error("[notificações] Erro ao guardar as designações avisadas:", error.message);
+    };
+
+    // Resumo da semana e, depois dele, aviso de mudança. O resumo sai do horário
+    // escolhido até a quarta-feira; depois disso (ou se já foi enviado), qualquer
+    // diferença entre as designações de agora e as do último aviso vira um aviso
+    // de mudança. Sem aviso anterior de uma semana com resumo já enviado
+    // (antes da 037), a foto é só guardada.
+    for (const p of pessoas) {
       const pref = prefDe(p.id);
-      if (!pref.designacoes_ativo || !recebe(p)) return [];
-      return semanas
-        .filter((semana) => {
-          const saida = emHoras(somarDias(semana, pref.designacoes_dia === 0 ? -1 : 0), pref.hora_designacoes);
-          return agora >= saida && agora < emHoras(somarDias(semana, 3), 0);
-        })
-        .filter((semana) => !["push", "email"].some((c) => jaEnviadas.has(`${p.id}|designacoes|${semana}|${c}`)))
-        .map((semana) => ({ p, semana }));
-    });
-    if (candidatos.length > 0) {
-      const dados = await carregarDesignacoes(admin, [...new Set(candidatos.map((c) => c.semana))]);
-      for (const { p, semana } of candidatos) {
+      if (!pref.designacoes_ativo || !recebe(p)) continue;
+      for (const semana of semanas) {
+        const saida = emHoras(somarDias(semana, pref.designacoes_dia === 0 ? -1 : 0), pref.hora_designacoes);
+        if (agora < saida) continue;
         const itens = designacoesDa(dados, p, semana);
-        if (itens.length === 0) continue;
-        const n = itens.length;
+        const resumoEnviado = ["push", "email"].some((c) => jaEnviadas.has(`${p.id}|designacoes|${semana}|${c}`));
+
+        if (!resumoEnviado && agora < emHoras(somarDias(semana, 3), 0)) {
+          if (itens.length === 0) continue;
+          const n = itens.length;
+          const aviso: Aviso = {
+            titulo: "Suas designações da semana",
+            texto:
+              n === 1
+                ? itens[0]
+                : `${n} designações: ${itens.slice(0, 3).join("; ")}${n > 3 ? ` e mais ${n - 3}` : ""}.`,
+            caminho: `/designacoes?semana=${semana}`,
+            marca: "baruk-designacoes",
+          };
+          if (await entrega.avisar(p, "designacoes", semana, aviso)) await gravarFoto(p.id, semana, itens);
+          continue;
+        }
+
+        const foto = fotos.get(chaveFoto(p.id, semana));
+        if (!foto && resumoEnviado) {
+          await gravarFoto(p.id, semana, itens);
+          continue;
+        }
+        const antes = foto ?? [];
+        const novas = itens.filter((i) => !antes.includes(i));
+        const removidas = antes.filter((i) => !itens.includes(i));
+        if (novas.length === 0 && removidas.length === 0) continue;
         const aviso: Aviso = {
-          titulo: "Suas designações da semana",
-          texto:
-            n === 1
-              ? itens[0]
-              : `${n} designações: ${itens.slice(0, 3).join("; ")}${n > 3 ? ` e mais ${n - 3}` : ""}.`,
+          titulo: "Mudança nas suas designações",
+          texto: [
+            novas.length > 0 ? `Nova: ${novas.join("; ")}` : "",
+            removidas.length > 0 ? `Removida: ${removidas.join("; ")}` : "",
+          ]
+            .filter(Boolean)
+            .join(". ")
+            .concat("."),
           caminho: `/designacoes?semana=${semana}`,
-          marca: "baruk-designacoes",
+          marca: "baruk-designacoes-mudanca",
         };
-        await entrega.avisar(p, "designacoes", semana, aviso);
+        if (await entrega.avisar(p, "designacoes_mudanca", `${semana}@${hoje}T${hora}`, aviso)) {
+          await gravarFoto(p.id, semana, itens);
+        }
       }
     }
+
+    // Véspera da saída de campo que a pessoa dirige ---------------------------------
+    const amanha = somarDias(hoje, 1);
+    const semanaDeAmanha = segundaDe(amanha);
+    for (const p of pessoas) {
+      const pref = prefDe(p.id);
+      if (!pref.vespera_ativo || hora < pref.hora_vespera || !recebe(p)) continue;
+      for (const s of saidasDirigidas(dados, p, semanaDeAmanha)) {
+        if (diaDaSemana(semanaDeAmanha, s.dia_semana) !== amanha) continue;
+        const aviso: Aviso = {
+          titulo: "Amanhã você dirige a saída de campo",
+          texto: `${DIAS_SEMANA[s.dia_semana % 7]}, ${horaCurta(s.horario)}${
+            dados.territorios.has(`${s.id}|${semanaDeAmanha}`) ? ` · ${dados.territorios.get(`${s.id}|${semanaDeAmanha}`)}` : ""
+          }.`,
+          caminho: dados.territorios.has(`${s.id}|${semanaDeAmanha}`) ? "/campo-territorio" : `/designacoes?semana=${semanaDeAmanha}`,
+          marca: `baruk-vespera-${s.id}`,
+        };
+        await entrega.avisar(p, "designacoes_vespera", `saida-${s.id}-${amanha}`, aviso);
+      }
+    }
+
+    // Depois da saída: registrar o território trabalhado ---------------------------
+    // Sai no dia da saída, duas horas depois do início (nunca antes das 7h nem
+    // depois das 22h), e no dia seguinte, se ainda não houver registro.
+    const semanasDeHoje = [segundaDe(hoje), segundaDe(somarDias(hoje, -1))];
+    for (const p of pessoas) {
+      const pref = prefDe(p.id);
+      if (!pref.vespera_ativo || !recebe(p)) continue;
+      for (const semana of new Set(semanasDeHoje)) {
+        for (const s of saidasDirigidas(dados, p, semana)) {
+          const chave = `${s.id}|${semana}`;
+          if (!dados.territorios.has(chave) || dados.trabalhos.has(chave)) continue;
+          const dia = diaDaSemana(semana, s.dia_semana);
+          const inicio = Number(s.horario.slice(0, 2));
+          const noDia = dia === hoje && hora >= Math.min(Math.max(inicio + 2, 7), 22);
+          const noDiaSeguinte = somarDias(dia, 1) === hoje && hora >= 9;
+          if (!noDia && !noDiaSeguinte) continue;
+          const aviso: Aviso = {
+            titulo: "Registre o território trabalhado",
+            texto: `${dados.territorios.get(chave)} · saída de ${DIAS_SEMANA[s.dia_semana % 7]}, ${horaCurta(s.horario)}.`,
+            caminho: "/campo-territorio",
+            marca: `baruk-territorio-${s.id}`,
+          };
+          await entrega.avisar(p, "territorio_registro", `saida-${s.id}-${dia}`, aviso);
+        }
+      }
+    }
+
+    // Editores: a semana seguinte ainda sem partes das reuniões ----------------
+    const proxima = semanas[1];
+    const diaDaSemanaHoje = ((new Date(`${hoje}T00:00:00Z`).getUTCDay() + 6) % 7) + 1; // 1 = segunda
+    if (diaDaSemanaHoje >= 4) {
+      const pessoasPorId = new Map(pessoas.map((p) => [p.id, p]));
+      for (const ed of editoresRes.data ?? []) {
+        const p = pessoasPorId.get(ed.pessoa_id as string);
+        if (!p || p.congregacao_id !== ed.congregacao_id) continue;
+        const pref = prefDe(p.id);
+        if (!pref.editor_ativo || hora < pref.hora_editor || !recebe(p)) continue;
+        const cancelada = dados.eventos.some(
+          (e) =>
+            e.congregacao_id === p.congregacao_id &&
+            e.semana === proxima &&
+            ["assembleia", "congresso", "reuniao_especial"].includes(e.evento),
+        );
+        const montada = dados.partes.some(
+          (x) => x.congregacao_id === p.congregacao_id && x.semana === proxima && x.designado_id !== null,
+        );
+        if (cancelada || montada) continue;
+        const aviso: Aviso = {
+          titulo: "Semana seguinte sem designações",
+          texto: `A semana de ${rotuloSemana(proxima)} ainda não tem partes das reuniões.`,
+          caminho: `/designacoes?semana=${proxima}`,
+          marca: "baruk-designacoes-editor",
+        };
+        await entrega.avisar(p, "designacoes_editor", proxima, aviso);
+      }
+    }
+
+    // Fotos de semanas antigas não servem mais.
+    await admin.from("designacoes_avisadas").delete().lt("semana", somarDias(semanas[0], -28));
   } finally {
     entrega.fechar();
   }
@@ -194,10 +322,15 @@ type DadosDesignacoes = {
   membros: { pessoa_id: string; grupo_id: number }[];
   inicios: Map<number, string>;
   excecoes: { congregacao_id: number; semana: string; grupo_id: number }[];
+  eventos: { congregacao_id: number; semana: string; evento: string }[];
+  /** Território designado a cada saída/semana, com o rótulo pronto ("Território 12 · Quadra 3"). */
+  territorios: Map<string, string>;
+  /** Saídas/semanas que já têm trabalho registrado. */
+  trabalhos: Set<string>;
 };
 
 async function carregarDesignacoes(admin: Admin, semanas: string[]): Promise<DadosDesignacoes> {
-  const [partes, saidas, dirigentes, grupos, membros, config, excecoes] = await Promise.all([
+  const [partes, saidas, dirigentes, grupos, membros, config, excecoes, eventos, desigTerr, terrs, divs, trabs] = await Promise.all([
     admin.from("partes_reuniao").select("congregacao_id, semana, reuniao, tipo, designado_id, ajudante_id").in("semana", semanas),
     admin.from("saidas_campo").select("id, congregacao_id, dia_semana, horario, dirigente_fixo_id"),
     admin.from("designacoes_campo").select("saida_id, semana, dirigente_id").in("semana", semanas),
@@ -205,8 +338,13 @@ async function carregarDesignacoes(admin: Admin, semanas: string[]): Promise<Dad
     admin.from("grupos_limpeza_membros").select("pessoa_id, grupo_id"),
     admin.from("limpeza_config").select("congregacao_id, semana_inicio"),
     admin.from("limpeza_semanas").select("congregacao_id, semana, grupo_id").in("semana", semanas),
+    admin.from("semanas_reuniao").select("congregacao_id, semana, evento").in("semana", semanas),
+    admin.from("territorio_designacoes").select("saida_id, semana, territorio_id, divisao_id").in("semana", semanas),
+    admin.from("territorios").select("id, numero"),
+    admin.from("territorio_divisoes").select("id, nome"),
+    admin.from("territorio_trabalhos").select("saida_id, semana").in("semana", semanas),
   ]);
-  for (const r of [partes, saidas, dirigentes, grupos, membros, config, excecoes]) {
+  for (const r of [partes, saidas, dirigentes, grupos, membros, config, excecoes, eventos, desigTerr, terrs, divs, trabs]) {
     if (r.error) throw new Error(`Erro ao carregar as designações: ${r.error.message}`);
   }
   return {
@@ -217,10 +355,35 @@ async function carregarDesignacoes(admin: Admin, semanas: string[]): Promise<Dad
     membros: membros.data ?? [],
     inicios: new Map((config.data ?? []).map((c) => [c.congregacao_id as number, c.semana_inicio as string])),
     excecoes: excecoes.data ?? [],
+    eventos: eventos.data ?? [],
+    territorios: new Map(
+      (desigTerr.data ?? []).map((d) => {
+        const numero = terrs.data?.find((t) => t.id === d.territorio_id)?.numero;
+        const divisao = d.divisao_id ? divs.data?.find((v) => v.id === d.divisao_id)?.nome : null;
+        return [`${d.saida_id}|${d.semana}`, `Território ${numero ?? ""}${divisao ? ` · ${divisao}` : ""}`.trim()];
+      }),
+    ),
+    trabalhos: new Set((trabs.data ?? []).map((t) => `${t.saida_id}|${t.semana}`)),
   };
 }
 
 const REUNIAO: Record<string, string> = { meio_semana: "meio de semana", fim_semana: "fim de semana" };
+
+/** Saídas de campo que a pessoa dirige numa semana (dirigente da semana ou fixo). */
+function saidasDirigidas(d: DadosDesignacoes, p: Pessoa, semana: string) {
+  return d.saidas.filter((s) => {
+    if (s.congregacao_id !== p.congregacao_id) return false;
+    const especifica = d.dirigentes.find((x) => x.saida_id === s.id && x.semana === semana);
+    return (especifica ? especifica.dirigente_id : s.dirigente_fixo_id) === p.id;
+  });
+}
+
+/** Designações já avisadas a cada pessoa ("pessoa|semana" → itens; migração 037). */
+async function carregarFotos(admin: Admin, semanas: string[]): Promise<Map<string, string[]>> {
+  const { data, error } = await admin.from("designacoes_avisadas").select("pessoa_id, semana, itens").in("semana", semanas);
+  if (error) throw new Error(`Erro ao carregar as designações avisadas: ${error.message}`);
+  return new Map((data ?? []).map((f) => [`${f.pessoa_id}|${f.semana}`, f.itens as string[]]));
+}
 
 function designacoesDa(d: DadosDesignacoes, p: Pessoa, semana: string): string[] {
   const itens: string[] = [];
@@ -233,11 +396,8 @@ function designacoesDa(d: DadosDesignacoes, p: Pessoa, semana: string): string[]
     if (x.ajudante_id === p.id) itens.push(`${parte}, como ${x.tipo === "estudo_biblico" ? "leitor" : "ajudante"} (${reuniao})`);
   }
 
-  for (const s of d.saidas) {
-    if (s.congregacao_id !== p.congregacao_id) continue;
-    const especifica = d.dirigentes.find((x) => x.saida_id === s.id && x.semana === semana);
-    const dirigente = especifica ? especifica.dirigente_id : s.dirigente_fixo_id;
-    if (dirigente === p.id) itens.push(`Dirigir a saída de campo (${DIAS_SEMANA[s.dia_semana % 7]}, ${horaCurta(s.horario)})`);
+  for (const s of saidasDirigidas(d, p, semana)) {
+    itens.push(`Dirigir a saída de campo (${DIAS_SEMANA[s.dia_semana % 7]}, ${horaCurta(s.horario)})`);
   }
 
   const meuGrupo = d.membros.find((m) => m.pessoa_id === p.id)?.grupo_id;

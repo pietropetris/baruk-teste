@@ -5,7 +5,15 @@ import { CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
 import { Interruptor } from "../../_visao/interruptor";
 import { DIAS_ANTES_EVENTO } from "@/lib/eventos";
 import { HORAS } from "@/lib/notificacoes/avisos";
-import { pausarAvisos, salvarAvisoDesignacoes, salvarAvisoEventos, salvarSilencio, type Resultado } from "./actions";
+import {
+  pausarAvisos,
+  salvarAvisoDesignacoes,
+  salvarAvisoEditor,
+  salvarAvisoEventos,
+  salvarAvisoVespera,
+  salvarSilencio,
+  type Resultado,
+} from "./actions";
 
 // Escolhas da própria pessoa na área Lembretes. Cada mudança grava na hora; se
 // o banco recusar, volta ao valor anterior e mostra o erro.
@@ -111,7 +119,7 @@ export function AvisoDesignacoes({ inicial }: { inicial: EscolhaDesignacoes }) {
           <span className="block font-medium text-slate-900">Resumo das minhas designações</span>
           <span className="block text-slate-500">
             Um aviso por semana, só se você tiver algo: partes das reuniões, indicador, som, saída de campo (se for o
-            dirigente) e limpeza do Salão.
+            dirigente) e limpeza do Salão. Se alguma delas mudar depois do resumo, você recebe um aviso da mudança.
           </span>
         </label>
         <Interruptor id="avisar-designacoes" ligado={valor.ativo} aoMudar={(ativo) => mudar({ ativo })} />
@@ -133,6 +141,67 @@ export function AvisoDesignacoes({ inicial }: { inicial: EscolhaDesignacoes }) {
       )}
       <Erro mensagem={erro} />
     </>
+  );
+}
+
+export type EscolhaHorario = { ativo: boolean; hora: number };
+
+/** Interruptor com horário, usado pelos avisos de véspera e do Editor de Designações. */
+function AvisoComHorario({
+  id,
+  titulo,
+  descricao,
+  inicial,
+  gravar,
+}: {
+  id: string;
+  titulo: string;
+  descricao: string;
+  inicial: EscolhaHorario;
+  gravar: (ativo: boolean, hora: number) => Promise<Resultado>;
+}) {
+  const { valor, mudar, erro } = useEscolha(inicial, (v) => gravar(v.ativo, v.hora));
+  return (
+    <>
+      <div className="flex items-start gap-3 border-t border-slate-100 px-5 py-4 sm:px-6">
+        <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer text-sm">
+          <span className="block font-medium text-slate-900">{titulo}</span>
+          <span className="block text-slate-500">{descricao}</span>
+        </label>
+        <Interruptor id={id} ligado={valor.ativo} aoMudar={(ativo) => mudar({ ativo })} />
+      </div>
+      {valor.ativo && (
+        <div className={LINHA_AJUSTE}>
+          Avisar às
+          <SeletorHora valor={valor.hora} aoMudar={(hora) => mudar({ hora })} rotulo={`Horário: ${titulo}`} />
+        </div>
+      )}
+      <Erro mensagem={erro} />
+    </>
+  );
+}
+
+export function AvisoVespera({ inicial }: { inicial: EscolhaHorario }) {
+  return (
+    <AvisoComHorario
+      id="avisar-vespera"
+      titulo="Lembretes da saída de campo"
+      descricao="Para quem dirige a saída: um aviso na véspera, com o território, e outro depois da saída para registrar o que foi trabalhado."
+      inicial={inicial}
+      gravar={salvarAvisoVespera}
+    />
+  );
+}
+
+export function AvisoEditor({ inicial }: { inicial: EscolhaHorario }) {
+  return (
+    <AvisoComHorario
+      id="avisar-editor"
+      titulo="Semana seguinte sem montar"
+      descricao="Para Editores de Designações: a partir de quinta-feira, se a semana seguinte ainda não tiver partes das reuniões."
+      inicial={inicial}
+      gravar={salvarAvisoEditor}
+    />
   );
 }
 

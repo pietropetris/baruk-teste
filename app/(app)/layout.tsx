@@ -80,6 +80,7 @@ const carregarMenu = cache(async (): Promise<MenuLateral> => {
     lembretes: await getAreaLembretes(),
     sorteioDesignacoes: (await getAreasDesignacoes()).size > 0,
     territorios: acessos.territorios,
+    registrarTerritorio: pessoa ? await temTerritorioParaRegistrar() : false,
   };
 });
 
@@ -98,4 +99,12 @@ async function NomeCongregacao() {
 
 async function MenuUsuario() {
   return <MenuCelular menu={await carregarMenu()} />;
+}
+
+/** O login dirige uma saída com território designado e ainda sem trabalho concluído registrado. */
+async function temTerritorioParaRegistrar() {
+  const { supabase } = await getPessoa();
+  const { data, error } = await supabase.rpc("meu_territorio_campo");
+  if (error) return false;
+  return ((data ?? []) as { trabalho: { concluida?: boolean } | null }[]).some((d) => !d.trabalho?.concluida);
 }

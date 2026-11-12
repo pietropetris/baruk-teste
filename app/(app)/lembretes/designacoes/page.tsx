@@ -4,7 +4,7 @@ import Link from "next/link";
 import { CalendarRange, ChevronRight } from "lucide-react";
 import { exigirLembretes } from "../_acesso";
 import { carregarPreferencias } from "../_preferencias/dados";
-import { AvisoDesignacoes } from "../_preferencias/formularios";
+import { AvisoDesignacoes, AvisoEditor, AvisoVespera } from "../_preferencias/formularios";
 
 export const metadata: Metadata = { title: "Lembretes de designações" };
 
@@ -25,6 +25,8 @@ async function Designacoes() {
   return (
     <section className="card overflow-hidden">
       <AvisoDesignacoes inicial={prefs.designacoes} />
+      <AvisoVespera inicial={prefs.vespera} />
+      {prefs.editor.eEditor && <AvisoEditor inicial={prefs.editor} />}
       <Link
         href="/designacoes"
         className="flex items-center gap-3 border-t border-slate-100 px-5 py-3.5 text-sm font-medium text-primaria-700 transition hover:bg-slate-50 sm:px-6"

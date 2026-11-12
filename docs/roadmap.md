@@ -1,6 +1,6 @@
 # Roadmap do Baruk
 
-Atualizado em 20/10/2026 (fim do dia). Regras e convenções em vigor: [CLAUDE.md](../CLAUDE.md);
+Atualizado em 12/11/2026. Regras e convenções em vigor: [CLAUDE.md](../CLAUDE.md);
 princípios do projeto: [decisoes.md](decisoes.md).
 
 ## Feito
@@ -89,17 +89,24 @@ princípios do projeto: [decisoes.md](decisoes.md).
 - Dirigente de campo (interruptor na ficha), Territórios para dirigentes e SGs só para ver, "não visitar" pelos SGs e histórico simples/completo (migração 034) (06/11/2026).
 - Designações: aba Sorteio escondida, seletor "Semana de" com calendário, "Montar/editar múltiplas semanas" e Semana Especial com horário personalizado (migração 035) (06/11/2026).
 - Exportação das designações em PDF e JPEG: reunião do meio de semana (duas por folha, com indicadores e som), com o layout do Baruk (06/11/2026).
+- Territórios, etapa 2: localização, imagem aérea e casas; território visível para dirigentes, quadras e partes (06/11/2026).
+- Área Lembretes para todos (migração 036): abas Relatório, Funções, Eventos (o secretário cadastra; aviso por pessoa, no dia ou 1, 2 ou 7 dias antes), Designações (resumo semanal por pessoa: partes, dirigência de campo e limpeza; domingo ou segunda), Silêncio (não perturbe por horário e pausa até uma data) e Histórico dos avisos recebidos (10/11/2026).
 
 ## Próximos passos
 
-- [ ] **Designações, próximos passos**: lembretes e notificações (a quem tem
-      parte, dirigentes, grupo de limpeza, indicadores e som); exportar ou
+- [ ] **Designações, próximos passos**: lembretes além do resumo semanal
+      (que já existe, ver Lembretes acima); exportar ou
       imprimir o quadro de anúncios; completar sexo e data de batismo dos
       publicadores no cadastro (sem eles, a pessoa não aparece nas partes de
       irmãos ou de batizados). Decidir à parte: preencher a estrutura das
       partes a partir da apostila baixada do jw.org no navegador (só números e
       tipos, sem texto; ver os termos de uso).
 
+- [ ] **Avisos de designações (migração 037, escrita e ainda não aplicada)**:
+      aplicar com `npx supabase db push` e testar mudança, véspera e aviso ao
+      Editor. Faltam: cadastrar o dia e a hora fixos das reuniões para a véspera
+      das partes, da limpeza e de indicadores e som; espera (debounce) no aviso
+      de mudança.
 - [ ] **Exportação das designações, próximos passos**: replicar o modelo do meio de
       semana para fim de semana (até 5 reuniões por folha, com indicadores e som),
       campo (um mês por folha, em tabela, sem territórios), limpeza (mais de um mês
@@ -199,7 +206,7 @@ princípios do projeto: [decisoes.md](decisoes.md).
       congregação e o primeiro secretário; configurar Auth (URL do app,
       redirects, SMTP); e trocar as variáveis de **Production** na Vercel
       para as chaves dele.
-- [ ] Territórios, próximos passos: capitães, lembrete ao dirigente e atalho no menu para registrar o trabalho, cartão em PDF e uso offline; ver [territorios.md](territorios.md).
+- [ ] Territórios, próximos passos: capitães, cartão em PDF e uso offline (lembrete ao dirigente e atalho "Registrar território" no menu já feitos, sem migração); ver [territorios.md](territorios.md).
 - [ ] Módulos futuros: discursos em outras congregações; várias
       congregações usando o app.
 

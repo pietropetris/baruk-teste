@@ -39,6 +39,16 @@ export async function salvarAvisoDesignacoes(ativo: unknown, dia: unknown, horar
   return gravar({ designacoes_ativo: ativo, designacoes_dia: dia, hora_designacoes: horario });
 }
 
+export async function salvarAvisoVespera(ativo: unknown, horario: unknown): Promise<Resultado> {
+  if (typeof ativo !== "boolean" || !hora(horario, 7, 22)) return falha("Escolha inválida.");
+  return gravar({ vespera_ativo: ativo, hora_vespera: horario });
+}
+
+export async function salvarAvisoEditor(ativo: unknown, horario: unknown): Promise<Resultado> {
+  if (typeof ativo !== "boolean" || !hora(horario, 7, 22)) return falha("Escolha inválida.");
+  return gravar({ editor_ativo: ativo, hora_editor: horario });
+}
+
 export async function salvarSilencio(ativo: unknown, inicio: unknown, fim: unknown): Promise<Resultado> {
   if (typeof ativo !== "boolean" || !hora(inicio, 0, 23) || !hora(fim, 0, 23)) return falha("Escolha inválida.");
   return gravar({ silencio_ativo: ativo, silencio_inicio: inicio, silencio_fim: fim });

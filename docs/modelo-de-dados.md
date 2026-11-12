@@ -42,6 +42,10 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   data, hora, observação); todos da congregação leem (migração 036).
   `notificacoes_preferencias` ganhou as escolhas de eventos, designações e
   silêncio/pausa; `notificacoes_enviadas` passa a ser legível pela própria pessoa.
+- `designacoes_avisadas` — foto das designações de cada pessoa por semana no último
+  aviso enviado (base do aviso de mudança); sem policies, só a chave secreta
+  (migração 037). `notificacoes_preferencias` ganhou `vespera_ativo`,
+  `hora_vespera`, `editor_ativo` e `hora_editor`.
 - `lembretes_funcao` — escolhas de cada pessoa para os lembretes das funções
   (contas e inventário de publicações; dia, hora, repetições, insistência; `ativado_em`); o trigger confere
   quem pode ter cada lembrete (`papel_lembrete`).

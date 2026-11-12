@@ -22,6 +22,23 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   indicador, som e microfone), dirigência de saída de campo e limpeza. Domingo
   (semana seguinte) ou segunda (semana atual), hora a escolher; vale até a
   quarta da semana. Só sai se houver algo.
+  - **Mudança** (migração 037, mesmo interruptor do resumo): depois do resumo
+    (ou da quarta-feira, se ele não saiu), qualquer diferença entre as
+    designações de agora e as do último aviso vira "Mudança nas suas
+    designações" ("Nova: …. Removida: …."). A tabela `designacoes_avisadas`
+    guarda a foto (pessoa, semana, itens) e só a chave secreta a lê. Um aviso
+    por execução horária no máximo; edições feitas aos poucos podem gerar mais
+    de um aviso (sem espera/debounce por enquanto).
+  - **Saída de campo** (interruptor "Lembretes da saída de campo"): na véspera
+    (tipo `designacoes_vespera`), a partir da hora escolhida (padrão 18h), com o
+    território designado; e depois da saída (tipo `territorio_registro`: 2 h após o
+    início e, se ainda não houver registro, no dia seguinte às 9h) para registrar o
+    território trabalhado em `/campo-territorio`. Reuniões, limpeza,
+    indicadores e som ficam de fora: o dia fixo das reuniões não está cadastrado.
+  - **Editores de Designações** (tipo `designacoes_editor`): de quinta-feira em
+    diante, se a semana seguinte não tem nenhuma parte com designado (e não é
+    assembleia, congresso ou reunião especial). Interruptor e hora só aparecem
+    para quem é editor.
 - **Silêncio** (`lib/notificacoes/silencio.ts`, aplicado em `entrega.ts`, vale
   para todos os avisos): "Não perturbe" por horário (pode passar da meia-noite)
   e pausa até uma data. Aviso em silêncio não é reservado: sai na execução

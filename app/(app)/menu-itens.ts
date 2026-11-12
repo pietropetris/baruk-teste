@@ -4,6 +4,7 @@ import {
   CalendarRange,
   ClipboardPen,
   Map as IconeMapa,
+  MapPinCheck,
   Server,
   ShieldCheck,
   Users,
@@ -37,6 +38,8 @@ export type MenuLateral = {
   sorteioDesignacoes: boolean;
   /** Territórios: comissão de serviço e servo de territórios (migração 028). */
   territorios: boolean;
+  /** Dirigente com território designado ainda sem trabalho registrado (atalho para /campo-territorio). */
+  registrarTerritorio: boolean;
 };
 
 export type Item = { rotulo: string; icone: LucideIcon } & ({ href: string } | { subitens: Aba[] });
@@ -54,6 +57,7 @@ export function itensDoMenu(m: MenuLateral): Item[] {
   }
   if (m.temCadastro) itens.push({ rotulo: "Designações", icone: CalendarRange, subitens: abasDesignacoes(m.sorteioDesignacoes) });
   if (m.territorios) itens.push({ rotulo: "Territórios", icone: IconeMapa, href: "/territorios" });
+  if (m.registrarTerritorio) itens.push({ rotulo: "Registrar território", icone: MapPinCheck, href: "/campo-territorio" });
   if (m.superintendente) itens.push({ rotulo: "Meu Grupo", icone: UsersRound, href: "/grupo" });
   if (m.secretario) itens.push({ rotulo: "Visão Congregacional", icone: Users, subitens: abasDoSecretario() });
   if (m.lembretes) itens.push({ rotulo: "Lembretes", icone: Bell, subitens: abasLembretes(m.lembretes.funcoes) });
