@@ -105,3 +105,120 @@ export async function registrarTrabalho(
       : "Trabalho registrado.",
   };
 }
+
+// Capitães (migração 038) ---------------------------------------------------------
+// O dirigente compartilha uma quadra/parte ou um conjunto de casas com um
+// publicador, que marca as casas dele. Regras e janela no banco.
+
+export type Capitao = { id: string; nome: string };
+
+export type Compartilhamento = {
+  id: string;
+  capitao_id: string;
+  capitao_nome: string;
+  divisao_nome: string | null;
+  casas: number;
+  marcadas: number;
+};
+
+export async function listarCapitaesPossiveis(): Promise<Capitao[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("capitaes_possiveis");
+  if (error) {
+    console.error("Erro ao listar os possíveis capitães:", error.code, error.message);
+    return [];
+  }
+  return (data ?? []) as Capitao[];
+}
+
+export async function listarCompartilhamentos(saida: number, semana: string): Promise<Compartilhamento[]> {
+  if (!Number.isInteger(saida) || !semanaValida(semana)) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("compartilhamentos_da_saida", { saida, semana_ref: semana });
+  if (error) {
+    console.error("Erro ao listar os compartilhamentos:", error.code, error.message);
+    return [];
+  }
+  return (data ?? []) as Compartilhamento[];
+}
+
+export async function compartilharTerritorio(dados: {
+  saida: number;
+  semana: string;
+  capitao: string;
+  divisao: string | null;
+  casas: string[];
+}): Promise<{ ok: boolean; mensagem: string }> {
+  if (
+    !Number.isInteger(dados?.saida) ||
+    !semanaValida(dados?.semana) ||
+    !UUID.test(String(dados?.capitao)) ||
+    (dados.divisao !== null && !UUID.test(String(dados.divisao))) ||
+    !Array.isArray(dados.casas) ||
+    dados.casas.length > 500 ||
+    !dados.casas.every((c) => UUID.test(String(c)))
+  ) {
+    return { ok: false, mensagem: "Dados inválidos." };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("compartilhar_territorio", {
+    saida: dados.saida,
+    semana_ref: dados.semana,
+    capitao: dados.capitao,
+    divisao: dados.divisao,
+    casas: dados.divisao ? null : dados.casas,
+  });
+  if (error) {
+    console.error("Erro ao compartilhar o território:", error.code, error.message);
+    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível compartilhar.") };
+  }
+  refresh();
+  return { ok: true, mensagem: "Compartilhado. O capitão será avisado." };
+}
+
+export async function removerCompartilhamento(id: string): Promise<{ ok: boolean; mensagem: string }> {
+  if (!UUID.test(String(id))) return { ok: false, mensagem: "Dados inválidos." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("remover_compartilhamento", { comp: id });
+  if (error) {
+    console.error("Erro ao remover o compartilhamento:", error.code, error.message);
+    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível remover.") };
+  }
+  refresh();
+  return { ok: true, mensagem: "Compartilhamento removido." };
+}
+
+export async function carregarTerritorioCapitao(
+  compartilhamento: string,
+): Promise<{ territorio?: TerritorioCampo; erro?: string }> {
+  if (!UUID.test(String(compartilhamento))) return { erro: "Compartilhamento inválido." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("compartilhamento_para_capitao", { comp: compartilhamento });
+  if (error) {
+    console.error("Erro ao carregar o território do capitão:", error.code, error.message);
+    return { erro: mensagemDoBanco(error, "Não foi possível carregar a parte compartilhada.") };
+  }
+  return { territorio: data as TerritorioCampo };
+}
+
+export async function registrarCasasCapitao(
+  compartilhamento: string,
+  casas: { imovel: string; estado: EstadoCasa }[],
+): Promise<{ ok: boolean; mensagem: string }> {
+  if (
+    !UUID.test(String(compartilhamento)) ||
+    !Array.isArray(casas) ||
+    casas.length > 5000 ||
+    !casas.every((c) => UUID.test(String(c?.imovel)) && (c.estado === "feito" || c.estado === "nao_encontrado"))
+  ) {
+    return { ok: false, mensagem: "Dados inválidos." };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("registrar_casas_capitao", { comp: compartilhamento, casas });
+  if (error) {
+    console.error("Erro ao registrar as casas do capitão:", error.code, error.message);
+    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível salvar as marcações.") };
+  }
+  refresh();
+  return { ok: true, mensagem: "Marcações salvas. O dirigente as vê no mapa dele." };
+}

@@ -7,6 +7,7 @@ import { rotuloDia } from "@/lib/designacoes/semana";
 import type { ConfigMapa } from "@/lib/territorios/config";
 import { rotuloUnidade, type TerritorioOpcao } from "@/lib/territorios/tipos";
 import { carregarTerritorioCampo, registrarTrabalho, type CasaCampo, type EstadoCasa, type TerritorioCampo } from "../actions";
+import { Compartilhar } from "./compartilhar";
 import { MapaCampo } from "./mapa-campo";
 
 // O dirigente vê o território designado à saída, marca as casas (feito /
@@ -274,6 +275,15 @@ function Painel({
         <p className="flex items-center gap-2 text-sm text-slate-500">
           <Loader2 className="size-4 animate-spin" /> Carregando o território…
         </p>
+      )}
+
+      {dados && !diferente && (
+        <Compartilhar
+          saida={d.saida_id}
+          semana={d.semana}
+          divisoes={(d.divisao_id === null ? dados.divisoes : []).map((v) => ({ id: v.id, nome: v.nome }))}
+          casasSemMarcar={marcaveis.filter((c) => !estados[c.id]).map((c) => c.id)}
+        />
       )}
 
       {dados && (

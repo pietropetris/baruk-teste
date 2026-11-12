@@ -104,7 +104,12 @@ async function MenuUsuario() {
 /** O login dirige uma saída com território designado e ainda sem trabalho concluído registrado. */
 async function temTerritorioParaRegistrar() {
   const { supabase } = await getPessoa();
-  const { data, error } = await supabase.rpc("meu_territorio_campo");
-  if (error) return false;
-  return ((data ?? []) as { trabalho: { concluida?: boolean } | null }[]).some((d) => !d.trabalho?.concluida);
+  const [dirigente, capitao] = await Promise.all([
+    supabase.rpc("meu_territorio_campo"),
+    supabase.rpc("meus_compartilhamentos"),
+  ]);
+  const comoDirigente =
+    !dirigente.error &&
+    ((dirigente.data ?? []) as { trabalho: { concluida?: boolean } | null }[]).some((d) => !d.trabalho?.concluida);
+  return comoDirigente || (!capitao.error && (capitao.data ?? []).length > 0);
 }

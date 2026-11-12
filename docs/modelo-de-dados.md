@@ -42,6 +42,9 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   data, hora, observação); todos da congregação leem (migração 036).
   `notificacoes_preferencias` ganhou as escolhas de eventos, designações e
   silêncio/pausa; `notificacoes_enviadas` passa a ser legível pela própria pessoa.
+- `territorio_compartilhamentos` e `territorio_compartilhamento_casas` — parte do
+  território compartilhada com um capitão (quadra/parte ou lista de casas) e as
+  marcas dele; fechadas, só por funções (migração 038).
 - `designacoes_avisadas` — foto das designações de cada pessoa por semana no último
   aviso enviado (base do aviso de mudança); sem policies, só a chave secreta
   (migração 037). `notificacoes_preferencias` ganhou `vespera_ativo`,

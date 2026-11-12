@@ -101,7 +101,7 @@ export async function enviarAgenda(instante: Date, origem: string): Promise<Resu
     admin
       .from("notificacoes_enviadas")
       .select("pessoa_id, tipo, referencia, canal")
-      .in("tipo", ["evento", "designacoes", "designacoes_vespera", "designacoes_editor", "territorio_registro"])
+      .in("tipo", ["evento", "designacoes", "designacoes_vespera", "designacoes_editor", "territorio_registro", "territorio_capitao"])
       .gte("enviada_em", new Date(instante.getTime() - 45 * 86_400_000).toISOString()),
     admin
       .from("eventos_congregacao")
@@ -270,6 +270,24 @@ export async function enviarAgenda(instante: Date, origem: string): Promise<Resu
           await entrega.avisar(p, "territorio_registro", `saida-${s.id}-${dia}`, aviso);
         }
       }
+    }
+
+    // Capitães: parte do território compartilhada com a pessoa -------------------------
+    const { data: partes, error: erroPartes } = await admin
+      .from("territorio_compartilhamentos")
+      .select("id, capitao_id, saida_id, semana")
+      .in("semana", semanasDeHoje);
+    if (erroPartes) throw new Error(`Erro ao carregar os compartilhamentos: ${erroPartes.message}`);
+    for (const parte of partes ?? []) {
+      const p = pessoas.find((x) => x.id === parte.capitao_id);
+      if (!p || !recebe(p)) continue;
+      const aviso: Aviso = {
+        titulo: "Você é capitão numa saída de campo",
+        texto: "O dirigente compartilhou com você uma parte do território. Marque as casas no Baruk.",
+        caminho: "/campo-territorio",
+        marca: `baruk-capitao-${parte.id}`,
+      };
+      await entrega.avisar(p, "territorio_capitao", String(parte.id), aviso);
     }
 
     // Editores: a semana seguinte ainda sem partes das reuniões ----------------

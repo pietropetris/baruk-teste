@@ -4,6 +4,7 @@ import { getPessoa } from "@/lib/pessoa";
 import { configMapa } from "@/lib/territorios/config";
 import type { TerritorioOpcao } from "@/lib/territorios/tipos";
 import { TrabalhoCampo, type DesignacaoCampo } from "./_componentes/trabalho-campo";
+import { TrabalhoCapitao, type CompartilhamentoCapitao } from "./_componentes/trabalho-capitao";
 
 export const metadata: Metadata = { title: "Território do campo" };
 
@@ -44,5 +45,17 @@ async function Conteudo() {
     territorios = (r.data ?? []) as TerritorioOpcao[];
   }
 
-  return <TrabalhoCampo designacoes={designacoes} territorios={territorios} config={configMapa()} />;
+  const { data: partes, error: erroPartes } = await supabase.rpc("meus_compartilhamentos");
+  if (erroPartes) console.error("Erro ao carregar os compartilhamentos:", erroPartes.code, erroPartes.message);
+  const comoCapitao = (partes ?? []) as CompartilhamentoCapitao[];
+  const config = configMapa();
+
+  return (
+    <div className="space-y-6">
+      {(designacoes.length > 0 || comoCapitao.length === 0) && (
+        <TrabalhoCampo designacoes={designacoes} territorios={territorios} config={config} />
+      )}
+      <TrabalhoCapitao itens={comoCapitao} config={config} />
+    </div>
+  );
 }

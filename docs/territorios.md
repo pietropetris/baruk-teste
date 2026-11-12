@@ -93,8 +93,19 @@ tomadas em nov/2026; **etapa 1 feita** (migração 028), o resto planejado.
   território designado ainda sem trabalho concluído (`temTerritorioParaRegistrar`,
   em `app/(app)/layout.tsx`). **Lembretes**: véspera com o território e aviso após a
   saída para registrar (ver [notificacoes.md](notificacoes.md)).
-- **Fora desta etapa**: capitães (`territorio_compartilhamentos`); cartão em PDF
-  e uso offline.
+- **Capitães** (migração 038): o dirigente (ou quem cuida) compartilha com um
+  publicador que tenha login uma **quadra/parte** ou **as casas ainda sem marcar**
+  (`territorio_compartilhamentos`, até 10 por saída). O capitão vê só essa parte
+  (sem observações), marca as casas (`territorio_compartilhamento_casas`) na janela
+  do dirigente (semana da saída e a seguinte) e recebe um aviso
+  (`territorio_capitao`). As marcas dele aparecem no mapa do dirigente (mescladas em
+  `territorio_para_campo`) e entram no registro quando o dirigente salva; quem
+  conclui é sempre o dirigente. Trocar o território da saída apaga os
+  compartilhamentos. Tabelas fechadas; tudo por funções (`compartilhar_territorio`,
+  `meus_compartilhamentos`, `compartilhamento_para_capitao`, `registrar_casas_capitao`…).
+  Na tela `/campo-territorio` (seção "Como capitão"; o atalho do menu também vale
+  para o capitão).
+- **Fora desta etapa**: cartão em PDF e uso offline.
 
 ## Quem vê e quem edita (migração 034)
 
