@@ -39,6 +39,23 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
     diante, se a semana seguinte não tem nenhuma parte com designado (e não é
     assembleia, congresso ou reunião especial). Interruptor e hora só aparecem
     para quem é editor.
+- **Não houve campo** (migração 040) encerra o aviso "Registre o território trabalhado" da saída.
+- **Lembrete avulso do secretário** (`lib/notificacoes/avulso.ts`, botão "Lembrar
+  quem não enviou" na Visão Congregacional): avisa agora quem ainda não entregou o
+  relatório do último mês fechado ou do mês em andamento. Respeita canais, silêncio e
+  pausa de cada pessoa; no máximo um por pessoa por dia (`lembrete_avulso`, referência
+  "AAAA-MM@data"); informa quantos foram avisados e quantos não têm como receber.
+- **Contato de Manutenção** (migração 039; função de servo designada pelo
+  **coordenador**; aba **Manutenção** da área Lembretes, só para ele;
+  `lib/notificacoes/manutencao.ts`): `manutencao_lembretes`. Os **semestrais nascem dos
+  congressos** cadastrados em Eventos: *pós-congresso* (aviso no dia seguinte, vence 1 mês
+  depois) e *6 meses depois* (aviso 14 dias antes do vencimento) — gerados por
+  `gerar_manutencao_congresso` (na rota de hora em hora e ao abrir a aba), só de
+  congressos de até 30 dias atrás em diante; mudar a data do congresso depois não refaz
+  as datas (exclua e recadastre). O contato cria **lembretes personalizados** (objeto/alvo,
+  serviço, vencimento, data do lembrete), conclui e reabre. Avisos a partir das 9h:
+  no dia do lembrete, no vencimento e 7 dias depois (atrasada), só o mais recente.
+  Fichas de trabalho e grupos de manutenção: futuro (roadmap).
 - **Silêncio** (`lib/notificacoes/silencio.ts`, aplicado em `entrega.ts`, vale
   para todos os avisos): "Não perturbe" por horário (pode passar da meia-noite)
   e pausa até uma data. Aviso em silêncio não é reservado: sai na execução
@@ -85,6 +102,14 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
     notificação traz "Já fiz" e "Me lembre de novo" (botões do Android e do
     computador, por `/api/notificacoes/responder` com chave assinada; no
     iPhone, os botões ficam no card). "Já fiz" zera até o próximo ciclo.
+  - **Pedidos de publicações e arquivo** (migração 039, mesmo esquema de horários,
+    repetições e insistência): *pedido mensal* (padrão dia 10 do próprio mês) e
+    *pedido anual* (mês à escolha, padrão setembro, dia 1) para o servo de
+    publicações **e o superintendente de serviço** (que o supervisiona; ambos já
+    vêm ligados); *arquivo da congregação* (todo **janeiro**, padrão dia 5) para o
+    secretário. Os anuais usam a coluna `lembretes_funcao.mes` (o arquivo é sempre
+    janeiro) e a referência do ciclo é "AAAA-MM". Os **dias exatos dos pedidos são
+    um palpite** (a congregação ajusta na aba Funções).
   - **Sem área própria por servo**: a "área própria" da migração 024
     (Contas/Publicações no menu, abas do secretário, interruptor em
     Configurações) foi substituída pela aba Funções; `/contas`, `/publicacoes`

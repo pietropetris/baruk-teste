@@ -41,5 +41,5 @@ export default function LembretesLayout({ children }: LayoutProps<"/lembretes">)
 
 async function Abas() {
   const area = await getAreaLembretes();
-  return <AbasLembretes funcoes={area?.funcoes ?? false} />;
+  return <AbasLembretes funcoes={area?.funcoes ?? false} manutencao={area?.manutencao ?? false} />;
 }

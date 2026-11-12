@@ -348,7 +348,7 @@ type DadosDesignacoes = {
 };
 
 async function carregarDesignacoes(admin: Admin, semanas: string[]): Promise<DadosDesignacoes> {
-  const [partes, saidas, dirigentes, grupos, membros, config, excecoes, eventos, desigTerr, terrs, divs, trabs] = await Promise.all([
+  const [partes, saidas, dirigentes, grupos, membros, config, excecoes, eventos, desigTerr, terrs, divs, trabs, semCampo] = await Promise.all([
     admin.from("partes_reuniao").select("congregacao_id, semana, reuniao, tipo, designado_id, ajudante_id").in("semana", semanas),
     admin.from("saidas_campo").select("id, congregacao_id, dia_semana, horario, dirigente_fixo_id"),
     admin.from("designacoes_campo").select("saida_id, semana, dirigente_id").in("semana", semanas),
@@ -361,8 +361,9 @@ async function carregarDesignacoes(admin: Admin, semanas: string[]): Promise<Dad
     admin.from("territorios").select("id, numero"),
     admin.from("territorio_divisoes").select("id, nome"),
     admin.from("territorio_trabalhos").select("saida_id, semana").in("semana", semanas),
+    admin.from("territorio_sem_campo").select("saida_id, semana").in("semana", semanas),
   ]);
-  for (const r of [partes, saidas, dirigentes, grupos, membros, config, excecoes, eventos, desigTerr, terrs, divs, trabs]) {
+  for (const r of [partes, saidas, dirigentes, grupos, membros, config, excecoes, eventos, desigTerr, terrs, divs, trabs, semCampo]) {
     if (r.error) throw new Error(`Erro ao carregar as designações: ${r.error.message}`);
   }
   return {
@@ -381,7 +382,8 @@ async function carregarDesignacoes(admin: Admin, semanas: string[]): Promise<Dad
         return [`${d.saida_id}|${d.semana}`, `Território ${numero ?? ""}${divisao ? ` · ${divisao}` : ""}`.trim()];
       }),
     ),
-    trabalhos: new Set((trabs.data ?? []).map((t) => `${t.saida_id}|${t.semana}`)),
+    // "Não houve campo" também encerra o aviso para registrar o território.
+    trabalhos: new Set([...(trabs.data ?? []), ...(semCampo.data ?? [])].map((t) => `${t.saida_id}|${t.semana}`)),
   };
 }
 

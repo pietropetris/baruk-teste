@@ -861,7 +861,7 @@ export function MapaTerritorios({
             ) : (
               <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
                 <MapPin className="mt-0.5 size-4 shrink-0" />
-                Sem localização da congregação: o coordenador a define em Administração, e o mapa passa a abrir
+                Sem localização da congregação: o administrador da instalação a define em Instalação, e o mapa passa a abrir
                 no município.
               </p>
             )}

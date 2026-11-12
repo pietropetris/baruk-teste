@@ -41,7 +41,7 @@ type LinhaCiclo = {
   concluido_em: string | null;
 };
 
-export const COLUNAS_LEMBRETE = "pessoa_id, tipo, ativo, dia, hora, extras, insistir, insistencia, ativado_em";
+export const COLUNAS_LEMBRETE = "pessoa_id, tipo, ativo, dia, hora, extras, insistir, insistencia, mes, ativado_em";
 export const COLUNAS_CICLO = "pessoa_id, tipo, referencia, ultimo_envio, adiado_em, concluido_em";
 
 export const estadoDe = (c: LinhaCiclo | undefined): EstadoCiclo | null =>
@@ -65,8 +65,8 @@ export async function enviarLembretesFuncoes(instante: Date, origem: string): Pr
 
   const admin = createAdminClient();
   const hora = chaveHora(agora);
-  // Ciclos de até ~7 meses atrás bastam (o mais longo é o trimestre).
-  const desde = new Date(instante.getTime() - 220 * 24 * 3_600_000).toISOString().slice(0, 7);
+  // Ciclos de até ~13 meses atrás bastam (o mais longo é o anual).
+  const desde = new Date(instante.getTime() - 400 * 24 * 3_600_000).toISOString().slice(0, 7);
   const [pessoasRes, servosRes, lembretesRes, ciclosRes, inscricoesRes, preferenciasRes, enviadasRes] =
     await Promise.all([
       admin
@@ -135,7 +135,7 @@ export async function enviarLembretesFuncoes(instante: Date, origem: string): Pr
       const papel = papelLembrete(def.tipo, p.funcoes, servos);
       if (!papel) continue;
       const linha = lembretes.get(`${p.id}|${def.tipo}`);
-      let config: ConfigLembrete = linha ?? configPadrao(def.tipo, servos);
+      let config: ConfigLembrete = linha ?? configPadrao(def.tipo, servos, p.funcoes);
       if (papel === "simples") config = { ...config, extras: [], insistir: false };
       if (!config.ativo) continue;
       // Sem escolhas gravadas, vale desde a designação do servo responsável.

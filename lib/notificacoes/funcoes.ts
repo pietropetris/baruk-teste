@@ -10,7 +10,14 @@ import type { Funcao, FuncaoServo } from "@/lib/types";
 // da data são a hora de Brasília (relogio()), para somar dias e horas sem
 // pensar em fuso.
 
-export type TipoLembrete = "deposito" | "fechamento" | "auditoria" | "inventario";
+export type TipoLembrete =
+  | "deposito"
+  | "fechamento"
+  | "auditoria"
+  | "inventario"
+  | "pedido_mensal"
+  | "pedido_anual"
+  | "arquivo";
 export type Insistencia = "baixa" | "media" | "alta";
 export type Horario = { dia: number; hora: number };
 
@@ -24,6 +31,8 @@ export type ConfigLembrete = {
   /** "Continuar me lembrando até…" */
   insistir: boolean;
   insistencia: Insistencia;
+  /** Mês dos lembretes anuais (pedido anual; o arquivo é sempre janeiro); nulo nos demais. */
+  mes: number | null;
 };
 
 /** "completo": com repetições e insistência; "simples": um aviso só (coordenador no fechamento). */
@@ -35,8 +44,14 @@ export type DefinicaoLembrete = {
   frequencia: string;
   descricao: string;
   padrao: Horario;
-  /** Função de servo para quem o lembrete já vem ligado (os outros ligam se quiserem). */
-  responsavel: FuncaoServo;
+  /** Função de servo responsável (vale desde a designação dela); nulo se a responsável é uma função do app. */
+  responsavel: FuncaoServo | null;
+  /** Quem já recebe o lembrete ligado (os outros ligam se quiserem). */
+  ligadoPara: { servos: FuncaoServo[]; funcoes: Funcao[] };
+  /** Assunto do grupo na aba Funções. */
+  assunto: string;
+  /** Lembrete anual: tem mês (ver MES_ARQUIVO e MES_PADRAO_PEDIDO_ANUAL). */
+  anual?: boolean;
   /** Texto do botão de resposta na tela e no aviso. */
   feito: string;
   feitoCurto: string;
@@ -54,6 +69,8 @@ export const LEMBRETES: DefinicaoLembrete[] = [
     descricao: "Toda semana, no dia e horário que você escolher.",
     padrao: { dia: 1, hora: 9 },
     responsavel: "servo_contas",
+    ligadoPara: { servos: ["servo_contas"], funcoes: [] },
+    assunto: "Contas",
     feito: "Já depositei",
     feitoCurto: "Já depositei",
     ate: "depositar",
@@ -66,6 +83,8 @@ export const LEMBRETES: DefinicaoLembrete[] = [
     descricao: "Fechamento do mês que terminou. Padrão: dia 1.",
     padrao: { dia: 1, hora: 18 },
     responsavel: "servo_contas",
+    ligadoPara: { servos: ["servo_contas"], funcoes: [] },
+    assunto: "Contas",
     feito: "Já fechei as contas",
     feitoCurto: "Já fechei",
     ate: "fechar as contas",
@@ -79,6 +98,8 @@ export const LEMBRETES: DefinicaoLembrete[] = [
       "Dia 5 de setembro, dezembro, março e junho: os arquivos dos três meses anteriores estão prontos?",
     padrao: { dia: 5, hora: 18 },
     responsavel: "servo_contas",
+    ligadoPara: { servos: ["servo_contas"], funcoes: [] },
+    assunto: "Contas",
     feito: "Os arquivos estão prontos",
     feitoCurto: "Estão prontos",
     ate: "os arquivos estarem prontos",
@@ -91,20 +112,64 @@ export const LEMBRETES: DefinicaoLembrete[] = [
     descricao: "Envio do inventário do mês que terminou. Padrão: dia 1.",
     padrao: { dia: 1, hora: 18 },
     responsavel: "servo_publicacoes",
+    ligadoPara: { servos: ["servo_publicacoes"], funcoes: [] },
+    assunto: "Publicações",
     feito: "Já enviei o inventário",
     feitoCurto: "Já enviei",
     ate: "enviar o inventário",
     concluido: "Inventário marcado como enviado",
   },
+  {
+    tipo: "pedido_mensal",
+    rotulo: "Pedido mensal de publicações",
+    frequencia: "Mensal",
+    descricao: "Pedido de publicações do mês, para o servo de publicações e o superintendente de serviço. Padrão: dia 10.",
+    padrao: { dia: 10, hora: 18 },
+    responsavel: "servo_publicacoes",
+    ligadoPara: { servos: ["servo_publicacoes"], funcoes: ["superintendente_servico"] },
+    assunto: "Publicações",
+    feito: "Já fiz o pedido",
+    feitoCurto: "Já fiz o pedido",
+    ate: "fazer o pedido",
+    concluido: "Pedido mensal marcado como feito",
+  },
+  {
+    tipo: "pedido_anual",
+    rotulo: "Pedido anual de publicações",
+    frequencia: "Anual",
+    descricao: "Pedido anual de publicações, uma vez por ano, para o servo de publicações e o superintendente de serviço. Padrão: 1º de setembro (escolha o mês).",
+    padrao: { dia: 1, hora: 18 },
+    responsavel: "servo_publicacoes",
+    ligadoPara: { servos: ["servo_publicacoes"], funcoes: ["superintendente_servico"] },
+    assunto: "Publicações",
+    anual: true,
+    feito: "Já fiz o pedido",
+    feitoCurto: "Já fiz o pedido",
+    ate: "fazer o pedido",
+    concluido: "Pedido anual marcado como feito",
+  },
+  {
+    tipo: "arquivo",
+    rotulo: "Arquivo da congregação",
+    frequencia: "Anual",
+    descricao: "Todo janeiro: conferir o arquivo da congregação. Padrão: dia 5.",
+    padrao: { dia: 5, hora: 18 },
+    responsavel: null,
+    ligadoPara: { servos: [], funcoes: ["secretario"] },
+    assunto: "Secretaria",
+    anual: true,
+    feito: "Já conferi o arquivo",
+    feitoCurto: "Já conferi",
+    ate: "conferir o arquivo",
+    concluido: "Arquivo marcado como conferido",
+  },
 ];
 
-export const definicaoLembrete = (tipo: TipoLembrete) => LEMBRETES.find((l) => l.tipo === tipo)!;
+/** Meses fixos e padrões dos lembretes anuais. */
+export const MES_ARQUIVO = 1;
+export const MES_PADRAO_PEDIDO_ANUAL = 9;
 
-/** Assunto de cada grupo de lembretes na aba Funções (um por função de servo responsável). */
-export const ASSUNTO_LEMBRETE: Partial<Record<FuncaoServo, string>> = {
-  servo_contas: "Contas",
-  servo_publicacoes: "Publicações",
-};
+export const definicaoLembrete = (tipo: TipoLembrete) => LEMBRETES.find((l) => l.tipo === tipo)!;
 
 /** Onde a pessoa vê (e responde) os lembretes das funções: aba Funções da área Lembretes. */
 export const CAMINHO_LEMBRETES_FUNCAO = "/lembretes/funcoes";
@@ -127,6 +192,9 @@ const DIAS_SEMANA = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira",
 export function diasDoLembrete(tipo: TipoLembrete, principal: boolean): number[] {
   if (tipo === "deposito") return [1, 2, 3, 4, 5, 6, 0];
   if (tipo === "fechamento" || tipo === "inventario") return [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  if (tipo === "pedido_mensal" || tipo === "pedido_anual" || tipo === "arquivo") {
+    return Array.from({ length: 28 }, (_, i) => i + 1);
+  }
   return principal ? [5] : Array.from({ length: 15 }, (_, i) => i + 1);
 }
 
@@ -146,15 +214,27 @@ export function papelLembrete(tipo: TipoLembrete, funcoes: Funcao[], servos: Fun
     }
     return funcoes.includes("coordenador") ? "simples" : null;
   }
+  if (tipo === "pedido_mensal" || tipo === "pedido_anual") {
+    return servos.includes("servo_publicacoes") || funcoes.includes("superintendente_servico") ? "completo" : null;
+  }
+  if (tipo === "arquivo") return funcoes.includes("secretario") ? "completo" : null;
   return servos.includes("servo_contas") || funcoes.includes("secretario") || funcoes.includes("coordenador")
     ? "completo"
     : null;
 }
 
 /** Sem escolhas gravadas: horário padrão; ligado só para o servo responsável (os outros ligam se quiserem). */
-export function configPadrao(tipo: TipoLembrete, servos: FuncaoServo[]): ConfigLembrete {
-  const { padrao, responsavel } = definicaoLembrete(tipo);
-  return { ativo: servos.includes(responsavel), ...padrao, extras: [], insistir: false, insistencia: "media" };
+export function configPadrao(tipo: TipoLembrete, servos: FuncaoServo[], funcoes: Funcao[]): ConfigLembrete {
+  const { padrao, ligadoPara } = definicaoLembrete(tipo);
+  const ativo = ligadoPara.servos.some((s) => servos.includes(s)) || ligadoPara.funcoes.some((f) => funcoes.includes(f));
+  return { ativo, ...padrao, extras: [], insistir: false, insistencia: "media", mes: mesDoLembrete(tipo, null) };
+}
+
+/** Mês efetivo de um lembrete: o arquivo é sempre janeiro; o pedido anual, o escolhido (padrão setembro); os demais, nenhum. */
+export function mesDoLembrete(tipo: TipoLembrete, escolhido: number | null): number | null {
+  if (tipo === "arquivo") return MES_ARQUIVO;
+  if (tipo === "pedido_anual") return escolhido ?? MES_PADRAO_PEDIDO_ANUAL;
+  return null;
 }
 
 // Relógio de Brasília ---------------------------------------------------------
@@ -221,8 +301,9 @@ export type Ciclo = {
 const horarios = (c: ConfigLembrete): Horario[] => [{ dia: c.dia, hora: c.hora }, ...c.extras];
 
 function cicloMensal(tipo: TipoLembrete, config: ConfigLembrete, referencia: string): Omit<Ciclo, "fim"> {
-  // Fechamento e inventário: dias em relação ao dia 1 do mês seguinte; auditoria: dias do próprio mês.
-  const base = inicioDoMes(tipo === "auditoria" ? referencia : deslocarMes(referencia, 1));
+  // Fechamento e inventário: dias em relação ao dia 1 do mês seguinte; auditoria, pedido mensal e anuais: dias do próprio mês.
+  const proprio = tipo === "auditoria" || tipo === "pedido_mensal" || tipo === "pedido_anual" || tipo === "arquivo";
+  const base = inicioDoMes(proprio ? referencia : deslocarMes(referencia, 1));
   const ocorrencias = horarios(config)
     .map((h) => base + (h.dia > 0 ? h.dia - 1 : h.dia) * DIA + h.hora * HORA)
     .sort((a, b) => a - b);
@@ -243,10 +324,13 @@ export function cicloAtual(tipo: TipoLembrete, config: ConfigLembrete, agora: nu
   }
 
   const mes = mesDo(agora);
+  const mesAnual = mesDoLembrete(tipo, config.mes);
   const referencias =
-    tipo !== "auditoria"
-      ? [-2, -1, 0, 1].map((k) => deslocarMes(mes, k))
-      : [-6, -5, -4, -3, -2, -1, 0, 1, 2, 3].map((k) => deslocarMes(mes, k)).filter((m) => Number(m.slice(5)) % 3 === 0);
+    mesAnual !== null
+      ? [-1, 0, 1].map((k) => `${Number(mes.slice(0, 4)) + k}-${String(mesAnual).padStart(2, "0")}`)
+      : tipo !== "auditoria"
+        ? [-2, -1, 0, 1].map((k) => deslocarMes(mes, k))
+        : [-6, -5, -4, -3, -2, -1, 0, 1, 2, 3].map((k) => deslocarMes(mes, k)).filter((m) => Number(m.slice(5)) % 3 === 0);
   const ciclos = referencias.map((r) => cicloMensal(tipo, config, r));
   let i = ciclos.findLastIndex((c) => c.inicio <= agora);
   if (i < 0) i = 0;
@@ -301,6 +385,7 @@ export function rotuloCiclo(ciclo: Pick<Ciclo, "tipo" | "referencia">): string {
     const [, m, d] = ciclo.referencia.split("-");
     return `da semana de ${d}/${m}`;
   }
+  if (ciclo.tipo === "pedido_anual" || ciclo.tipo === "arquivo") return `de ${ciclo.referencia.slice(0, 4)}`;
   if (ciclo.tipo !== "auditoria") return `de ${rotuloMes(ciclo.referencia).split(" ")[0]}`;
   const [a, b, c] = MESES_AUDITORIA(ciclo.referencia);
   return `de ${a}, ${b} e ${c}`;
@@ -334,6 +419,31 @@ export function textoLembrete(ciclo: Pick<Ciclo, "tipo" | "referencia">, repetic
         : `Lembrete mensal: envie o inventário de publicações de ${mes}.`,
     };
   }
+  if (ciclo.tipo === "pedido_mensal") {
+    const mes = rotuloMes(ciclo.referencia).split(" ")[0];
+    return {
+      titulo: "Pedido mensal de publicações",
+      texto: repeticao
+        ? `O pedido de publicações de ${mes} ainda não foi marcado como feito.`
+        : `Lembrete mensal: faça o pedido de publicações de ${mes}.`,
+    };
+  }
+  if (ciclo.tipo === "pedido_anual") {
+    return {
+      titulo: "Pedido anual de publicações",
+      texto: repeticao
+        ? "O pedido anual de publicações ainda não foi marcado como feito."
+        : "Lembrete anual: faça o pedido anual de publicações da congregação.",
+    };
+  }
+  if (ciclo.tipo === "arquivo") {
+    return {
+      titulo: "Arquivo da congregação",
+      texto: repeticao
+        ? "A conferência do arquivo da congregação ainda não foi marcada como feita."
+        : "Lembrete anual de janeiro: confira o arquivo da congregação.",
+    };
+  }
   const [a, b, c] = MESES_AUDITORIA(ciclo.referencia);
   return {
     titulo: "Auditoria trimestral",
@@ -359,8 +469,24 @@ export function lerConfig(tipo: TipoLembrete, dados: unknown, papel: Papel): Con
     extras.push({ dia: h.dia, hora: h.hora });
   }
   if (papel === "simples" && (extras.length > 0 || c.insistir)) return null;
-  return { ativo: c.ativo, dia: c.dia, hora: c.hora, extras, insistir: c.insistir, insistencia: c.insistencia };
+  const mes = c.mes === undefined || c.mes === null ? null : c.mes;
+  if (mes !== null && (!inteiro(mes) || mes < 1 || mes > 12)) return null;
+  return {
+    ativo: c.ativo,
+    dia: c.dia,
+    hora: c.hora,
+    extras,
+    insistir: c.insistir,
+    insistencia: c.insistencia,
+    mes: mesDoLembrete(tipo, mes),
+  };
 }
 
 export const tipoLembreteValido = (v: unknown): v is TipoLembrete =>
-  v === "deposito" || v === "fechamento" || v === "auditoria" || v === "inventario";
+  v === "deposito" ||
+  v === "fechamento" ||
+  v === "auditoria" ||
+  v === "inventario" ||
+  v === "pedido_mensal" ||
+  v === "pedido_anual" ||
+  v === "arquivo";

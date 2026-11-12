@@ -22,13 +22,19 @@ export const ROTULO_FUNCAO: Record<Funcao, string> = {
  * Funções de servo (migração 022, tabela servos_designados): uma pessoa por
  * congregação, ancião ou servo ministerial. Ficam fora de `funcoes`.
  */
-export type FuncaoServo = "servo_contas" | "servo_publicacoes" | "admin_conta_bancaria" | "servo_territorios";
+export type FuncaoServo =
+  | "servo_contas"
+  | "servo_publicacoes"
+  | "admin_conta_bancaria"
+  | "servo_territorios"
+  | "contato_manutencao";
 
 export const ROTULO_FUNCAO_SERVO: Record<FuncaoServo, string> = {
   servo_contas: "Servo de contas",
   servo_publicacoes: "Servo de publicações",
   admin_conta_bancaria: "Administrador da conta bancária",
   servo_territorios: "Servo de territórios",
+  contato_manutencao: "Contato de Manutenção",
 };
 
 /** Condição do publicador no mês do relatório. */

@@ -25,13 +25,17 @@ export const getServos = cache(async (): Promise<FuncaoServo[]> => {
 /**
  * Área Lembretes (menu): existe para quem tem cadastro, enquanto a instalação
  * tiver algum canal de notificação configurado (senão fica escondida).
- * `funcoes` = a pessoa tem lembretes de função (aba Funções).
+ * `funcoes` = a pessoa tem lembretes de função (aba Funções); `manutencao` = é o
+ * Contato de Manutenção (aba Manutenção).
  */
-export const getAreaLembretes = cache(async (): Promise<{ funcoes: boolean } | null> => {
+export const getAreaLembretes = cache(async (): Promise<{ funcoes: boolean; manutencao: boolean } | null> => {
   const canais = canaisNotificacao();
   if (!canais.push && !canais.email) return null;
   const { pessoa } = await getPessoa();
   if (!pessoa) return null;
   const servos = await getServos();
-  return { funcoes: LEMBRETES.some((l) => papelLembrete(l.tipo, pessoa.funcoes, servos)) };
+  return {
+    funcoes: LEMBRETES.some((l) => papelLembrete(l.tipo, pessoa.funcoes, servos)),
+    manutencao: servos.includes("contato_manutencao"),
+  };
 });

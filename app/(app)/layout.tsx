@@ -110,6 +110,8 @@ async function temTerritorioParaRegistrar() {
   ]);
   const comoDirigente =
     !dirigente.error &&
-    ((dirigente.data ?? []) as { trabalho: { concluida?: boolean } | null }[]).some((d) => !d.trabalho?.concluida);
+    ((dirigente.data ?? []) as { trabalho: { concluida?: boolean } | null; sem_campo?: boolean }[]).some(
+      (d) => !d.trabalho?.concluida && !d.sem_campo,
+    );
   return comoDirigente || (!capitao.error && (capitao.data ?? []).length > 0);
 }

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { Info, KeyRound, MailCheck, Trash2, UserRound, Users } from "lucide-react";
+import { ChevronRight, Info, KeyRound, MailCheck, Plug, Trash2, UserRound, Users } from "lucide-react";
+import Link from "next/link";
 import { formatarData } from "@/lib/mes";
 import { exigirAdminInstalacao } from "@/lib/permissoes";
 import { DefinirCoordenador, NovaCongregacao } from "./formularios";
@@ -60,6 +61,15 @@ async function Instalacao() {
         Como administrador da instalação, você cria as congregações e define o coordenador de cada uma. Ele
         designa o secretário e as demais funções. Os dados das congregações não aparecem aqui.
       </p>
+
+      <Link
+        href="/instalacao/integracoes"
+        className="card flex items-center gap-3 p-4 text-sm font-medium text-primaria-700 transition hover:bg-primaria-50/40 sm:px-6"
+      >
+        <Plug className="size-5 shrink-0" />
+        <span className="flex-1">Integrações: IA, WhatsApp e e-mail</span>
+        <ChevronRight className="size-4 shrink-0 text-slate-300" />
+      </Link>
 
       {congregacoes.map((c) => (
         <section key={c.id} className="card space-y-4 p-5 sm:p-6">

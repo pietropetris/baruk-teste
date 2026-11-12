@@ -58,6 +58,7 @@ const DESIGNA_SERVO: Record<FuncaoServo, Funcao> = {
   servo_publicacoes: "superintendente_servico",
   servo_territorios: "superintendente_servico",
   admin_conta_bancaria: "coordenador",
+  contato_manutencao: "coordenador",
 };
 
 /** Servo de contas, servo de publicações ou administrador da conta bancária (vazio = ninguém). */

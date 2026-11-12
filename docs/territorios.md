@@ -8,7 +8,7 @@ tomadas em nov/2026; **etapa 1 feita** (migração 028), o resto planejado.
 - Migração 028: PostGIS no schema `extensions` (onde o PostGIS já estiver
   em `public`, a migração precisa de ajuste: as funções usam
   `extensions.st_*`), `territorios`, servo de territórios (designado pelo
-  SS, card "Contas, publicações e territórios" da Administração),
+  SS, card "Contas, publicações, territórios e manutenção" da Administração),
   `cuida_territorios_da`, `territorios_mapa`, `salvar_territorio` (valida e
   corrige o desenho, devolve os sobrepostos), `excluir_territorio`.
 - Tela `/territorios` (menu para a comissão e o servo de territórios;
@@ -21,8 +21,8 @@ tomadas em nov/2026; **etapa 1 feita** (migração 028), o resto planejado.
 - **Localização da congregação** (migração 029): município escolhido numa
   busca com sugestões (API do Photon, `MAPA_BUSCA_URL`, padrão o servidor
   público), só salva um lugar da lista (`app/(app)/_localizacao/`). Define o
-  coordenador (card na Administração) ou o administrador da instalação
-  (`/instalacao`). Sem territórios, o mapa abre no município; "Ir para…"
+  administrador da instalação (`/instalacao`, em cada congregação); o card saiu da
+  Administração do coordenador. Sem territórios, o mapa abre no município; "Ir para…"
   volta a ele.
 
 - **Casas** (etapa 2, migração 030): `territorio_imoveis` (contorno,
@@ -89,6 +89,15 @@ tomadas em nov/2026; **etapa 1 feita** (migração 028), o resto planejado.
   ou "inteiro"), marca as casas e escreve o **motivo** (obrigatório no banco
   quando território ou quadra diferem do designado; `diferente`).
 - Casas "não visitar" não entram no registro e o dirigente nunca as altera.
+- **Casas sem observações** (migração 040): o campo livre foi retirado das casas (risco de
+  dados sensíveis sobre moradores); o banco zerou o que existia e só aceita nulo
+  (`territorio_imoveis_sem_observacao_check`). Território e quadra/parte mantêm o campo.
+- **Não houve campo** (migração 040): em `/campo-territorio`, o card "Saídas que você
+  dirige" (`minhas_saidas_campo`) deixa o dirigente informar, com um toque e motivo opcional,
+  que a saída da semana atual ou da anterior não aconteceu (`registrar_sem_campo`, tabela
+  `territorio_sem_campo`). A unidade designada deixa de ficar reservada (volta para a
+  sequência), o aviso para registrar o território não sai e a marca some se o trabalho for
+  registrado depois; "Desfazer" remove.
 - **Atalho no menu**: o item "Registrar território" aparece para o dirigente que tem
   território designado ainda sem trabalho concluído (`temTerritorioParaRegistrar`,
   em `app/(app)/layout.tsx`). **Lembretes**: véspera com o território e aviso após a

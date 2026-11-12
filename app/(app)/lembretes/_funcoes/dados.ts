@@ -8,7 +8,6 @@ import {
   papelLembrete,
   relogio,
   rotuloCiclo,
-  ASSUNTO_LEMBRETE,
   type ConfigLembrete,
 } from "@/lib/notificacoes/funcoes";
 import { COLUNAS_CICLO, COLUNAS_LEMBRETE, estadoDe, type LinhaLembrete } from "@/lib/notificacoes/lembretes-funcoes";
@@ -60,14 +59,15 @@ export async function carregarLembretes(): Promise<ItemLembrete[] | null> {
           extras: linha.extras,
           insistir: linha.insistir,
           insistencia: linha.insistencia,
+          mes: linha.mes,
         }
-      : configPadrao(def.tipo, servos);
+      : configPadrao(def.tipo, servos, pessoa.funcoes);
     const ciclo = cicloAtual(def.tipo, config, agora);
     const estado = estadoDe((ciclosRes.data ?? []).find((c) => c.tipo === def.tipo && c.referencia === ciclo.referencia));
     return {
       tipo: def.tipo,
       papel,
-      assunto: ASSUNTO_LEMBRETE[def.responsavel] ?? "Outros",
+      assunto: def.assunto,
       config,
       ciclo: { referencia: ciclo.referencia, rotulo: rotuloCiclo(ciclo) },
       pendente: Boolean(estado?.ultimoEnvio && !estado.concluidoEm),

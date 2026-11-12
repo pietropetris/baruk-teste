@@ -35,6 +35,8 @@ export type DesignacaoCampo = {
     diferente: boolean;
     motivo: string | null;
   } | null;
+  /** O dirigente informou que não houve campo nesta saída (migração 040). */
+  sem_campo?: boolean;
 };
 
 type Estados = Record<string, EstadoCasa | null>;
@@ -73,6 +75,12 @@ export function TrabalhoCampo({
                 <MapPin className="size-3.5" />
                 {rotuloUnidade(d.territorio_numero, d.territorio_nome, d.divisao_nome)} · {ROTULO_LOCAL[d.local]}
               </span>
+              {d.sem_campo && !d.trabalho && (
+                <span className="mt-0.5 flex items-center gap-1 text-xs text-amber-700">
+                  <CircleCheck className="size-3.5" />
+                  Registrado: não houve campo
+                </span>
+              )}
               {d.trabalho && (
                 <span className={`mt-0.5 flex items-center gap-1 text-xs ${d.trabalho.diferente ? "text-amber-700" : "text-primaria-700"}`}>
                   <CircleCheck className="size-3.5" />

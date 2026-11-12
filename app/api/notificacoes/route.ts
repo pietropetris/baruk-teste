@@ -5,6 +5,7 @@ import { segredoNotificacoes } from "@/lib/notificacoes/config";
 import { enviarAgenda } from "@/lib/notificacoes/agenda";
 import { enviarLembretes } from "@/lib/notificacoes/lembretes";
 import { enviarLembretesFuncoes } from "@/lib/notificacoes/lembretes-funcoes";
+import { enviarManutencao } from "@/lib/notificacoes/manutencao";
 
 // Rota chamada pelo pg_cron de hora em hora (migrações 017 e 018,
 // agendar_notificacoes). Protegida por NOTIFICACOES_SEGREDO (cabeçalho
@@ -42,7 +43,9 @@ export async function POST(request: NextRequest) {
     const funcoes = await enviarLembretesFuncoes(instante, request.nextUrl.origin);
     // Eventos da congregação e resumo das designações (migração 036).
     const agenda = await enviarAgenda(instante, request.nextUrl.origin);
-    return Response.json({ ...resultado, funcoes, agenda });
+    // Lembretes de manutenção do Contato de Manutenção (migração 039).
+    const manutencao = await enviarManutencao(instante, request.nextUrl.origin);
+    return Response.json({ ...resultado, funcoes, agenda, manutencao });
   } catch (e) {
     console.error("[notificações] Erro no envio:", e);
     return Response.json({ erro: "Falha ao enviar as notificações." }, { status: 500 });

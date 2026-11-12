@@ -33,8 +33,8 @@ aberto: [docs/roadmap.md](docs/roadmap.md).
   então não use `begin`/`commit` nas novas. `000_base.sql` é o estado completo
   até a 016 (cria um banco novo); as antigas 002–016 ficam em
   `supabase/migracoes-antigas/`, só como histórico. Após cada migração,
-  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **038**
-  (a próxima é a **039**).
+  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **040**
+  (a próxima é a **041**).
 - Páginas com dados do usuário: componente async dentro de `<Suspense>`
   (exigência do `cacheComponents`); `params`/`searchParams` são Promises.
   Hooks como `usePathname` também precisam de `<Suspense>`.
@@ -109,7 +109,8 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
     os textos e `exclusao/`, o pedido de exclusão).
   - `lembretes/` — área Lembretes, para todos (escondida sem canal de
     notificação): abas Relatório, Funções (`_funcoes/`, só para quem tem
-    lembretes de função), Eventos (o secretário cadastra), Designações,
+    lembretes de função), Manutenção (só o Contato de Manutenção, migração 039),
+    Eventos (o secretário cadastra), Designações,
     Silêncio e Histórico (migração 036). Cartão "Onde
     você recebe" ao lado no desktop. Menu mobile: ícones no cabeçalho + ⋮
     (`menu-celular.tsx`) com todos os itens pelo nome; a lista de itens é
@@ -120,7 +121,8 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
     secretário (escudo no menu; abas Funções e Acessos) e para o SS que não
     é secretário (só Funções, sem abas); o secretário que
     abre `/administracao` vai para `/secretario/pessoas#administracao`.
-  - `instalacao/` — administrador da instalação (congregações e coordenadores).
+  - `instalacao/` — administrador da instalação (congregações e coordenadores);
+    `instalacao/integracoes/` é o esqueleto do painel de Integrações (IA, e-mail, WhatsApp).
   - `designacoes/` — Designações, para todos (abas: Meio de semana, Fim de
     semana, Campo, Limpeza, Indicadores e som; seletor de semana `?semana=`).
     Componentes em `designacoes/_componentes/`; regras e dados em `lib/designacoes/`.

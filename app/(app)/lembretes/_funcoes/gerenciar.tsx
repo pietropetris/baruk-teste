@@ -178,6 +178,24 @@ function Lembrete({ item }: { item: ItemLembrete }) {
             aoMudar={(h) => alterar(h)}
           />
 
+          {item.tipo === "pedido_anual" && (
+            <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+              <span className="w-full text-xs font-medium text-slate-500 sm:w-24">Mês do pedido</span>
+              <select
+                value={config.mes ?? 9}
+                onChange={(e) => alterar({ mes: Number(e.target.value) })}
+                aria-label="Mês do pedido anual"
+                className="input w-auto py-1.5"
+              >
+                {NOMES_MESES.map((nome, i) => (
+                  <option key={nome} value={i + 1}>
+                    {nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {completo && (
             <div className="space-y-3 rounded-lg bg-slate-50/80 px-3 py-3">
               <div className="flex items-center gap-3">
@@ -262,8 +280,24 @@ function Lembrete({ item }: { item: ItemLembrete }) {
 }
 
 /** Linha de resumo do lembrete ligado ("Segunda-feira às 9h · 2 repetições"). */
+const NOMES_MESES = [
+  "janeiro",
+  "fevereiro",
+  "março",
+  "abril",
+  "maio",
+  "junho",
+  "julho",
+  "agosto",
+  "setembro",
+  "outubro",
+  "novembro",
+  "dezembro",
+];
+
 function resumo(tipo: TipoLembrete, c: ConfigLembrete): string {
-  const partes = [`${rotuloDia(tipo, c.dia)} às ${c.hora}h`];
+  const dia = c.mes ? `Dia ${c.dia} de ${NOMES_MESES[c.mes - 1]}` : rotuloDia(tipo, c.dia);
+  const partes = [`${dia} às ${c.hora}h`];
   if (c.extras.length > 0) partes.push(`${c.extras.length} ${c.extras.length === 1 ? "repetição" : "repetições"}`);
   if (c.insistir) partes.push("insiste até você responder");
   return partes.join(" · ");

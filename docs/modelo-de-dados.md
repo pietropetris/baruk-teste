@@ -42,6 +42,10 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   data, hora, observação); todos da congregação leem (migração 036).
   `notificacoes_preferencias` ganhou as escolhas de eventos, designações e
   silêncio/pausa; `notificacoes_enviadas` passa a ser legível pela própria pessoa.
+- `manutencao_lembretes` — manutenções do Salão do Contato de Manutenção (objeto, serviço,
+  vencimento, data do lembrete, origem `congresso`/`personalizado`, fase, conclusão); só o
+  contato da congregação lê e mexe (migração 039). `lembretes_funcao` ganhou `mes`
+  (pedido anual/arquivo) e `servos_designados` a função `contato_manutencao`.
 - `territorio_compartilhamentos` e `territorio_compartilhamento_casas` — parte do
   território compartilhada com um capitão (quadra/parte ou lista de casas) e as
   marcas dele; fechadas, só por funções (migração 038).

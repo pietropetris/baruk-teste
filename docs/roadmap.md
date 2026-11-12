@@ -92,6 +92,8 @@ princípios do projeto: [decisoes.md](decisoes.md).
 - Territórios, etapa 2: localização, imagem aérea e casas; território visível para dirigentes, quadras e partes (06/11/2026).
 - Área Lembretes para todos (migração 036): abas Relatório, Funções, Eventos (o secretário cadastra; aviso por pessoa, no dia ou 1, 2 ou 7 dias antes), Designações (resumo semanal por pessoa: partes, dirigência de campo e limpeza; domingo ou segunda), Silêncio (não perturbe por horário e pausa até uma data) e Histórico dos avisos recebidos (10/11/2026).
 
+- Lembrete avulso do secretário a quem não entregou o relatório; lembretes de pedido mensal e anual de publicações (servo de publicações e SS) e do arquivo da congregação em janeiro (secretário); função **Contato de Manutenção** (designada pelo coordenador) com manutenções semestrais geradas pelos congressos e lembretes personalizados; esqueleto do painel de Integrações em `/instalacao/integracoes` (migração 039) (12/11/2026).
+
 ## Próximos passos
 
 - [ ] **Designações, próximos passos**: lembretes além do resumo semanal
@@ -107,6 +109,8 @@ princípios do projeto: [decisoes.md](decisoes.md).
       Editor. Faltam: cadastrar o dia e a hora fixos das reuniões para a véspera
       das partes, da limpeza e de indicadores e som; espera (debounce) no aviso
       de mudança.
+- [ ] **Manutenção, próximos passos**: **fichas de trabalho** (serviço, responsáveis, materiais, registro do que foi feito) e **grupos de manutenção** (equipes que executam cada manutenção) ligados aos lembretes do Contato de Manutenção; hoje só há os lembretes. Conferir os dias dos pedidos mensal/anual e o mês do pedido anual com a congregação.
+- [ ] **Painel de Integrações (próxima etapa)**: hoje é só um esqueleto que mostra o que está ligado por variável de ambiente. Falta o administrador da instalação conectar IA, e-mail (SMTP) e WhatsApp pelo painel, o que exige guardar credenciais criptografadas no servidor (cofre, chave mestra em variável de ambiente, nunca no repositório), teste de conexão e envio de teste, e a API oficial do WhatsApp (Cloud API).
 - [ ] **Exportação das designações, próximos passos**: replicar o modelo do meio de
       semana para fim de semana (até 5 reuniões por folha, com indicadores e som),
       campo (um mês por folha, em tabela, sem territórios), limpeza (mais de um mês

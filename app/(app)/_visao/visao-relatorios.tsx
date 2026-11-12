@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { getPessoa } from "@/lib/pessoa";
 import { nomeDoGrupo } from "@/lib/grupos";
+import { LembreteAvulso } from "./lembrete-avulso";
 import { SeletorMes } from "./seletor-mes";
 import {
   anoDeServico,
@@ -192,11 +193,16 @@ export async function VisaoRelatorios({
             Relatórios do mês
           </h1>
         </div>
-        <SeletorMes
-          mes={mes}
-          anterior={urlVisao(base, deslocarMes(mes, -1), modo)}
-          proximo={deslocarMes(mes, 1) <= hoje ? urlVisao(base, deslocarMes(mes, 1), modo) : null}
-        />
+        <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:items-end">
+          <SeletorMes
+            mes={mes}
+            anterior={urlVisao(base, deslocarMes(mes, -1), modo)}
+            proximo={deslocarMes(mes, 1) <= hoje ? urlVisao(base, deslocarMes(mes, 1), modo) : null}
+          />
+          {permiteLancar && (mes === ultimoMesFechado() || mes === mesAtual()) && (
+            <LembreteAvulso mes={mes} pendentes={Math.max(0, totalPublicadores - enviados)} />
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

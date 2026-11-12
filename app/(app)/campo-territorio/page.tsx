@@ -5,6 +5,7 @@ import { configMapa } from "@/lib/territorios/config";
 import type { TerritorioOpcao } from "@/lib/territorios/tipos";
 import { TrabalhoCampo, type DesignacaoCampo } from "./_componentes/trabalho-campo";
 import { FilaOffline } from "./_componentes/offline";
+import { SemCampo, type SaidaDirigida } from "./_componentes/sem-campo";
 import { TrabalhoCapitao, type CompartilhamentoCapitao } from "./_componentes/trabalho-capitao";
 
 export const metadata: Metadata = { title: "Território do campo" };
@@ -49,11 +50,14 @@ async function Conteudo() {
   const { data: partes, error: erroPartes } = await supabase.rpc("meus_compartilhamentos");
   if (erroPartes) console.error("Erro ao carregar os compartilhamentos:", erroPartes.code, erroPartes.message);
   const comoCapitao = (partes ?? []) as CompartilhamentoCapitao[];
+  const { data: saidasDirigidas, error: erroSaidas } = await supabase.rpc("minhas_saidas_campo");
+  if (erroSaidas) console.error("Erro ao carregar as saídas do dirigente:", erroSaidas.code, erroSaidas.message);
   const config = configMapa();
 
   return (
     <div className="space-y-6">
       <FilaOffline />
+      <SemCampo saidas={(saidasDirigidas ?? []) as SaidaDirigida[]} />
       {(designacoes.length > 0 || comoCapitao.length === 0) && (
         <TrabalhoCampo designacoes={designacoes} territorios={territorios} config={config} />
       )}

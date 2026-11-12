@@ -222,3 +222,41 @@ export async function registrarCasasCapitao(
   refresh();
   return { ok: true, mensagem: "Marcações salvas. O dirigente as vê no mapa dele." };
 }
+
+// Não houve campo (migração 040) --------------------------------------------------
+// O dirigente informa de uma vez que a saída dele não aconteceu; a unidade
+// designada volta para a sequência. Registrar o trabalho depois desfaz a marca.
+
+export async function registrarSemCampo(
+  saida: number,
+  semana: string,
+  motivo: string,
+): Promise<{ ok: boolean; mensagem: string }> {
+  if (!Number.isInteger(saida) || !semanaValida(semana) || typeof motivo !== "string") {
+    return { ok: false, mensagem: "Dados inválidos." };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("registrar_sem_campo", {
+    saida,
+    semana_ref: semana,
+    motivo_texto: motivo.trim().slice(0, 200),
+  });
+  if (error) {
+    console.error("Erro ao registrar que não houve campo:", error.code, error.message);
+    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível registrar.") };
+  }
+  refresh();
+  return { ok: true, mensagem: "Registrado: não houve campo nesta saída." };
+}
+
+export async function desfazerSemCampo(saida: number, semana: string): Promise<{ ok: boolean; mensagem: string }> {
+  if (!Number.isInteger(saida) || !semanaValida(semana)) return { ok: false, mensagem: "Dados inválidos." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("desfazer_sem_campo", { saida, semana_ref: semana });
+  if (error) {
+    console.error("Erro ao desfazer o registro de sem campo:", error.code, error.message);
+    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível desfazer.") };
+  }
+  refresh();
+  return { ok: true, mensagem: "Registro desfeito." };
+}

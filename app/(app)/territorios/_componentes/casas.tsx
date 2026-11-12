@@ -258,10 +258,6 @@ export function FormCasa({
         <span className="label">Número (opcional)</span>
         <input name="numero" maxLength={30} defaultValue={casa?.numero ?? ""} className="input" />
       </label>
-      <label className="block space-y-1 text-sm">
-        <span className="label">Observações</span>
-        <textarea name="observacoes" rows={2} maxLength={1000} defaultValue={casa?.observacoes ?? ""} className="input" />
-      </label>
       <input type="hidden" name="nao_visitar_editavel" value={podeNaoVisitar ? "1" : "0"} />
       <label className={`flex items-center gap-2 text-sm ${podeNaoVisitar ? "" : "opacity-70"}`}>
         <input

@@ -128,7 +128,8 @@ export async function salvarImovel(_prev: ImovelState, formData: FormData): Prom
     territorio,
     contorno_geojson: contorno,
     numero_imovel: String(formData.get("numero") ?? ""),
-    observacoes_imovel: String(formData.get("observacoes") ?? ""),
+    // Casas não têm observações (migração 040): o banco só aceita nulo.
+    observacoes_imovel: "",
     // Só quem pode marcar "não visitar" tem a caixa habilitada; para os outros
     // o valor atual é mantido (nulo).
     tipo_imovel: ["casa", "moradia_irmao", "salao"].includes(String(formData.get("tipo"))) ? String(formData.get("tipo")) : null,

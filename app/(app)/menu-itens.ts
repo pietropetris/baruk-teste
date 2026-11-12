@@ -33,7 +33,7 @@ export type MenuLateral = {
   superintendente: boolean;
   registros: "todos" | "grupo" | "proprio";
   /** Área Lembretes; null = escondida (sem cadastro ou sem canal de notificação). */
-  lembretes: { funcoes: boolean } | null;
+  lembretes: { funcoes: boolean; manutencao: boolean } | null;
   /** Monta designações (aba Sorteio). */
   sorteioDesignacoes: boolean;
   /** Territórios: comissão de serviço e servo de territórios (migração 028). */
@@ -60,7 +60,7 @@ export function itensDoMenu(m: MenuLateral): Item[] {
   if (m.registrarTerritorio) itens.push({ rotulo: "Registrar território", icone: MapPinCheck, href: "/campo-territorio" });
   if (m.superintendente) itens.push({ rotulo: "Meu Grupo", icone: UsersRound, href: "/grupo" });
   if (m.secretario) itens.push({ rotulo: "Visão Congregacional", icone: Users, subitens: abasDoSecretario() });
-  if (m.lembretes) itens.push({ rotulo: "Lembretes", icone: Bell, subitens: abasLembretes(m.lembretes.funcoes) });
+  if (m.lembretes) itens.push({ rotulo: "Lembretes", icone: Bell, subitens: abasLembretes(m.lembretes.funcoes, m.lembretes.manutencao) });
   if (m.administracao === "completa") {
     itens.push({ rotulo: "Administração", icone: ShieldCheck, subitens: ABAS_ADMINISTRACAO });
   } else if (m.administracao === "funcoes") {

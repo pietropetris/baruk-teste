@@ -1,6 +1,4 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { LocalizacaoCongregacao } from "../_localizacao/localizacao";
-import { urlBuscaLugares } from "@/lib/territorios/config";
 import { History, Info, UserRound } from "lucide-react";
 import { ehCoordenador, ehSecretario, ehSuperintendenteServico } from "@/lib/permissoes";
 import type { PessoaLogada } from "@/lib/pessoa";
@@ -47,6 +45,7 @@ const NOME_FUNCAO: Record<Historico["funcao"], string> = {
   admin_conta_bancaria: "administrador da conta bancária",
   editor_designacoes: "editor de designações",
   servo_territorios: "servo de territórios",
+  contato_manutencao: "contato de manutenção",
 };
 
 /** Ordem na tela e quem designa cada função de servo (espelha designar_servo). */
@@ -55,6 +54,7 @@ const SERVOS: { funcao: FuncaoServo; designadoPor: FuncaoApp; texto: string }[] 
   { funcao: "servo_publicacoes", designadoPor: "superintendente_servico", texto: "Designado pelo superintendente de serviço." },
   { funcao: "admin_conta_bancaria", designadoPor: "coordenador", texto: "Designado pelo coordenador." },
   { funcao: "servo_territorios", designadoPor: "superintendente_servico", texto: "Designado pelo superintendente de serviço." },
+  { funcao: "contato_manutencao", designadoPor: "coordenador", texto: "Designado pelo coordenador." },
 ];
 
 type Servo = { funcao: FuncaoServo; pessoa_id: string };
@@ -73,7 +73,7 @@ export async function SecaoAdministracao({
   const designa = (f: FuncaoApp) =>
     f === "coordenador" ? coordenador : f === "secretario" ? ehSecretario(pessoa) : ehSuperintendenteServico(pessoa);
 
-  const [pessoasRes, gruposRes, servosRes, historicoRes, editoresRes, localRes] = await Promise.all([
+  const [pessoasRes, gruposRes, servosRes, historicoRes, editoresRes] = await Promise.all([
     supabase
       .from("pessoas")
       .select("id, nome, designacao, funcoes, ativo")
@@ -104,17 +104,11 @@ export async function SecaoAdministracao({
       .select("pessoa_id")
       .eq("congregacao_id", pessoa.congregacao_id)
       .overrideTypes<{ pessoa_id: string }[], { merge: false }>(),
-    supabase
-      .from("congregacoes")
-      .select("localizacao_nome")
-      .eq("id", pessoa.congregacao_id)
-      .maybeSingle<{ localizacao_nome: string | null }>(),
   ]);
 
   const erro = pessoasRes.error ?? gruposRes.error ?? servosRes.error;
   if (erro) throw new Error(`Erro ao carregar a administração: ${erro.message}`);
   if (historicoRes.error) console.error("Erro ao carregar o histórico de funções:", historicoRes.error);
-  if (localRes.error) console.error("Erro ao carregar a localização:", localRes.error);
   if (editoresRes.error) console.error("Erro ao carregar os editores de designações:", editoresRes.error);
 
   const pessoas = pessoasRes.data ?? [];
@@ -192,17 +186,9 @@ export async function SecaoAdministracao({
         )}
       </section>
 
-      {/* Localização (migração 029): o coordenador define; os outros veem. */}
-      <LocalizacaoCongregacao
-        congregacao={pessoa.congregacao_id}
-        atual={localRes.data?.localizacao_nome ?? null}
-        urlBusca={urlBuscaLugares()}
-        podeEditar={coordenador}
-      />
-
       <section className="card space-y-5 p-5 sm:p-6">
         <div>
-          <h3 className="font-semibold">Contas, publicações e territórios</h3>
+          <h3 className="font-semibold">Contas, publicações, territórios e manutenção</h3>
           <p className="mt-1 text-sm text-slate-500">
             Anciãos ou servos ministeriais. Cada função é designada por quem a supervisiona.
           </p>
