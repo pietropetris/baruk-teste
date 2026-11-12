@@ -10,19 +10,26 @@
 //   cópia, aviso "Sem conexão". A cópia fica mesmo depois de sair (sem internet,
 //   dá para registrar horas sem login, desde que o app já tenha sido aberto
 //   logado neste aparelho).
-// Nada mais passa pelo service worker (dados, Server Actions, Supabase).
+// - /campo-territorio: igual, mas só depois do botão "Baixar para usar sem internet"
+//   (mensagem guardar-pagina); o mapa-base guardado (cache baruk-mapa-v1) é
+//   devolvido nos pedidos a outros endereços, que sem cópia seguem para a rede.
+// Do mesmo domínio, nada mais passa pelo service worker (dados, Server Actions).
 
 const OFFLINE = new URL(self.location.href).searchParams.get("offline") === "1";
 const CACHE_ESTATICOS = "baruk-estaticos-v1";
 const CACHE_PAGINAS = "baruk-paginas-v1";
 const PAGINAS_OFFLINE = ["/horas"];
+// Guardadas só quando a pessoa pede ("Baixar para usar sem internet" em
+// /campo-territorio): rede primeiro e, sem rede, a última cópia.
+const PAGINAS_SOB_DEMANDA = ["/campo-territorio"];
+const CACHE_MAPA = "baruk-mapa-v1";
 
 self.addEventListener("install", () => self.skipWaiting());
 
 self.addEventListener("activate", (evento) => {
   evento.waitUntil(
     (async () => {
-      const manter = OFFLINE ? [CACHE_ESTATICOS, CACHE_PAGINAS] : [];
+      const manter = OFFLINE ? [CACHE_ESTATICOS, CACHE_PAGINAS, CACHE_MAPA] : [];
       for (const nome of await caches.keys()) {
         if (nome.startsWith("baruk-") && !manter.includes(nome)) await caches.delete(nome);
       }
@@ -36,7 +43,17 @@ self.addEventListener("fetch", (evento) => {
   const req = evento.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin) {
+    // Mapa-base guardado para o território sem internet (lib/territorios/offline.ts):
+    // só responde com o que foi guardado; o resto segue direto para a rede.
+    evento.respondWith(
+      caches
+        .open(CACHE_MAPA)
+        .then((c) => c.match(req.url))
+        .then((guardada) => guardada ?? fetch(req)),
+    );
+    return;
+  }
 
   if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icones/")) {
     evento.respondWith(primeiroCache(req));
@@ -55,7 +72,7 @@ self.addEventListener("fetch", (evento) => {
     return;
   }
 
-  if (PAGINAS_OFFLINE.includes(url.pathname)) {
+  if (PAGINAS_OFFLINE.includes(url.pathname) || PAGINAS_SOB_DEMANDA.includes(url.pathname)) {
     evento.respondWith(primeiroRede(evento));
     return;
   }
@@ -72,15 +89,19 @@ async function semRede() {
 // Necessário porque o app quase nunca carrega /horas como página inteira: abre
 // em "/" e troca de tela sem recarregar, e só a carga inteira passa por primeiroRede.
 self.addEventListener("message", (evento) => {
-  if (!OFFLINE || evento.data?.tipo !== "guardar-offline") return;
-  evento.waitUntil(guardarPaginasOffline());
+  if (!OFFLINE) return;
+  if (evento.data?.tipo === "guardar-offline") evento.waitUntil(guardarPaginasOffline());
+  // Página sob demanda: o território sem internet (botão "Baixar para usar sem internet").
+  if (evento.data?.tipo === "guardar-pagina" && PAGINAS_SOB_DEMANDA.includes(evento.data.caminho)) {
+    evento.waitUntil(guardarPaginasOffline([evento.data.caminho]));
+  }
 });
 
-/** Baixa as páginas de PAGINAS_OFFLINE e os arquivos /_next/static que elas usam. */
-async function guardarPaginasOffline() {
+/** Baixa as páginas indicadas (padrão: PAGINAS_OFFLINE) e os arquivos /_next/static que elas usam. */
+async function guardarPaginasOffline(caminhos = PAGINAS_OFFLINE) {
   const paginas = await caches.open(CACHE_PAGINAS);
   const estaticos = await caches.open(CACHE_ESTATICOS);
-  for (const caminho of PAGINAS_OFFLINE) {
+  for (const caminho of caminhos) {
     try {
       const resposta = await fetch(caminho, { credentials: "same-origin", cache: "no-store" });
       // Sem login, o servidor redireciona: não guarda.

@@ -4,6 +4,7 @@ import { getPessoa } from "@/lib/pessoa";
 import { configMapa } from "@/lib/territorios/config";
 import type { TerritorioOpcao } from "@/lib/territorios/tipos";
 import { TrabalhoCampo, type DesignacaoCampo } from "./_componentes/trabalho-campo";
+import { FilaOffline } from "./_componentes/offline";
 import { TrabalhoCapitao, type CompartilhamentoCapitao } from "./_componentes/trabalho-capitao";
 
 export const metadata: Metadata = { title: "Território do campo" };
@@ -52,6 +53,7 @@ async function Conteudo() {
 
   return (
     <div className="space-y-6">
+      <FilaOffline />
       {(designacoes.length > 0 || comoCapitao.length === 0) && (
         <TrabalhoCampo designacoes={designacoes} territorios={territorios} config={config} />
       )}

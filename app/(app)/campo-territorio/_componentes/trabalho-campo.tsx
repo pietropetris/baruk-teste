@@ -7,6 +7,9 @@ import { rotuloDia } from "@/lib/designacoes/semana";
 import type { ConfigMapa } from "@/lib/territorios/config";
 import { rotuloUnidade, type TerritorioOpcao } from "@/lib/territorios/tipos";
 import { carregarTerritorioCampo, registrarTrabalho, type CasaCampo, type EstadoCasa, type TerritorioCampo } from "../actions";
+import { chaveTerritorio, copiaDoTerritorio, enfileirar, guardarTerritorio, semConexao } from "@/lib/territorios/offline";
+import { BaixarOffline } from "./offline";
+import { BotaoCartao } from "./botao-cartao";
 import { Compartilhar } from "./compartilhar";
 import { MapaCampo } from "./mapa-campo";
 
@@ -116,6 +119,7 @@ function Painel({
   const [motivo, setMotivo] = useState(t0?.motivo ?? "");
   const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
   const [salvando, iniciar] = useTransition();
+  const [semInternet, setSemInternet] = useState<string | null>(null);
 
   // Casas do território escolhido (e o que já foi marcado nesta saída).
   useEffect(() => {
@@ -123,7 +127,16 @@ function Painel({
     (async () => {
       setCarregando(true);
       setErroCarga(null);
-      const r = await carregarTerritorioCampo(territorioId, d.saida_id, d.semana);
+      const chaveCopia = chaveTerritorio(d.saida_id, d.semana, territorioId);
+      let r: Awaited<ReturnType<typeof carregarTerritorioCampo>>;
+      try {
+        r = await carregarTerritorioCampo(territorioId, d.saida_id, d.semana);
+      } catch {
+        // Sem internet: usa a cópia guardada no aparelho, se houver.
+        const copia = await copiaDoTerritorio<TerritorioCampo>(chaveCopia);
+        r = copia ? { territorio: copia.dados } : { erro: "Sem internet e sem cópia guardada deste território." };
+        if (copia) setSemInternet(copia.salvoEm);
+      }
       if (!ativo) return;
       setCarregando(false);
       if (r.erro || !r.territorio) {
@@ -131,6 +144,8 @@ function Painel({
         setDados(null);
         return;
       }
+      // Há cópia guardada: mantém-na atualizada quando a internet permite.
+      if (!r.erro && (await copiaDoTerritorio(chaveCopia))) void guardarTerritorio(chaveCopia, r.territorio);
       setDados(r.territorio);
       setEstados(Object.fromEntries(r.territorio.casas.filter((c) => c.estado).map((c) => [c.id, c.estado])));
     })();
@@ -187,7 +202,7 @@ function Painel({
     setMensagem(null);
     iniciar(async () => {
       const casas = marcaveis.flatMap((c) => (estados[c.id] ? [{ imovel: c.id, estado: estados[c.id] as EstadoCasa }] : []));
-      const r = await registrarTrabalho({
+      const enviado = {
         saida: d.saida_id,
         semana: d.semana,
         territorio: territorioId,
@@ -195,8 +210,15 @@ function Painel({
         concluida,
         motivo,
         casas,
-      });
-      setMensagem({ ok: r.ok, texto: r.mensagem });
+      };
+      try {
+        const r = await registrarTrabalho(enviado);
+        setMensagem({ ok: r.ok, texto: r.mensagem });
+      } catch (e) {
+        if (!semConexao(e)) throw e;
+        await enfileirar({ tipo: "trabalho", dados: enviado });
+        setMensagem({ ok: true, texto: "Sem internet: o registro ficou guardado no aparelho e será enviado quando a conexão voltar." });
+      }
     });
   }
 
@@ -276,6 +298,18 @@ function Painel({
           <Loader2 className="size-4 animate-spin" /> Carregando o território…
         </p>
       )}
+
+      {semInternet && (
+        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+          Sem internet: usando a cópia guardada neste aparelho.
+        </p>
+      )}
+
+      {dados && !semInternet && (
+        <BaixarOffline saida={d.saida_id} semana={d.semana} territorioId={territorioId} dados={dados} config={config} />
+      )}
+
+      {dados && <BotaoCartao territorioId={territorioId} config={config} dados={dados} divisaoId={divisaoId} />}
 
       {dados && !diferente && (
         <Compartilhar

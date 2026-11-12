@@ -206,7 +206,7 @@ princípios do projeto: [decisoes.md](decisoes.md).
       congregação e o primeiro secretário; configurar Auth (URL do app,
       redirects, SMTP); e trocar as variáveis de **Production** na Vercel
       para as chaves dele.
-- [ ] Territórios, próximos passos: capitães, cartão em PDF e uso offline (lembrete ao dirigente e atalho "Registrar território" no menu já feitos, sem migração); ver [territorios.md](territorios.md).
+- [ ] **Testar Territórios no celular** (Vercel): capitães (compartilhar e marcar), cartão em PDF (mapa e X de "não visitar") e uso offline (baixar, desligar a rede, registrar e reconectar); ver [territorios.md](territorios.md). Feitos em 12/11/2026: capitães (migração 038), cartão em PDF, uso offline, lembretes ao dirigente e atalho no menu.
 - [ ] Módulos futuros: discursos em outras congregações; várias
       congregações usando o app.
 

@@ -105,7 +105,25 @@ tomadas em nov/2026; **etapa 1 feita** (migração 028), o resto planejado.
   `meus_compartilhamentos`, `compartilhamento_para_capitao`, `registrar_casas_capitao`…).
   Na tela `/campo-territorio` (seção "Como capitão"; o atalho do menu também vale
   para o capitão).
-- **Fora desta etapa**: cartão em PDF e uso offline.
+- **Cartão em PDF** (sem migração): botão "Cartão em PDF" no cartão do território
+  (quem edita) e no painel do dirigente. Feito no navegador (`lib/territorios/cartao.ts`):
+  o MapLibre desenha o mapa fora da tela (limite, quadras/partes, casas por tipo;
+  imagem aérea opcional), vira JPEG e entra num PDF A4 paisagem (pdf-lib) com título,
+  tipo, nº de casas, nome das quadras, legenda e atribuição das fontes. Casas
+  "não visitar" saem com um **X neutro**, nunca o motivo nem observações. Nada sai do
+  aparelho.
+- **Uso offline** (sem migração; escopo: o território da saída): botão "Baixar para
+  usar sem internet" no painel do dirigente (`campo-territorio/_componentes/offline.tsx`,
+  `lib/territorios/offline.ts`). Guarda (1) a cópia do território no IndexedDB
+  (`baruk-campo`); (2) o mapa da região no Cache API `baruk-mapa-v1` — estilo,
+  ícones, letras mais usadas e até 600 blocos (mapa-base até o zoom 14–17 e imagem
+  aérea até 17), que o `public/sw.js` devolve nos pedidos de outros endereços; e
+  (3) a página `/campo-territorio` (mensagem `guardar-pagina` ao service worker; só
+  em produção). Sem internet o painel usa a cópia e o registro (dirigente ou capitão)
+  vai para uma fila no IndexedDB, enviada sozinha quando a conexão volta (aviso no topo
+  da tela; se o servidor recusar, o motivo aparece). Letras de faixas de caracteres
+  raras e blocos fora da caixa do território não ficam guardados. "Remover do
+  aparelho" apaga cópia e mapa. Teste: build de produção, baixar com internet, desligar a rede e recarregar.
 
 ## Quem vê e quem edita (migração 034)
 

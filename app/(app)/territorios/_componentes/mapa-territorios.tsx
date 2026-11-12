@@ -20,6 +20,7 @@ import {
 } from "../actions";
 import { COR_TIPO, DetalheCasa, FormCasa, PainelImportar, ResumoCasas, ROTULO_TIPO } from "./casas";
 import { Historico } from "./historico";
+import { BotaoCartao } from "../../campo-territorio/_componentes/botao-cartao";
 import { FormDivisao, ResumoDivisoes } from "./divisoes";
 
 // Mapa dos territórios: MapLibre mostra os limites salvos; o terra-draw
@@ -937,6 +938,7 @@ export function MapaTerritorios({
                     setModo("importar");
                   }}
                 />
+                {podeEditar && <BotaoCartao territorioId={atual.id} config={config} />}
                 <Historico territorio={atual.id} versao={versaoDivisoes} />
               </div>
             )}

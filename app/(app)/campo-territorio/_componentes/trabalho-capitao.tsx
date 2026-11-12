@@ -13,6 +13,7 @@ import {
   type EstadoCasa,
   type TerritorioCampo,
 } from "../actions";
+import { enfileirar, semConexao } from "@/lib/territorios/offline";
 import { MapaCampo } from "./mapa-campo";
 
 // O capitão vê só a parte compartilhada pelo dirigente e marca as casas
@@ -111,8 +112,14 @@ function Painel({ item, config }: { item: CompartilhamentoCapitao; config: Confi
     setMensagem(null);
     iniciar(async () => {
       const casas = marcaveis.flatMap((c) => (estados[c.id] ? [{ imovel: c.id, estado: estados[c.id] as EstadoCasa }] : []));
-      const r = await registrarCasasCapitao(item.id, casas);
-      setMensagem({ ok: r.ok, texto: r.mensagem });
+      try {
+        const r = await registrarCasasCapitao(item.id, casas);
+        setMensagem({ ok: r.ok, texto: r.mensagem });
+      } catch (e) {
+        if (!semConexao(e)) throw e;
+        await enfileirar({ tipo: "capitao", compartilhamento: item.id, casas });
+        setMensagem({ ok: true, texto: "Sem internet: as marcações ficaram guardadas no aparelho e serão enviadas quando a conexão voltar." });
+      }
     });
   }
 

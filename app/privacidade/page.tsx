@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Como o Baruk usa seus dados" };
 
 // Política de privacidade. Ao mudar o que o app guarda ou envia, atualize o
 // texto e a data abaixo.
-const ULTIMA_ALTERACAO = "10/11/2026";
+const ULTIMA_ALTERACAO = "12/11/2026";
 
 export default function PrivacidadePage() {
   return (
@@ -94,6 +94,15 @@ export default function PrivacidadePage() {
           </li>
           <li>A escolha de tema (claro ou escuro) e algumas preferências de exibição.</li>
           <li>Uma cópia da tela Registrar horas, para abrir sem internet.</li>
+          <li>
+            Se o dirigente de campo tocar em “Baixar para usar sem internet”: uma cópia do território da saída
+            (limite, quadras e casas, sem as observações) e do mapa da região, além dos registros feitos sem
+            internet, que esperam no aparelho até serem enviados. “Remover do aparelho” apaga tudo isso.
+          </li>
+          <li>
+            O cartão do território em PDF é montado no próprio aparelho; as casas marcadas como “não visitar”
+            aparecem com um X, sem o motivo.
+          </li>
         </Lista>
       </Secao>
 
