@@ -138,6 +138,8 @@ begin
   if not exists (select 1 from public.saidas_campo s where s.id = saida and s.congregacao_id = c) then
     raise exception 'Saída não encontrada.';
   end if;
+  -- Trava a saída para a conferência abaixo e o insert não correrem com um registro de trabalho.
+  perform 1 from public.saidas_campo s where s.id = saida for update;
   if length(coalesce(motivo_texto, '')) > 200 then
     raise exception 'O motivo pode ter até 200 caracteres.';
   end if;
