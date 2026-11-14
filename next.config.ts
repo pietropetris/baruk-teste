@@ -12,7 +12,9 @@ const nextConfig: NextConfig = {
     "/secretario/registros/exportar": ["./lib/s21/S-21_T.pdf"],
   },
   partialPrefetching: true,
-  // Service worker das notificações: sempre a versão mais nova.
+  // Service worker das notificações: sempre a versão mais nova. O CSP vale
+  // para os fetch() do próprio worker: o mapa (estilo, tiles, satélite) é de
+  // outros domínios e passa por ele, então connect-src precisa liberar https.
   async headers() {
     return [
       {
@@ -20,7 +22,7 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "Content-Type", value: "application/javascript; charset=utf-8" },
           { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
-          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'; connect-src 'self' https:" },
         ],
       },
     ];
