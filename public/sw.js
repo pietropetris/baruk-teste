@@ -14,6 +14,11 @@
 //   (mensagem guardar-pagina); o mapa-base guardado (cache baruk-mapa-v1) é
 //   devolvido nos pedidos a outros endereços, que sem cópia seguem para a rede.
 // Do mesmo domínio, nada mais passa pelo service worker (dados, Server Actions).
+//
+// O navegador só instala um worker novo se o texto deste arquivo mudar; o CSP do
+// worker em uso é o do cabeçalho de quando ele foi instalado. Ao mudar o CSP em
+// next.config.ts, altere também a versão abaixo.
+// versão: 2 (CSP com connect-src https:)
 
 const OFFLINE = new URL(self.location.href).searchParams.get("offline") === "1";
 const CACHE_ESTATICOS = "baruk-estaticos-v1";
