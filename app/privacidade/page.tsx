@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Como o Baruk usa seus dados" };
 
 // Política de privacidade. Ao mudar o que o app guarda ou envia, atualize o
 // texto e a data abaixo.
-const ULTIMA_ALTERACAO = "12/11/2026";
+const ULTIMA_ALTERACAO = "16/11/2026";
 
 export default function PrivacidadePage() {
   return (
@@ -76,7 +76,7 @@ export default function PrivacidadePage() {
           </li>
           <li>
             <strong>Territórios:</strong> os limites dos territórios, as quadras ou partes, as casas e construções
-            (contorno, número, observações, se é moradia de irmão ou Salão do Reino e se é para não visitar), qual
+            (contorno, número, observações, se é moradia de irmão, Salão do Reino, prédio ou condomínio e se é para não visitar; nos prédios, o número de cada apartamento), qual
             território foi designado a cada saída de campo e o que o dirigente registrou: o território trabalhado, o
             estado de cada casa (feito ou não encontrado), o motivo de ter trabalhado outro território e quem
             dirigiu a saída. Não se guarda o nome dos moradores. A ficha de cada pessoa guarda também se ela é
@@ -101,7 +101,7 @@ export default function PrivacidadePage() {
           </li>
           <li>
             O cartão do território em PDF é montado no próprio aparelho; as casas marcadas como “não visitar”
-            aparecem com um X, sem o motivo.
+            aparecem em vermelho, sem o motivo.
           </li>
         </Lista>
       </Secao>

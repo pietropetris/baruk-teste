@@ -15,9 +15,10 @@ import {
 } from "../actions";
 import { enfileirar, semConexao } from "@/lib/territorios/offline";
 import { MapaCampo } from "./mapa-campo";
+import { ehMarcavel, ehPredioComUnidades, PainelPredio } from "./painel-predio";
 
 // O capitão vê só a parte compartilhada pelo dirigente e marca as casas
-// (1 toque = feito, 2 = não encontrado, 3 = limpa). Migração 038.
+// (1 toque = feito (verde), 2 = não encontrado, 3 = limpa). Migração 038.
 
 export type CompartilhamentoCapitao = {
   id: string;
@@ -80,6 +81,7 @@ function Painel({ item, config }: { item: CompartilhamentoCapitao; config: Confi
   const [estados, setEstados] = useState<Record<string, EstadoCasa | null>>({});
   const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
   const [salvando, iniciar] = useTransition();
+  const [predioAberto, setPredioAberto] = useState<string | null>(null);
 
   useEffect(() => {
     let ativo = true;
@@ -98,12 +100,16 @@ function Painel({ item, config }: { item: CompartilhamentoCapitao; config: Confi
     };
   }, [item.id]);
 
-  const marcaveis = useMemo(() => (dados?.casas ?? []).filter((c) => !c.nao_visitar), [dados]);
+  const marcaveis = useMemo(() => (dados?.casas ?? []).filter((c) => ehMarcavel(c) && !c.nao_visitar), [dados]);
   const feitas = marcaveis.filter((c) => estados[c.id] === "feito").length;
   const naoEncontradas = marcaveis.filter((c) => estados[c.id] === "nao_encontrado").length;
 
   function tocar(casa: CasaCampo) {
     if (casa.nao_visitar) return;
+    if (ehPredioComUnidades(casa)) {
+      setPredioAberto(casa.id);
+      return;
+    }
     setMensagem(null);
     setEstados((e) => ({ ...e, [casa.id]: PROXIMO[e[casa.id] ?? ""] }));
   }
@@ -134,6 +140,15 @@ function Painel({ item, config }: { item: CompartilhamentoCapitao; config: Confi
   return (
     <div className="space-y-3">
       <MapaCampo config={config} territorio={dados} divisaoId={item.divisao_id} estados={estados} onTocar={tocar} />
+      {predioAberto && dados.casas.find((c) => c.id === predioAberto) && (
+        <PainelPredio
+          predio={dados.casas.find((c) => c.id === predioAberto)!}
+          casas={dados.casas}
+          estados={estados}
+          onTocar={tocar}
+          onFechar={() => setPredioAberto(null)}
+        />
+      )}
       <div className="card space-y-3 p-4">
         <p className="text-sm text-slate-700">
           <span className="font-medium">{feitas}</span> feitas · <span className="font-medium">{naoEncontradas}</span> não

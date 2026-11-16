@@ -4,7 +4,9 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
 import type { GeoJSONSource, LngLatBoundsLike, Map as MapaMapLibre } from "maplibre-gl";
 import type { FeatureCollection, MultiPolygon, Position } from "geojson";
-import { Layers, Loader2 } from "lucide-react";
+import { Building2, Layers, Loader2 } from "lucide-react";
+import { mostrarConstrucoesDoMapa } from "@/lib/territorios/camadas";
+import { interiorAEsquerda } from "@/lib/territorios/cartao";
 import type { ConfigMapa } from "@/lib/territorios/config";
 import type { CasaCampo, TerritorioCampo } from "../actions";
 
@@ -15,9 +17,11 @@ const VERDE = "#173D35";
 const DOURADO = "#D8C39A";
 const VERMELHO = "#DC2626";
 const AZUL = "#2563EB";
-const VERDE_SALAO = "#16A34A";
-const CINZA_FEITO = "#64748B";
+const VERDE_AGUA = "#14B8A6";
+const ROXO_SALAO = "#7C3AED";
+const VERDE_FEITO = "#16A34A";
 const AMBAR = "#F59E0B";
+const VERDE_PARCIAL = "#86EFAC";
 
 function caixa(poligonos: Position[][][]): LngLatBoundsLike | null {
   let [o, s, l, n] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -33,19 +37,35 @@ function caixa(poligonos: Position[][][]): LngLatBoundsLike | null {
 }
 
 function colecaoCasas(casas: CasaCampo[], estados: Record<string, CasaCampo["estado"]>, dentro: (c: CasaCampo) => boolean): FeatureCollection {
+  const unidades = new Map<string, CasaCampo[]>();
+  for (const c of casas) {
+    if (c.tipo === "unidade" && c.pai_id) unidades.set(c.pai_id, [...(unidades.get(c.pai_id) ?? []), c]);
+  }
   return {
     type: "FeatureCollection",
-    features: casas.map((c) => ({
-      type: "Feature",
-      geometry: c.contorno,
-      properties: {
-        id: c.id,
-        estado: estados[c.id] ?? "",
-        nao_visitar: c.nao_visitar,
-        tipo: c.tipo,
-        dentro: dentro(c),
-      },
-    })),
+    features: casas
+      .filter((c) => c.tipo !== "unidade" && c.tipo !== "condominio")
+      .map((c) => {
+        // Prédio com unidades: "feito" quando todas as marcáveis foram resolvidas, "parcial" no meio.
+        const filhas = (unidades.get(c.id) ?? []).filter((u) => !u.nao_visitar);
+        const resolvidas = filhas.filter((u) => estados[u.id]).length;
+        const estado =
+          filhas.length > 0 ? (resolvidas === filhas.length ? "feito" : resolvidas > 0 ? "parcial" : "") : (estados[c.id] ?? "");
+        return {
+          type: "Feature" as const,
+          geometry: c.contorno,
+          properties: { id: c.id, estado, nao_visitar: c.nao_visitar, tipo: c.tipo, dentro: dentro(c) },
+        };
+      }),
+  };
+}
+
+function colecaoCondominios(casas: CasaCampo[]): FeatureCollection {
+  return {
+    type: "FeatureCollection",
+    features: casas
+      .filter((c) => c.tipo === "condominio")
+      .map((c) => ({ type: "Feature" as const, geometry: c.contorno, properties: { id: c.id, nao_visitar: c.nao_visitar } })),
   };
 }
 
@@ -68,6 +88,7 @@ export function MapaCampo({
   const [pronto, setPronto] = useState(false);
   const [falha, setFalha] = useState(false);
   const [satelite, setSatelite] = useState(false);
+  const [construcoes, setConstrucoes] = useState(true);
   const tocarRef = useRef(onTocar);
   const casasRef = useRef(territorio.casas);
   const escopoRef = useRef(divisaoId);
@@ -122,7 +143,14 @@ export function MapaCampo({
           id: "divisoes-borda",
           type: "line",
           source: "divisoes",
-          paint: { "line-color": VERDE, "line-width": ["case", ["get", "ativa"], 3, 1.5], "line-dasharray": [4, 2] },
+          paint: { "line-color": VERDE, "line-width": ["case", ["get", "ativa"], 3, 1.5], "line-offset": -1, "line-dasharray": [4, 2] },
+        });
+        m.addSource("condominios", { type: "geojson", data: vazio });
+        m.addLayer({
+          id: "condominios-borda",
+          type: "line",
+          source: "condominios",
+          paint: { "line-color": ["case", ["get", "nao_visitar"], VERMELHO, VERDE_AGUA], "line-width": 2 },
         });
         m.addSource("casas", { type: "geojson", data: vazio });
         m.addLayer({
@@ -135,13 +163,15 @@ export function MapaCampo({
               ["get", "nao_visitar"],
               VERMELHO,
               ["==", ["get", "estado"], "feito"],
-              CINZA_FEITO,
+              VERDE_FEITO,
               ["==", ["get", "estado"], "nao_encontrado"],
               AMBAR,
+              ["==", ["get", "estado"], "parcial"],
+              VERDE_PARCIAL,
               ["==", ["get", "tipo"], "moradia_irmao"],
               AZUL,
               ["==", ["get", "tipo"], "salao"],
-              VERDE_SALAO,
+              ROXO_SALAO,
               DOURADO,
             ],
             "fill-opacity": ["case", ["get", "dentro"], 0.75, 0.2],
@@ -151,7 +181,10 @@ export function MapaCampo({
           id: "casas-borda",
           type: "line",
           source: "casas",
-          paint: { "line-color": ["case", ["get", "nao_visitar"], VERMELHO, VERDE], "line-width": 1 },
+          paint: {
+            "line-color": ["case", ["get", "nao_visitar"], VERMELHO, ["==", ["get", "tipo"], "predio"], AZUL, VERDE],
+            "line-width": ["case", ["==", ["get", "tipo"], "predio"], 2.5, 1],
+          },
         });
         m.on("click", "casas-fundo", (e) => {
           const id = e.features?.[0]?.properties?.id as string | undefined;
@@ -186,7 +219,7 @@ export function MapaCampo({
       type: "FeatureCollection",
       features: territorio.divisoes.map((d) => ({
         type: "Feature",
-        geometry: d.contorno,
+        geometry: interiorAEsquerda(d.contorno),
         properties: { id: d.id, ativa: divisaoId === null || d.id === divisaoId },
       })),
     });
@@ -201,6 +234,7 @@ export function MapaCampo({
     (m.getSource("casas") as GeoJSONSource).setData(
       colecaoCasas(territorio.casas, estados, (c) => divisaoId === null || c.divisao_id === divisaoId),
     );
+    (m.getSource("condominios") as GeoJSONSource).setData(colecaoCondominios(territorio.casas));
   }, [pronto, territorio.casas, estados, divisaoId]);
 
   useEffect(() => {
@@ -210,6 +244,11 @@ export function MapaCampo({
     m.setPaintProperty("limite-borda", "line-color", satelite ? "#FFFFFF" : VERDE);
     m.setPaintProperty("divisoes-borda", "line-color", satelite ? DOURADO : VERDE);
   }, [pronto, satelite, sateliteUrl]);
+
+  useEffect(() => {
+    const m = mapa.current;
+    if (pronto && m) mostrarConstrucoesDoMapa(m, construcoes);
+  }, [pronto, construcoes]);
 
   return (
     <div className="relative h-[55vh] min-h-72 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
@@ -224,15 +263,28 @@ export function MapaCampo({
           Não foi possível abrir o mapa. Confira a internet.
         </div>
       )}
-      {config.satelite && pronto && (
-        <button
-          type="button"
-          onClick={() => setSatelite((s) => !s)}
-          className="absolute top-2 left-2 z-10 flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow"
-        >
-          <Layers className="size-4" />
-          {satelite ? "Mapa" : "Satélite"}
-        </button>
+      {pronto && (
+        <div className="absolute top-2 left-2 z-10 flex gap-2">
+          {config.satelite && (
+            <button
+              type="button"
+              onClick={() => setSatelite((s) => !s)}
+              className="flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow"
+            >
+              <Layers className="size-4" />
+              {satelite ? "Mapa" : "Satélite"}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setConstrucoes((c) => !c)}
+            aria-pressed={construcoes}
+            className="flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow"
+          >
+            <Building2 className="size-4" />
+            {construcoes ? "Ocultar prédios do mapa" : "Exibir prédios do mapa"}
+          </button>
+        </div>
       )}
     </div>
   );

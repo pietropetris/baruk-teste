@@ -89,6 +89,11 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   "Não visitar" só muda por SS, servo de territórios e SGs
   (`pode_marcar_nao_visitar`).
 - `territorio_imoveis.tipo` (migração 032): `casa`, `moradia_irmao` ou `salao`; `salvar_imovel` recebe `tipo_imovel` (nulo mantém).
+- Prédios e condomínios (migração 041): `territorio_imoveis.tipo` ganha `predio`, `condominio` e `unidade`;
+  colunas `predio_id` (unidade → prédio, cascade), `condominio_id` (casa/prédio → condomínio, set null, calculado
+  pelo ponto interno) e `marcavel` (falso no condomínio e no prédio que tem unidades). Migração 042: `nome` (prédio/condomínio, até 60), `bloco` e `andar` (0 = térreo) das unidades. Unidade copia o contorno
+  do prédio e só se cria/edita por `salvar_unidades`; unidade com registro de trabalho não se exclui.
+  "Não visitar" no prédio/condomínio propaga para o que há dentro (e desmarcar também desmarca).
 - `territorio_designacoes` (migração 033): unidade (território + quadra opcional)
   de cada saída e semana. `territorio_trabalhos` (+ `territorio_trabalho_casas`):
   o que o dirigente trabalhou (território/quadra, concluída, diferente do

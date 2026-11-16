@@ -12,6 +12,7 @@ import { BaixarOffline } from "./offline";
 import { BotaoCartao } from "./botao-cartao";
 import { Compartilhar } from "./compartilhar";
 import { MapaCampo } from "./mapa-campo";
+import { ehMarcavel, ehPredioComUnidades, PainelPredio } from "./painel-predio";
 
 // O dirigente vê o território designado à saída, marca as casas (feito /
 // não encontrado) tocando nelas e registra. Se trabalhou outro território ou
@@ -128,6 +129,7 @@ function Painel({
   const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
   const [salvando, iniciar] = useTransition();
   const [semInternet, setSemInternet] = useState<string | null>(null);
+  const [predioAberto, setPredioAberto] = useState<string | null>(null);
 
   // Casas do território escolhido (e o que já foi marcado nesta saída).
   useEffect(() => {
@@ -167,7 +169,7 @@ function Painel({
   const rotulo = opcao?.tipo === "rural" ? "Parte" : "Quadra";
 
   const marcaveis = useMemo(
-    () => (dados?.casas ?? []).filter((c) => !c.nao_visitar && (divisaoId === null || c.divisao_id === divisaoId)),
+    () => (dados?.casas ?? []).filter((c) => ehMarcavel(c) && !c.nao_visitar && (divisaoId === null || c.divisao_id === divisaoId)),
     [dados, divisaoId],
   );
   const feitas = marcaveis.filter((c) => estados[c.id] === "feito").length;
@@ -176,6 +178,10 @@ function Painel({
 
   function tocar(casa: CasaCampo) {
     if (casa.nao_visitar || !(divisaoId === null || casa.divisao_id === divisaoId)) return;
+    if (ehPredioComUnidades(casa)) {
+      setPredioAberto(casa.id);
+      return;
+    }
     setMensagem(null);
     const proximo = PROXIMO[estados[casa.id] ?? ""];
     const novos = { ...estados, [casa.id]: proximo };
@@ -197,6 +203,7 @@ function Painel({
     setTerritorioId(id);
     setDivisaoId(null);
     setEstados({});
+    setPredioAberto(null);
   }
 
   function voltarAoDesignado() {
@@ -301,6 +308,15 @@ function Painel({
       {dados && (
         <MapaCampo config={config} territorio={dados} divisaoId={divisaoId} estados={estados} onTocar={tocar} />
       )}
+      {dados && predioAberto && dados.casas.find((c) => c.id === predioAberto) && (
+        <PainelPredio
+          predio={dados.casas.find((c) => c.id === predioAberto)!}
+          casas={dados.casas}
+          estados={estados}
+          onTocar={tocar}
+          onFechar={() => setPredioAberto(null)}
+        />
+      )}
       {carregando && (
         <p className="flex items-center gap-2 text-sm text-slate-500">
           <Loader2 className="size-4 animate-spin" /> Carregando o território…
@@ -335,7 +351,7 @@ function Painel({
             encontradas · <span className="font-medium">{restantes}</span> sem marcar
           </p>
           <p className="text-xs text-slate-500">
-            Toque numa casa para marcar: 1 toque = feito (cinza), 2 = não encontrado (âmbar), 3 = limpa. Casas vermelhas
+            Toque numa casa para marcar (num prédio, abra-o e toque nas unidades): 1 toque = feito (verde), 2 = não encontrado (âmbar), 3 = limpa. Casas vermelhas
             são “não visitar”.
           </p>
           <div className="flex flex-wrap gap-2">

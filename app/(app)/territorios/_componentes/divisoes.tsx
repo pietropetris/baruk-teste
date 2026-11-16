@@ -198,6 +198,10 @@ export function FormDivisao({
       <label className="block space-y-1 text-sm">
         <span className="label">Observações</span>
         <textarea name="observacoes" rows={2} maxLength={1000} defaultValue={divisao?.observacoes ?? ""} className="input" />
+        <span className="block text-xs text-amber-700">
+          Não inclua informações pessoais de moradores (nomes, telefones, situação das pessoas): escreva só referências do
+          lugar, como ruas, pontos de referência e acessos.
+        </span>
       </label>
 
       <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">

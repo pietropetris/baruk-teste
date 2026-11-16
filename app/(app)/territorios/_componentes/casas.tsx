@@ -1,15 +1,17 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useRef, useState, useTransition } from "react";
 import type { Polygon } from "geojson";
 import { Ban, Download, House, Loader2, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { buscarOsm, buscarVida, type Candidata, type FontesCasas } from "@/lib/territorios/importar";
 import type { Territorio } from "@/lib/territorios/tipos";
+import { EditorPredio, type ItemUnidade } from "./editor-predio";
 import {
   definirNaoVisitar,
   excluirImoveis,
   importarLote,
   salvarImovel,
+  salvarUnidades,
   terminarImportacao,
   type Imovel,
   type ImovelState,
@@ -24,9 +26,19 @@ export const ROTULO_TIPO: Record<Imovel["tipo"], string> = {
   casa: "Casa",
   moradia_irmao: "Moradia de irmão",
   salao: "Salão do Reino",
+  predio: "Prédio",
+  condominio: "Condomínio",
+  unidade: "Unidade",
 };
 
-export const COR_TIPO = { moradia_irmao: "#2563EB", salao: "#16A34A" } as const;
+/** Tipos que se escolhem no formulário (a unidade nasce dentro do prédio). */
+const TIPOS_ESCOLHA: Imovel["tipo"][] = ["casa", "predio", "condominio", "moradia_irmao", "salao"];
+
+/** Como se desenha o imóvel: retângulo, retângulo inclinado ou polígono (formas complexas). */
+export type TipoDesenhoCasa = "rectangle" | "angled-rectangle" | "polygon";
+
+// Azul cheio = casa de irmão; roxo = Salão do Reino; prédio = borda azul e condomínio = borda verde-água, ambos com o interior normal.
+export const COR_TIPO = { moradia_irmao: "#2563EB", salao: "#7C3AED", predio: "#2563EB", condominio: "#14B8A6" } as const;
 
 export const ROTULO_ORIGEM: Record<Imovel["origem"], string> = {
   manual: "Desenhada à mão",
@@ -52,9 +64,14 @@ export function ResumoCasas({
   onImportar: () => void;
   somenteLeitura?: boolean;
 }) {
-  const naoVisitar = imoveis.filter((i) => i.nao_visitar).length;
-  const moradias = imoveis.filter((i) => i.tipo === "moradia_irmao").length;
-  const saloes = imoveis.filter((i) => i.tipo === "salao").length;
+  // Unidades e condomínios não contam como casas (o prédio conta como uma).
+  const casas = imoveis.filter((i) => i.tipo !== "unidade" && i.tipo !== "condominio");
+  const naoVisitar = casas.filter((i) => i.nao_visitar).length;
+  const moradias = casas.filter((i) => i.tipo === "moradia_irmao").length;
+  const saloes = casas.filter((i) => i.tipo === "salao").length;
+  const predios = casas.filter((i) => i.tipo === "predio").length;
+  const unidades = imoveis.filter((i) => i.tipo === "unidade").length;
+  const condominios = imoveis.filter((i) => i.tipo === "condominio").length;
   return (
     <div className="space-y-2 border-t border-slate-100 pt-3">
       <p className="flex items-center gap-2 text-sm text-slate-700">
@@ -63,11 +80,18 @@ export function ResumoCasas({
           <span className="text-slate-500">Carregando as casas…</span>
         ) : (
           <span>
-            {imoveis.length} {imoveis.length === 1 ? "casa" : "casas"}
+            {casas.length} {casas.length === 1 ? "casa" : "casas"}
             {naoVisitar > 0 && <span className="text-red-600"> · {naoVisitar} não visitar</span>}
           </span>
         )}
       </p>
+      {(predios > 0 || condominios > 0) && (
+        <p className="text-xs text-slate-600">
+          {predios > 0 && `${predios} ${predios === 1 ? "prédio" : "prédios"} (${unidades} ${unidades === 1 ? "unidade" : "unidades"})`}
+          {predios > 0 && condominios > 0 && " · "}
+          {condominios > 0 && `${condominios} ${condominios === 1 ? "condomínio" : "condomínios"}`}
+        </p>
+      )}
       {(moradias > 0 || saloes > 0) && (
         <p className="flex flex-wrap gap-x-3 text-xs text-slate-600">
           {moradias > 0 && (
@@ -93,7 +117,7 @@ export function ResumoCasas({
           <Download className="size-4" /> Importar
         </button>
       </div>
-      {imoveis.length > 0 && <p className="text-xs text-slate-500">Toque numa casa no mapa para {somenteLeitura ? "ver" : "editar"}.</p>}
+      {casas.length > 0 && <p className="text-xs text-slate-500">Toque numa casa no mapa para {somenteLeitura ? "ver" : "editar"}.</p>}
     </div>
   );
 }
@@ -169,24 +193,38 @@ export function FormCasa({
   onCancelar,
   onSalvo,
   onExcluida,
+  unidades,
 }: {
   territorio: string;
   casa: Imovel | null;
+  /** Unidades dos prédios do território (migração 041). */
+  unidades: Imovel[];
   contorno: Polygon | null;
   desenhando: boolean;
   /** Só SS, servo de territórios e SGs criam ou alteram "não visitar" (migração 031). */
   podeNaoVisitar: boolean;
   /** Nome da quadra ou parte da casa, se houver. */
   divisao: string | null;
-  tipoDesenho: "rectangle" | "angled-rectangle";
-  onTipoDesenho: (t: "rectangle" | "angled-rectangle") => void;
+  tipoDesenho: TipoDesenhoCasa;
+  onTipoDesenho: (t: TipoDesenhoCasa) => void;
   onCancelar: () => void;
   onSalvo: () => void;
   onExcluida: () => void;
 }) {
+  const [tipo, setTipo] = useState<Imovel["tipo"]>(casa?.tipo ?? "casa");
+  const unidadesRef = useRef<{ itens: ItemUnidade[]; problema: string | null }>({ itens: [], problema: null });
   const [estado, acao, salvando] = useActionState(async (anterior: ImovelState, dados: FormData) => {
+    const { itens, problema } = unidadesRef.current;
+    const ehPredio = dados.get("tipo") === "predio";
+    if (ehPredio && problema) return { status: "erro", mensagem: problema } as ImovelState;
     const r = await salvarImovel(anterior, dados);
-    if (r.status === "sucesso") onSalvo();
+    if (r.status !== "sucesso") return r;
+    // Prédio: as unidades vão junto, sem precisar abrir o prédio de novo.
+    if (ehPredio && r.id && (itens.length > 0 || unidades.some((u) => u.pai_id === r.id))) {
+      const u = await salvarUnidades(r.id, itens);
+      if (u.erro) return { status: "erro", mensagem: `Prédio salvo, mas as unidades não: ${u.erro}` } as ImovelState;
+    }
+    onSalvo();
     return r;
   }, { status: "idle" } as ImovelState);
   const [excluindo, iniciar] = useTransition();
@@ -220,6 +258,7 @@ export function FormCasa({
               [
                 ["rectangle", "Retângulo"],
                 ["angled-rectangle", "Inclinado"],
+                ["polygon", "Polígono"],
               ] as const
             ).map(([valor, rotulo]) => (
               <button
@@ -239,21 +278,32 @@ export function FormCasa({
               ? "Casa desenhada. Para refazer, desenhe de novo no mapa."
               : tipoDesenho === "rectangle"
                 ? "Toque num canto da casa e depois no canto oposto."
-                : "Toque em dois cantos da frente da casa e depois no fundo dela."}
+                : tipoDesenho === "polygon"
+  ? "Para formas complexas: toque nos cantos, um por um, e feche tocando de novo no primeiro ponto."
+  : "Toque em dois cantos da frente da casa e depois no fundo dela."}
           </p>
         </div>
       )}
 
       <label className="block space-y-1 text-sm">
         <span className="label">Tipo</span>
-        <select name="tipo" defaultValue={casa?.tipo ?? "casa"} className="input">
-          {(Object.keys(ROTULO_TIPO) as Imovel["tipo"][]).map((t) => (
+        <select name="tipo" value={tipo} onChange={(e) => setTipo(e.target.value as Imovel["tipo"])} className="input">
+          {TIPOS_ESCOLHA.map((t) => (
             <option key={t} value={t}>
               {ROTULO_TIPO[t]}
             </option>
           ))}
         </select>
       </label>
+      {tipo === "condominio" && (
+        <p className="-mt-2 text-xs text-slate-500">Condomínio: só o contorno; as casas dentro dele ficam ligadas a ele sozinhas.</p>
+      )}
+      {(tipo === "predio" || tipo === "condominio") && (
+        <label className="block space-y-1 text-sm">
+          <span className="label">{tipo === "predio" ? "Nome do prédio (opcional)" : "Nome do condomínio (opcional)"}</span>
+          <input name="nome" maxLength={60} defaultValue={casa?.nome ?? ""} placeholder="Ex.: Residencial das Flores" className="input" />
+        </label>
+      )}
       <label className="block space-y-1 text-sm">
         <span className="label">Número (opcional)</span>
         <input name="numero" maxLength={30} defaultValue={casa?.numero ?? ""} className="input" />
@@ -275,6 +325,14 @@ export function FormCasa({
         </p>
       )}
 
+      {tipo === "predio" && (
+        <EditorPredio
+          unidades={unidades.filter((u) => u.pai_id === casa?.id)}
+          aoMudar={(itens, problema) => {
+            unidadesRef.current = { itens, problema };
+          }}
+        />
+      )}
       {(estado.status === "erro" || erro) && <p className="text-sm text-red-600">{erro ?? estado.mensagem}</p>}
 
       <div className="flex gap-2">

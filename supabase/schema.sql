@@ -3224,42 +3224,6 @@ revoke execute on function public.pode_editar_territorio(uuid) from public, anon
 
 -- Contorno de uma casa a partir do GeoJSON (Polygon ou MultiPolygon de uma
 -- parte só); null se inválido.
-create or replace function public.contorno_imovel(contorno_geojson jsonb)
-returns extensions.geometry
-language plpgsql
-immutable
-set search_path = ''
-as $$
-declare
-  g extensions.geometry;
-begin
-  if coalesce(contorno_geojson ->> 'type', '') not in ('Polygon', 'MultiPolygon')
-     or length(contorno_geojson::text) > 20000 then
-    return null;
-  end if;
-  begin
-    g := extensions.st_setsrid(extensions.st_geomfromgeojson(contorno_geojson::text), 4326);
-  exception when others then
-    return null;
-  end;
-  g := extensions.st_force2d(extensions.st_collectionextract(extensions.st_makevalid(g), 3));
-  if extensions.st_isempty(g) or extensions.st_numgeometries(g) <> 1 then
-    return null;
-  end if;
-  g := extensions.st_geometryn(g, 1);
-  if extensions.st_npoints(g) > 500
-     or extensions.st_xmin(g) < -180 or extensions.st_xmax(g) > 180
-     or extensions.st_ymin(g) < -90 or extensions.st_ymax(g) > 90 then
-    return null;
-  end if;
-  -- De 2 m² a 20.000 m² (galpões grandes cabem; erro de desenho não).
-  if extensions.st_area(g::extensions.geography) not between 2 and 20000 then
-    return null;
-  end if;
-  return g;
-end;
-$$;
-
 revoke execute on function public.contorno_imovel(jsonb) from public, anon, authenticated;
 
 -- Casas de um território (GeoJSON), para o mapa.
@@ -3310,7 +3274,7 @@ begin
       fora := fora + 1;
     elsif exists (
       select 1 from public.territorio_imoveis i
-      where i.territorio_id = territorio
+      where i.territorio_id = territorio and i.tipo <> 'condominio'
         and extensions.st_intersects(i.contorno, g)
         and extensions.st_area(extensions.st_intersection(i.contorno, g))
             > 0.5 * least(extensions.st_area(i.contorno), extensions.st_area(g))
@@ -3322,6 +3286,10 @@ begin
       inseridos := inseridos + 1;
     end if;
   end loop;
+
+  if inseridos > 0 then
+    perform public.reatribuir_condominios(territorio);
+  end if;
 
   return jsonb_build_object('inseridos', inseridos, 'repetidos', repetidos, 'fora', fora, 'invalidos', invalidos);
 end;
@@ -3761,7 +3729,8 @@ create function public.salvar_imovel(
   numero_imovel text,
   observacoes_imovel text,
   nao_visitar_imovel boolean,
-  tipo_imovel text default null
+  tipo_imovel text default null,
+  nome_imovel text default null
 )
 returns uuid
 language plpgsql
@@ -3772,6 +3741,7 @@ declare
   g extensions.geometry;
   salvo uuid;
   atual boolean;
+  tipo_atual text;
   congregacao integer := public.minha_congregacao_id();
 begin
   if not public.pode_editar_territorio(territorio) then
@@ -3783,14 +3753,17 @@ begin
   if length(coalesce(observacoes_imovel, '')) > 1000 then
     raise exception 'As observações podem ter até 1000 caracteres.';
   end if;
-  if tipo_imovel is not null and tipo_imovel not in ('casa', 'moradia_irmao', 'salao') then
+  if length(coalesce(nome_imovel, '')) > 60 then
+    raise exception 'O nome pode ter até 60 caracteres.';
+  end if;
+  if tipo_imovel is not null and tipo_imovel not in ('casa', 'moradia_irmao', 'salao', 'predio', 'condominio') then
     raise exception 'Tipo de imóvel inválido.';
   end if;
 
   if contorno_geojson is not null then
-    g := public.contorno_imovel(contorno_geojson);
+    g := public.contorno_imovel(contorno_geojson, case when coalesce(tipo_imovel, (select x.tipo from public.territorio_imoveis x where x.id = imovel)) = 'condominio' then 2000000 else 20000 end);
     if g is null then
-      raise exception 'O desenho da casa é inválido (de 2 m² a 20.000 m²).';
+      raise exception 'O desenho é inválido (de 2 m² a 20.000 m²; condomínio, até 2 km²).';
     end if;
     if not exists (
       select 1 from public.territorios t
@@ -3812,17 +3785,27 @@ begin
       raise exception 'Este território já tem casas demais.';
     end if;
     insert into public.territorio_imoveis
-      (territorio_id, contorno, origem, numero, observacoes, nao_visitar, tipo, atualizado_por)
+      (territorio_id, contorno, origem, numero, observacoes, nao_visitar, tipo, nome, atualizado_por)
     values
       (territorio, g, 'manual', nullif(btrim(numero_imovel), ''), nullif(btrim(observacoes_imovel), ''),
-       coalesce(nao_visitar_imovel, false), coalesce(tipo_imovel, 'casa'), auth.uid())
+       coalesce(nao_visitar_imovel, false), coalesce(tipo_imovel, 'casa'), nullif(btrim(coalesce(nome_imovel, '')), ''), auth.uid())
     returning id into salvo;
   else
-    select i.nao_visitar into atual
+    select i.nao_visitar, i.tipo into atual, tipo_atual
     from public.territorio_imoveis i
     where i.id = imovel and i.territorio_id = territorio;
     if atual is null then
       raise exception 'Casa não encontrada.';
+    end if;
+    if tipo_atual = 'unidade' then
+      raise exception 'Edite as unidades pelo prédio.';
+    end if;
+    if tipo_imovel = 'condominio' and exists (select 1 from public.territorio_imoveis y where y.id = imovel and y.condominio_id is not null) then
+      raise exception 'Esta casa está dentro de um condomínio; um condomínio não pode ficar dentro de outro.';
+    end if;
+    if tipo_imovel is not null and tipo_imovel <> tipo_atual and tipo_atual = 'predio'
+       and exists (select 1 from public.territorio_imoveis u where u.predio_id = imovel) then
+      raise exception 'Remova as unidades antes de mudar o tipo do prédio.';
     end if;
     if nao_visitar_imovel is not null and nao_visitar_imovel <> atual
        and not public.pode_marcar_nao_visitar(congregacao) then
@@ -3839,17 +3822,19 @@ begin
         observacoes = nullif(btrim(observacoes_imovel), ''),
         nao_visitar = coalesce(nao_visitar_imovel, atual),
         tipo = coalesce(tipo_imovel, tipo),
+        nome = case when nome_imovel is null then nome else nullif(btrim(nome_imovel), '') end,
         atualizado_em = now(),
         atualizado_por = auth.uid()
     where id = imovel and territorio_id = territorio
     returning id into salvo;
   end if;
+  perform public.reatribuir_condominios(territorio);
   return salvo;
 end;
 $$;
 
-revoke execute on function public.salvar_imovel(uuid, uuid, jsonb, text, text, boolean, text) from public, anon;
-grant execute on function public.salvar_imovel(uuid, uuid, jsonb, text, text, boolean, text) to authenticated;
+revoke execute on function public.salvar_imovel(uuid, uuid, jsonb, text, text, boolean, text, text) from public, anon;
+grant execute on function public.salvar_imovel(uuid, uuid, jsonb, text, text, boolean, text, text) to authenticated;
 
 -- =====================================================================
 -- 033: Designação de território por saída de campo, e o que foi trabalhado
@@ -4566,9 +4551,10 @@ begin
     if not exists (
       select 1 from public.territorio_imoveis i
       where i.id = (item ->> 'imovel')::uuid and i.territorio_id = territorio_trabalhado
+        and i.marcavel
         and (divisao_trabalhada is null or i.divisao_id = divisao_trabalhada)
     ) then
-      raise exception 'Uma das casas não pertence ao território ou à quadra escolhida.';
+      raise exception 'Uma das casas não pertence ao território ou à quadra escolhida (em prédio, marque as unidades; em condomínio, as casas).';
     end if;
     if exists (
       select 1 from public.territorio_imoveis i
@@ -5070,7 +5056,7 @@ revoke execute on function public.territorios_mapa() from public, anon;
 grant execute on function public.territorios_mapa() to authenticated;
 
 -- Casas (a 032; leitura para quem vê, observações só para quem cuida).
-create or replace function public.imoveis_do_territorio(territorio uuid)
+create function public.imoveis_do_territorio(territorio uuid)
 returns table (
   id uuid,
   contorno jsonb,
@@ -5079,7 +5065,12 @@ returns table (
   observacoes text,
   nao_visitar boolean,
   divisao_id uuid,
-  tipo text
+  tipo text,
+  pai_id uuid,
+  marcavel boolean,
+  nome text,
+  bloco text,
+  andar integer
 )
 language plpgsql
 stable
@@ -5093,7 +5084,8 @@ begin
   return query
   select i.id, extensions.st_asgeojson(i.contorno, 7)::jsonb, i.origem, i.numero,
          case when public.cuida_territorios_da(public.minha_congregacao_id()) then i.observacoes end,
-         i.nao_visitar, i.divisao_id, i.tipo
+         i.nao_visitar, i.divisao_id, i.tipo, coalesce(i.predio_id, i.condominio_id), i.marcavel,
+         i.nome, i.bloco, i.andar::integer
   from public.territorio_imoveis i
   where i.territorio_id = territorio
   order by i.criado_em, i.id;
@@ -5126,7 +5118,7 @@ begin
   return query
   select d.id, d.nome, d.ordem, extensions.st_asgeojson(d.contorno, 7)::jsonb,
          case when public.cuida_territorios_da(public.minha_congregacao_id()) then d.observacoes end,
-         (select count(*)::integer from public.territorio_imoveis i where i.divisao_id = d.id),
+         (select count(*)::integer from public.territorio_imoveis i where i.divisao_id = d.id and i.tipo not in ('unidade', 'condominio')),
          extensions.st_area(d.contorno::extensions.geography)
   from public.territorio_divisoes d
   where d.territorio_id = territorio
@@ -5155,7 +5147,7 @@ begin
   select i.territorio_id, count(*)::integer, count(*) filter (where i.nao_visitar)::integer
   from public.territorio_imoveis i
   join public.territorios t on t.id = i.territorio_id
-  where t.congregacao_id = congregacao
+  where t.congregacao_id = congregacao and i.tipo not in ('unidade', 'condominio')
   group by i.territorio_id;
 end;
 $$;
@@ -5832,7 +5824,7 @@ begin
       select 1 from unnest(casas) as x(id)
       where not exists (
         select 1 from public.territorio_imoveis i
-        where i.id = x.id and i.territorio_id = des.territorio_id and not i.nao_visitar
+        where i.id = x.id and i.territorio_id = des.territorio_id and not i.nao_visitar and i.marcavel
           and (des.divisao_id is null or i.divisao_id = des.divisao_id)
       )
     ) then
@@ -5876,7 +5868,7 @@ begin
   return query
   select s.id, s.capitao_id, p.nome, v.nome,
          case when s.divisao_id is not null
-              then (select count(*)::integer from public.territorio_imoveis i where i.divisao_id = s.divisao_id and not i.nao_visitar)
+              then (select count(*)::integer from public.territorio_imoveis i where i.divisao_id = s.divisao_id and not i.nao_visitar and i.marcavel)
               else cardinality(s.imoveis) end,
          (select count(*)::integer from public.territorio_compartilhamento_casas k where k.compartilhamento_id = s.id)
   from public.territorio_compartilhamentos s
@@ -5949,7 +5941,7 @@ begin
   select s.id, s.saida_id, s.semana, sc.dia_semana, sc.horario, t.id, t.numero, t.nome, s.divisao_id, v.nome,
          (select pd.nome from public.pessoas pd where pd.id = public.dirigente_efetivo(s.saida_id, s.semana)),
          case when s.divisao_id is not null
-              then (select count(*)::integer from public.territorio_imoveis i where i.divisao_id = s.divisao_id and not i.nao_visitar)
+              then (select count(*)::integer from public.territorio_imoveis i where i.divisao_id = s.divisao_id and not i.nao_visitar and i.marcavel)
               else cardinality(s.imoveis) end,
          (select count(*)::integer from public.territorio_compartilhamento_casas k where k.compartilhamento_id = s.id)
   from public.territorio_compartilhamentos s
@@ -6004,7 +5996,7 @@ begin
         'id', i.id, 'contorno', extensions.st_asgeojson(i.contorno, 7)::jsonb, 'numero', i.numero,
         'observacoes', null,
         'nao_visitar', i.nao_visitar, 'tipo', i.tipo,
-        'divisao_id', i.divisao_id,
+        'divisao_id', i.divisao_id, 'pai_id', coalesce(i.predio_id, i.condominio_id), 'nome', i.nome, 'bloco', i.bloco, 'andar', i.andar, 'marcavel', i.marcavel,
         'estado', coalesce(k.estado, (
           select w2.estado from public.territorio_trabalhos w
           join public.territorio_trabalho_casas w2 on w2.trabalho_id = w.id
@@ -6052,6 +6044,9 @@ begin
     end if;
     if not public.casa_do_compartilhamento(comp, (item ->> 'imovel')::uuid) then
       raise exception 'Uma das casas não faz parte do que foi compartilhado com você.';
+    end if;
+    if not exists (select 1 from public.territorio_imoveis i where i.id = (item ->> 'imovel')::uuid and i.marcavel) then
+      raise exception 'Em prédio, marque as unidades; em condomínio, as casas.';
     end if;
     if exists (select 1 from public.territorio_imoveis i where i.id = (item ->> 'imovel')::uuid and i.nao_visitar) then
       raise exception 'Casa marcada "não visitar" não entra no registro.';
@@ -6102,7 +6097,7 @@ begin
         'id', i.id, 'contorno', extensions.st_asgeojson(i.contorno, 7)::jsonb, 'numero', i.numero,
         'observacoes', case when public.cuida_territorios_da(c) then i.observacoes end,
         'nao_visitar', i.nao_visitar, 'tipo', i.tipo,
-        'divisao_id', i.divisao_id,
+        'divisao_id', i.divisao_id, 'pai_id', coalesce(i.predio_id, i.condominio_id), 'nome', i.nome, 'bloco', i.bloco, 'andar', i.andar, 'marcavel', i.marcavel,
         'estado', coalesce(k.estado, (
           select cc.estado
           from public.territorio_compartilhamento_casas cc
@@ -6787,6 +6782,393 @@ $$;
 
 revoke execute on function public.meu_territorio_campo() from public, anon;
 grant execute on function public.meu_territorio_campo() to authenticated;
+
+-- =====================================================================
+-- 041: Prédios (unidades) e condomínios horizontais nos territórios
+--   * Prédio (tipo 'predio'): um retângulo no mapa, com unidades (apartamentos)
+--     dentro. As unidades são linhas de territorio_imoveis (tipo 'unidade',
+--     predio_id), com o mesmo contorno do prédio; o registro do trabalho, o
+--     "não visitar", os capitães e a fila offline continuam usando imovel_id.
+--     Quem é marcado em campo são as unidades; o prédio com unidades não é
+--     marcável (marcavel = false). Prédio sem unidades funciona como uma casa.
+--   * Condomínio horizontal (tipo 'condominio'): só o perímetro; as casas dentro
+--     dele ficam ligadas por condominio_id (calculado pelo ponto interno da casa,
+--     como a quadra). O condomínio nunca é marcado nem contado como casa.
+--     "Não visitar" no prédio ou no condomínio vale para tudo o que há dentro.
+--   * Unidades por salvar_unidades (lista completa; o gerador de rótulos fica
+--     no app). Sem observações nem nomes de moradores, como nas casas (040).
+--   * Unidade que já tem registro de trabalho não pode ser excluída (nem pelo prédio).
+--   * Cobertura do território continua vindo só de territorio_trabalhos.concluida.
+--   * imoveis_do_territorio e salvar_imovel mudam de assinatura/regras;
+--     territorio_para_campo e compartilhamento_para_capitao devolvem pai_id e
+--     marcavel; as contagens de casas ignoram unidades e condomínios.
+-- =====================================================================
+
+alter table public.territorio_imoveis
+  add column if not exists predio_id uuid references public.territorio_imoveis (id) on delete cascade,
+  add column if not exists condominio_id uuid references public.territorio_imoveis (id) on delete set null,
+  add column if not exists marcavel boolean not null default true;
+
+create index if not exists territorio_imoveis_predio_idx on public.territorio_imoveis (predio_id) where predio_id is not null;
+create index if not exists territorio_imoveis_condominio_idx on public.territorio_imoveis (condominio_id) where condominio_id is not null;
+
+alter table public.territorio_imoveis drop constraint if exists territorio_imoveis_tipo_check;
+alter table public.territorio_imoveis add constraint territorio_imoveis_tipo_check
+  check (tipo in ('casa', 'moradia_irmao', 'salao', 'predio', 'condominio', 'unidade'));
+
+alter table public.territorio_imoveis drop constraint if exists territorio_imoveis_unidade_check;
+alter table public.territorio_imoveis add constraint territorio_imoveis_unidade_check
+  check ((tipo = 'unidade') = (predio_id is not null));
+
+alter table public.territorio_imoveis drop constraint if exists territorio_imoveis_condominio_check;
+alter table public.territorio_imoveis add constraint territorio_imoveis_condominio_check
+  check (condominio_id is null or tipo in ('casa', 'moradia_irmao', 'salao', 'predio'));
+
+alter table public.territorio_imoveis drop constraint if exists territorio_imoveis_marcavel_check;
+alter table public.territorio_imoveis add constraint territorio_imoveis_marcavel_check
+  check (tipo <> 'condominio' or not marcavel);
+
+-- Contorno com área máxima à escolha (condomínio é maior que uma casa).
+create or replace function public.contorno_imovel(contorno_geojson jsonb, area_maxima double precision)
+returns extensions.geometry
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  g extensions.geometry;
+begin
+  if coalesce(contorno_geojson ->> 'type', '') not in ('Polygon', 'MultiPolygon')
+     or length(contorno_geojson::text) > 20000 then
+    return null;
+  end if;
+  begin
+    g := extensions.st_setsrid(extensions.st_geomfromgeojson(contorno_geojson::text), 4326);
+  exception when others then
+    return null;
+  end;
+  g := extensions.st_force2d(extensions.st_collectionextract(extensions.st_makevalid(g), 3));
+  if extensions.st_isempty(g) or extensions.st_numgeometries(g) <> 1 then
+    return null;
+  end if;
+  g := extensions.st_geometryn(g, 1);
+  if extensions.st_npoints(g) > 500
+     or extensions.st_xmin(g) < -180 or extensions.st_xmax(g) > 180
+     or extensions.st_ymin(g) < -90 or extensions.st_ymax(g) > 90 then
+    return null;
+  end if;
+  -- De 2 m² até a área máxima (galpões grandes cabem; erro de desenho não).
+  if extensions.st_area(g::extensions.geography) not between 2 and area_maxima then
+    return null;
+  end if;
+  return g;
+end;
+$$;
+
+revoke execute on function public.contorno_imovel(jsonb, double precision) from public, anon, authenticated;
+
+-- A versão de sempre: de 2 m² a 20.000 m².
+create or replace function public.contorno_imovel(contorno_geojson jsonb)
+returns extensions.geometry
+language sql
+immutable
+set search_path = ''
+as $$
+  select public.contorno_imovel(contorno_geojson, 20000);
+$$;
+
+-- ---------------------------------------------------------------------
+-- Regras e gatilhos
+-- ---------------------------------------------------------------------
+
+-- Confere o prédio/condomínio da linha; a unidade copia o contorno do prédio.
+-- (Nome com "a_" para rodar antes do gatilho que atribui a quadra.)
+create or replace function public.validar_pai_imovel()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  pai public.territorio_imoveis%rowtype;
+begin
+  -- Condomínio nunca é marcável; prédio só enquanto não tem unidades.
+  new.marcavel := new.tipo <> 'condominio'
+    and not exists (select 1 from public.territorio_imoveis u where u.predio_id = new.id);
+  if new.predio_id is not null then
+    select * into pai from public.territorio_imoveis p where p.id = new.predio_id;
+    if not found or pai.tipo <> 'predio' or pai.territorio_id <> new.territorio_id then
+      raise exception 'Prédio inválido para esta unidade.';
+    end if;
+    new.contorno := pai.contorno;
+    new.tipo := 'unidade';
+  end if;
+  if new.condominio_id is not null then
+    select * into pai from public.territorio_imoveis p where p.id = new.condominio_id;
+    if not found or pai.tipo <> 'condominio' or pai.territorio_id <> new.territorio_id then
+      raise exception 'Condomínio inválido para esta casa.';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function public.validar_pai_imovel() from public, anon, authenticated;
+
+drop trigger if exists territorio_imoveis_a_pai on public.territorio_imoveis;
+create trigger territorio_imoveis_a_pai
+  before insert or update of predio_id, condominio_id, tipo, territorio_id on public.territorio_imoveis
+  for each row execute function public.validar_pai_imovel();
+
+-- O prédio só é marcável enquanto não tem unidades.
+create or replace function public.sincronizar_predio()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  alvo uuid;
+begin
+  for alvo in
+    select distinct x from unnest(array[
+      case when tg_op in ('UPDATE', 'DELETE') then old.predio_id end,
+      case when tg_op in ('UPDATE', 'INSERT') then new.predio_id end
+    ]) as x
+    where x is not null
+  loop
+    update public.territorio_imoveis p
+    set marcavel = not exists (select 1 from public.territorio_imoveis u where u.predio_id = p.id)
+    where p.id = alvo and p.tipo = 'predio';
+  end loop;
+  return null;
+end;
+$$;
+
+revoke execute on function public.sincronizar_predio() from public, anon, authenticated;
+
+drop trigger if exists territorio_imoveis_sincroniza_predio on public.territorio_imoveis;
+create trigger territorio_imoveis_sincroniza_predio
+  after insert or delete or update of predio_id on public.territorio_imoveis
+  for each row execute function public.sincronizar_predio();
+
+-- Unidade com registro de trabalho não se exclui (o histórico do campo fica).
+create or replace function public.bloquear_exclusao_unidade()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (select 1 from public.territorio_trabalho_casas k where k.imovel_id = old.id)
+     or exists (select 1 from public.territorio_compartilhamento_casas k where k.imovel_id = old.id) then
+    raise exception 'A unidade % já tem registro de trabalho e não pode ser excluída.', coalesce(old.numero, '');
+  end if;
+  return old;
+end;
+$$;
+
+revoke execute on function public.bloquear_exclusao_unidade() from public, anon, authenticated;
+
+drop trigger if exists territorio_imoveis_bloqueia_exclusao_unidade on public.territorio_imoveis;
+create trigger territorio_imoveis_bloqueia_exclusao_unidade
+  before delete on public.territorio_imoveis
+  for each row when (old.tipo = 'unidade')
+  execute function public.bloquear_exclusao_unidade();
+
+-- Mexeu no desenho do prédio: as unidades acompanham.
+create or replace function public.acompanhar_contorno_predio()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.territorio_imoveis u set contorno = new.contorno where u.predio_id = new.id;
+  return null;
+end;
+$$;
+
+revoke execute on function public.acompanhar_contorno_predio() from public, anon, authenticated;
+
+drop trigger if exists territorio_imoveis_contorno_predio on public.territorio_imoveis;
+create trigger territorio_imoveis_contorno_predio
+  after update of contorno on public.territorio_imoveis
+  for each row when (new.tipo = 'predio')
+  execute function public.acompanhar_contorno_predio();
+
+-- "Não visitar" no prédio ou condomínio vale para tudo o que há dentro.
+create or replace function public.propagar_nao_visitar()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.territorio_imoveis f
+  set nao_visitar = new.nao_visitar, atualizado_em = now(), atualizado_por = new.atualizado_por
+  where (f.predio_id = new.id or f.condominio_id = new.id) and f.nao_visitar is distinct from new.nao_visitar;
+  return null;
+end;
+$$;
+
+revoke execute on function public.propagar_nao_visitar() from public, anon, authenticated;
+
+drop trigger if exists territorio_imoveis_propaga_nao_visitar on public.territorio_imoveis;
+create trigger territorio_imoveis_propaga_nao_visitar
+  after update of nao_visitar on public.territorio_imoveis
+  for each row when (new.tipo in ('predio', 'condominio') and old.nao_visitar is distinct from new.nao_visitar)
+  execute function public.propagar_nao_visitar();
+
+-- Liga cada casa ao condomínio que contém o seu ponto interno (e desliga a que
+-- saiu). Casa nova num condomínio "não visitar" já nasce "não visitar".
+create or replace function public.reatribuir_condominios(territorio uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from public.territorio_imoveis c where c.territorio_id = territorio and c.tipo = 'condominio'
+  ) and not exists (
+    select 1 from public.territorio_imoveis i where i.territorio_id = territorio and i.condominio_id is not null
+  ) then
+    return;
+  end if;
+  with novo as (
+    select i.id,
+           c.id as condominio,
+           coalesce(c.nao_visitar, false) as bloqueado
+    from public.territorio_imoveis i
+    left join lateral (
+      select k.id, k.nao_visitar
+      from public.territorio_imoveis k
+      where k.territorio_id = i.territorio_id and k.tipo = 'condominio'
+        and extensions.st_intersects(k.contorno, extensions.st_pointonsurface(i.contorno))
+      order by k.criado_em, k.id
+      limit 1
+    ) c on true
+    where i.territorio_id = territorio and i.tipo in ('casa', 'moradia_irmao', 'salao', 'predio')
+  )
+  update public.territorio_imoveis i
+  set condominio_id = n.condominio,
+      nao_visitar = i.nao_visitar or (n.bloqueado and i.condominio_id is distinct from n.condominio)
+  from novo n
+  where n.id = i.id and i.condominio_id is distinct from n.condominio;
+end;
+$$;
+
+revoke execute on function public.reatribuir_condominios(uuid) from public, anon, authenticated;
+
+-- Unidades de um prédio: recebe a lista completa [{ "id": uuid|null, "numero": "101" }].
+-- Quem tem id é renomeado; sem id, é criada; a que ficou de fora é excluída
+-- (junto com o que foi registrado nela). Lista vazia tira todas as unidades.
+create or replace function public.salvar_unidades(predio uuid, unidades jsonb)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  p public.territorio_imoveis%rowtype;
+  item jsonb;
+  rotulos text[] := '{}';
+  rotulo text;
+  mantidos uuid[] := '{}';
+  id_item uuid;
+  total integer;
+begin
+  select * into p from public.territorio_imoveis x where x.id = predio;
+  if not found or p.tipo <> 'predio' then
+    raise exception 'Prédio não encontrado.';
+  end if;
+  if not public.pode_editar_territorio(p.territorio_id) then
+    raise exception 'Você não pode editar este território.' using errcode = 'insufficient_privilege';
+  end if;
+  if jsonb_typeof(coalesce(unidades, '[]'::jsonb)) <> 'array' or jsonb_array_length(coalesce(unidades, '[]'::jsonb)) > 500 then
+    raise exception 'Um prédio pode ter até 500 unidades.';
+  end if;
+
+  for item in select value from jsonb_array_elements(coalesce(unidades, '[]'::jsonb)) loop
+    rotulo := btrim(coalesce(item ->> 'numero', ''));
+    if rotulo = '' or length(rotulo) > 30 then
+      raise exception 'Cada unidade precisa de um número de até 30 caracteres.';
+    end if;
+    if length(coalesce(item ->> 'bloco', '')) > 30 or coalesce(nullif(item ->> 'andar', '')::integer, 0) not between 0 and 99 then
+      raise exception 'Bloco ou andar inválido.';
+    end if;
+    if lower(rotulo) = any (rotulos) then
+      raise exception 'A unidade "%" aparece mais de uma vez.', rotulo;
+    end if;
+    rotulos := rotulos || lower(rotulo);
+    id_item := nullif(item ->> 'id', '')::uuid;
+    if id_item is not null then
+      if not exists (select 1 from public.territorio_imoveis u where u.id = id_item and u.predio_id = predio) then
+        raise exception 'Uma das unidades não pertence a este prédio.';
+      end if;
+      if id_item = any (mantidos) then
+        raise exception 'Unidade repetida na lista.';
+      end if;
+      mantidos := mantidos || id_item;
+    end if;
+  end loop;
+
+  delete from public.territorio_imoveis u where u.predio_id = predio and not (u.id = any (mantidos));
+
+  for item in select value from jsonb_array_elements(coalesce(unidades, '[]'::jsonb)) loop
+    rotulo := btrim(item ->> 'numero');
+    id_item := nullif(item ->> 'id', '')::uuid;
+    if id_item is not null then
+      update public.territorio_imoveis u
+      set numero = rotulo,
+          bloco = nullif(btrim(coalesce(item ->> 'bloco', '')), ''),
+          andar = nullif(item ->> 'andar', '')::smallint,
+          atualizado_em = now(), atualizado_por = auth.uid()
+      where u.id = id_item;
+    else
+      insert into public.territorio_imoveis
+        (territorio_id, contorno, origem, numero, nao_visitar, tipo, predio_id, bloco, andar, atualizado_por)
+      values
+        (p.territorio_id, p.contorno, 'manual', rotulo, p.nao_visitar, 'unidade', predio,
+         nullif(btrim(coalesce(item ->> 'bloco', '')), ''), nullif(item ->> 'andar', '')::smallint, auth.uid());
+    end if;
+  end loop;
+
+  select count(*)::integer into total from public.territorio_imoveis u where u.predio_id = predio;
+  return total;
+end;
+$$;
+
+revoke execute on function public.salvar_unidades(uuid, jsonb) from public, anon;
+grant execute on function public.salvar_unidades(uuid, jsonb) to authenticated;
+
+-- =====================================================================
+-- 042: Nome do prédio/condomínio e estrutura das unidades (bloco e andar)
+--   * territorio_imoveis.nome: nome do prédio ou condomínio (até 60 caracteres;
+--     nunca dado de morador). Aparece no mapa no lugar do título genérico.
+--   * territorio_imoveis.bloco e .andar: onde a unidade fica (andar 0 = térreo),
+--     para o editor de blocos/andares/apartamentos remontar a estrutura.
+--     O rótulo (numero) continua único dentro do prédio (inclui o bloco).
+--   * salvar_unidades recebe [{ id, numero, bloco, andar }]; imoveis_do_territorio,
+--     territorio_para_campo e compartilhamento_para_capitao devolvem o nome;
+--     salvar_imovel ganha nome_imovel (nulo mantém; vazio limpa).
+-- =====================================================================
+
+alter table public.territorio_imoveis
+  add column if not exists nome text,
+  add column if not exists bloco text,
+  add column if not exists andar smallint;
+
+alter table public.territorio_imoveis drop constraint if exists territorio_imoveis_nome_check;
+alter table public.territorio_imoveis add constraint territorio_imoveis_nome_check
+  check (nome is null or length(nome) <= 60);
+alter table public.territorio_imoveis drop constraint if exists territorio_imoveis_bloco_check;
+alter table public.territorio_imoveis add constraint territorio_imoveis_bloco_check
+  check (bloco is null or length(bloco) <= 30);
+alter table public.territorio_imoveis drop constraint if exists territorio_imoveis_andar_check;
+alter table public.territorio_imoveis add constraint territorio_imoveis_andar_check
+  check (andar is null or andar between 0 and 99);
 
 -- =====================================================================
 -- Dados iniciais (exemplo)

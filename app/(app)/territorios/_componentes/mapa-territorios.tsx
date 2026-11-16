@@ -5,7 +5,10 @@ import { useActionState, useEffect, useMemo, useRef, useState, useTransition } f
 import type { Map as MapaMapLibre, GeoJSONSource, LngLatBoundsLike } from "maplibre-gl";
 import type { TerraDraw } from "terra-draw";
 import type { Feature, FeatureCollection, Polygon, Position } from "geojson";
-import { Layers, Loader2, MapPin, Pencil, Plus, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
+import { Building2, Layers, Scan, Type, Loader2, MapPin, Pencil, Plus, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
+import { criarAderencia } from "@/lib/territorios/aderencia";
+import { interiorAEsquerda } from "@/lib/territorios/cartao";
+import { mostrarConstrucoesDoMapa } from "@/lib/territorios/camadas";
 import type { ConfigMapa } from "@/lib/territorios/config";
 import type { Candidata, FontesCasas } from "@/lib/territorios/importar";
 import { compararNumero, formatarArea, type LimiteDesenhado, type Territorio } from "@/lib/territorios/tipos";
@@ -18,7 +21,8 @@ import {
   type Imovel,
   type TerritorioState,
 } from "../actions";
-import { COR_TIPO, DetalheCasa, FormCasa, PainelImportar, ResumoCasas, ROTULO_TIPO } from "./casas";
+import { COR_TIPO, DetalheCasa, type TipoDesenhoCasa, FormCasa, PainelImportar, ResumoCasas, ROTULO_TIPO } from "./casas";
+import { AjudaMapa } from "./ajuda-mapa";
 import { Historico } from "./historico";
 import { BotaoCartao } from "../../campo-territorio/_componentes/botao-cartao";
 import { FormDivisao, ResumoDivisoes } from "./divisoes";
@@ -36,7 +40,12 @@ const VERMELHO = "#DC2626";
 function colecaoCasas(imoveis: Imovel[], selecionada: string | null): FeatureCollection {
   return {
     type: "FeatureCollection",
-    features: imoveis.map((i) => ({
+    // As unidades repetem o contorno do prédio: não se desenham. Condomínios vão
+    // primeiro (ficam por baixo das casas).
+    features: [...imoveis]
+      .filter((i) => i.tipo !== "unidade")
+      .sort((a, b) => Number(b.tipo === "condominio") - Number(a.tipo === "condominio"))
+      .map((i) => ({
       type: "Feature",
       geometry: i.contorno,
       properties: {
@@ -44,7 +53,8 @@ function colecaoCasas(imoveis: Imovel[], selecionada: string | null): FeatureCol
         nao_visitar: i.nao_visitar,
         selecionada: i.id === selecionada,
         tipo: i.tipo,
-        titulo: i.tipo === "casa" ? "" : ROTULO_TIPO[i.tipo],
+        // Prédio e condomínio só mostram título se tiverem nome.
+        titulo: i.nome ?? (i.tipo === "moradia_irmao" || i.tipo === "salao" ? ROTULO_TIPO[i.tipo] : ""),
       },
     })),
   };
@@ -57,7 +67,7 @@ function colecaoDivisoes(divisoes: Divisao[], oculta: string | null): FeatureCol
       .filter((d) => d.id !== oculta)
       .map((d) => ({
         type: "Feature",
-        geometry: d.contorno,
+        geometry: interiorAEsquerda(d.contorno),
         properties: { id: d.id, nome: d.nome },
       })),
   };
@@ -79,6 +89,62 @@ function caixa(coordenadas: Position[][][]): LngLatBoundsLike | null {
         n = Math.max(n, y);
       }
   return Number.isFinite(o) ? [[o, s], [l, n]] : null;
+}
+
+function dentro(ponto: Position, anel: Position[]) {
+  let in_ = false;
+  for (let i = 0, j = anel.length - 1; i < anel.length; j = i++) {
+    const [xi, yi] = anel[i];
+    const [xj, yj] = anel[j];
+    if (yi > ponto[1] !== yj > ponto[1] && ponto[0] < ((xj - xi) * (ponto[1] - yi)) / (yj - yi) + xi) in_ = !in_;
+  }
+  return in_;
+}
+
+/** Ponto dentro da maior parte do território, o mais perto do centro (para o número). */
+function pontoCentral(limite: Territorio["limite"]): Position {
+  const anel = limite.coordinates
+    .map((p) => p[0])
+    .sort((a, b) => Math.abs(areaAnel(b)) - Math.abs(areaAnel(a)))[0];
+  const [o, s, l, n] = anel.reduce(
+    (c, [x, y]) => [Math.min(c[0], x), Math.min(c[1], y), Math.max(c[2], x), Math.max(c[3], y)],
+    [Infinity, Infinity, -Infinity, -Infinity],
+  );
+  const centro: Position = [(o + l) / 2, (s + n) / 2];
+  if (dentro(centro, anel)) return centro;
+  // Forma côncava: procura numa grade o ponto de dentro mais perto do centro.
+  let melhor: Position = anel[0];
+  let menor = Infinity;
+  for (let i = 0; i <= 20; i++)
+    for (let j = 0; j <= 20; j++) {
+      const p: Position = [o + ((l - o) * i) / 20, s + ((n - s) * j) / 20];
+      const d = (p[0] - centro[0]) ** 2 + (p[1] - centro[1]) ** 2;
+      if (d < menor && dentro(p, anel)) {
+        menor = d;
+        melhor = p;
+      }
+    }
+  return melhor;
+}
+
+function areaAnel(anel: Position[]) {
+  let a = 0;
+  for (let i = 0; i < anel.length - 1; i++) a += anel[i][0] * anel[i + 1][1] - anel[i + 1][0] * anel[i][1];
+  return a / 2;
+}
+
+/** Um ponto por território, para o número aparecer uma vez só, no centro. */
+function colecaoNumeros(territorios: Territorio[], oculto: string | null): FeatureCollection {
+  return {
+    type: "FeatureCollection",
+    features: territorios
+      .filter((t) => t.id !== oculto)
+      .map((t) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: pontoCentral(t.limite) },
+        properties: { numero: t.numero },
+      })),
+  };
 }
 
 function colecao(territorios: Territorio[], selecionado: string | null, oculto: string | null): FeatureCollection {
@@ -129,6 +195,9 @@ export function MapaTerritorios({
   const [pronto, setPronto] = useState(false);
   const [falhaMapa, setFalhaMapa] = useState(false);
   const [satelite, setSatelite] = useState(false);
+  const [construcoes, setConstrucoes] = useState(true);
+  const [soQuadras, setSoQuadras] = useState(true);
+  const [nomes, setNomes] = useState(true);
 
   const [modo, setModo] = useState<Modo>("lista");
   const [selecionado, setSelecionado] = useState<string | null>(null);
@@ -141,7 +210,7 @@ export function MapaTerritorios({
   const [versaoCasas, setVersaoCasas] = useState(0);
   const [casaSelecionada, setCasaSelecionada] = useState<string | null>(null);
   const [casaRascunho, setCasaRascunho] = useState<Polygon | null>(null);
-  const [tipoDesenho, setTipoDesenho] = useState<"rectangle" | "angled-rectangle">("rectangle");
+  const [tipoDesenho, setTipoDesenho] = useState<TipoDesenhoCasa>("rectangle");
   const [previa, setPrevia] = useState<Candidata[] | null>(null);
   // Quadras e partes do território selecionado (migração 031).
   const [divisoes, setDivisoes] = useState<Divisao[]>([]);
@@ -161,6 +230,7 @@ export function MapaTerritorios({
     podeEditarRef.current = podeEditar;
   }, [podeEditar]);
   const modoRef = useRef(modo);
+  const cantosRef = useRef<Position[]>([]);
   useEffect(() => {
     modoRef.current = modo;
   }, [modo]);
@@ -247,7 +317,7 @@ export function MapaTerritorios({
           id: "divisoes-borda",
           type: "line",
           source: "divisoes",
-          paint: { "line-color": VERDE, "line-width": 2, "line-dasharray": [4, 2] },
+          paint: { "line-color": VERDE, "line-width": 2, "line-offset": -1, "line-dasharray": [4, 2] },
         });
         m.addSource("casas", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         m.addLayer({
@@ -267,7 +337,7 @@ export function MapaTerritorios({
               VERMELHO,
               DOURADO,
             ],
-            "fill-opacity": ["case", ["get", "selecionada"], 0.8, 0.55],
+            "fill-opacity": ["case", ["==", ["get", "tipo"], "condominio"], 0, ["get", "selecionada"], 0.8, 0.55],
           },
         });
         m.addLayer({
@@ -283,9 +353,13 @@ export function MapaTerritorios({
               COR_TIPO.moradia_irmao,
               ["==", ["get", "tipo"], "salao"],
               COR_TIPO.salao,
+              ["==", ["get", "tipo"], "predio"],
+              COR_TIPO.predio,
+              ["==", ["get", "tipo"], "condominio"],
+              COR_TIPO.condominio,
               VERDE,
             ],
-            "line-width": ["case", ["get", "selecionada"], 2.5, 1],
+            "line-width": ["case", ["get", "selecionada"], 2.5, ["==", ["get", "tipo"], "predio"], 2.5, 1],
           },
         });
         m.addSource("previa", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -296,12 +370,14 @@ export function MapaTerritorios({
           paint: { "line-color": "#0EA5E9", "line-width": 1.5, "line-dasharray": [2, 1] },
         });
 
+        m.addSource("territorios-numeros", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+
         // O estilo pode não ter fontes: sem rótulo, o resto continua.
         if (m.getStyle().glyphs) {
           m.addLayer({
             id: "territorios-numero",
             type: "symbol",
-            source: "territorios",
+            source: "territorios-numeros",
             layout: { "text-field": ["get", "numero"], "text-size": 14, "text-font": ["Noto Sans Bold"] },
             paint: { "text-color": VERDE, "text-halo-color": "#FFFFFF", "text-halo-width": 2 },
           });
@@ -361,6 +437,16 @@ export function MapaTerritorios({
           adapter: new TerraDrawMapLibreGLAdapter({ map: m }),
           modes: [
             new td.TerraDrawPolygonMode({
+              // Quadras: o cursor gruda nos cantos já desenhados e na borda externa das ruas
+              // (Shift desliga). Território e casas desenham livres.
+              snapping: {
+                toCustom: criarAderencia(m, {
+                  // Só ao posicionar pontos novos de uma quadra; mover vértices existentes (modo de edição) é livre.
+                  ativo: () => modoRef.current === "divisao" && desenho.current?.getMode() === "polygon",
+                  cantos: () => cantosRef.current,
+                }),
+                showSnappingPoint: true,
+              },
               styles: {
                 fillColor: DOURADO,
                 fillOpacity: 0.35,
@@ -399,7 +485,7 @@ export function MapaTerritorios({
         // Polígono terminado: passa a editar os vértices.
         d.on("finish", (id, contexto) => {
           // Casa (retângulo): guarda o desenho e apaga o anterior.
-          if (contexto.mode === "rectangle" || contexto.mode === "angled-rectangle") {
+          if (contexto.mode === "rectangle" || contexto.mode === "angled-rectangle" || (contexto.mode === "polygon" && modoRef.current === "casa")) {
             const f = d.getSnapshotFeature(id);
             if (f?.geometry.type === "Polygon") setCasaRascunho(f.geometry as Polygon);
             setDesenhando(false);
@@ -449,6 +535,9 @@ export function MapaTerritorios({
     if (!pronto) return;
     const fonte = mapa.current?.getSource("territorios") as GeoJSONSource | undefined;
     fonte?.setData(colecao(ordenados, selecionado, modo === "editar" ? selecionado : null));
+    (mapa.current?.getSource("territorios-numeros") as GeoJSONSource | undefined)?.setData(
+      colecaoNumeros(ordenados, modo === "editar" ? selecionado : null),
+    );
   }, [pronto, ordenados, selecionado, modo]);
 
   // Casas do território selecionado: carrega ao trocar e depois de salvar.
@@ -487,6 +576,16 @@ export function MapaTerritorios({
     };
   }, [selecionado, versaoDivisoes]);
 
+  // Cantos das quadras já desenhadas (menos a que está sendo editada) e do território,
+  // para o cursor encaixar ao desenhar uma quadra.
+  useEffect(() => {
+    const aneis = [
+      ...divisoes.filter((d) => d.id !== divisaoSelecionada).flatMap((d) => d.contorno.coordinates.flat()),
+      ...(atual ? atual.limite.coordinates.flat() : []),
+    ];
+    cantosRef.current = aneis.flatMap((anel) => anel.slice(0, -1));
+  }, [divisoes, divisaoSelecionada, atual]);
+
   const divisoesVisiveis = useMemo(() => (selecionado ? divisoes : []), [selecionado, divisoes]);
   useEffect(() => {
     if (!pronto) return;
@@ -513,7 +612,19 @@ export function MapaTerritorios({
 
   const casaAtual = imoveis.find((i) => i.id === casaSelecionada) ?? null;
 
-  function novaCasa(tipo: "rectangle" | "angled-rectangle" = tipoDesenho) {
+  /** Como desenhar o que está em desenho (mostrada no canto do mapa por alguns segundos). */
+  const instrucao =
+    modo === "divisao"
+      ? "Toque nos cantos, um por um. Para fechar, toque de novo no primeiro ponto. O cursor gruda na borda das ruas e nos cantos das outras quadras; segure Shift para desligar."
+      : modo === "casa"
+        ? tipoDesenho === "rectangle"
+          ? "Toque num canto da casa e depois no canto oposto."
+          : tipoDesenho === "polygon"
+            ? "Toque nos cantos da casa, um por um. Para fechar, toque de novo no primeiro ponto."
+            : "Toque em dois cantos da frente da casa e depois no fundo dela."
+        : "Toque nos cantos do território, um por um. Para fechar, toque de novo no primeiro ponto.";
+
+  function novaCasa(tipo: TipoDesenhoCasa = tipoDesenho) {
     const d = desenho.current;
     if (!d) return;
     d.clear();
@@ -643,6 +754,30 @@ export function MapaTerritorios({
     }
   }, [pronto, satelite, sateliteUrl]);
 
+  // Nomes dos territórios (número) e das quadras no mapa.
+  useEffect(() => {
+    const m = mapa.current;
+    if (!pronto || !m) return;
+    for (const id of ["territorios-numero", "divisoes-nome"]) {
+      if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", nomes ? "visible" : "none");
+    }
+  }, [pronto, nomes]);
+
+  // Visão "só quadras": some o contorno do território aberto e as quadras ficam contínuas.
+  useEffect(() => {
+    const m = mapa.current;
+    if (!pronto || !m) return;
+    // Sem quadras o contorno é a única borda: a visão não se aplica.
+    const ativa = soQuadras && divisoes.length > 0;
+    m.setPaintProperty("territorios-borda", "line-opacity", ["case", ["get", "selecionado"], ativa ? 0 : 1, 1]);
+    m.setPaintProperty("divisoes-borda", "line-dasharray", ativa ? [1, 0] : [4, 2]);
+  }, [pronto, soQuadras, divisoes.length]);
+
+  // Construções e lugares do mapa-base (prédios públicos, escolas…): esconder/exibir.
+  useEffect(() => {
+    if (pronto && mapa.current) mostrarConstrucoesDoMapa(mapa.current, construcoes);
+  }, [pronto, construcoes]);
+
   function irPara(t: Territorio) {
     const limites = caixa(t.limite.coordinates);
     if (limites) mapa.current?.fitBounds(limites, { padding: 60, maxZoom: 18 });
@@ -758,27 +893,50 @@ export function MapaTerritorios({
             Não foi possível abrir o mapa. Confira a internet e o endereço do estilo (MAPA_ESTILO_URL).
           </div>
         )}
-        {config.satelite && pronto && (
-          <button
-            type="button"
-            onClick={() => setSatelite((s) => !s)}
-            className="absolute top-2 left-2 z-10 flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow"
-          >
-            <Layers className="size-4" />
-            {satelite ? "Mapa" : "Satélite"}
-          </button>
+        {pronto && (
+          <div className="absolute top-2 left-2 z-10 flex max-w-[calc(100%-4rem)] flex-wrap gap-2">
+            {config.satelite && (
+              <button
+                type="button"
+                onClick={() => setSatelite((s) => !s)}
+                className="flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow"
+              >
+                <Layers className="size-4" />
+                {satelite ? "Mapa" : "Satélite"}
+              </button>
+            )}
+            {divisoes.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSoQuadras((v) => !v)}
+                aria-pressed={soQuadras}
+                className="flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow"
+              >
+                <Scan className="size-4" />
+                {soQuadras ? "Exibir Contorno do Território" : "Só quadras"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setNomes((v) => !v)}
+              aria-pressed={nomes}
+              className="flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow"
+            >
+              <Type className="size-4" />
+              {nomes ? "Ocultar nomes" : "Exibir nomes"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConstrucoes((c) => !c)}
+              aria-pressed={construcoes}
+              className="flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow"
+            >
+              <Building2 className="size-4" />
+              {construcoes ? "Ocultar prédios do mapa" : "Exibir prédios do mapa"}
+            </button>
+          </div>
         )}
-        {desenhando && (
-          <p className="absolute inset-x-2 top-12 mr-12 rounded-lg bg-white/95 px-3 py-2 text-xs text-slate-700 shadow">
-            {modo === "divisao"
-              ? "Toque nos cantos, um por um. Para fechar, toque de novo no primeiro ponto."
-              : modo === "casa"
-              ? tipoDesenho === "rectangle"
-                ? "Toque num canto da casa e depois no canto oposto."
-                : "Toque em dois cantos da frente da casa e depois no fundo dela."
-              : "Toque nos cantos do território, um por um. Para fechar, toque de novo no primeiro ponto."}
-          </p>
-        )}
+        {desenhando && instrucao && <AjudaMapa key={instrucao} texto={instrucao} />}
       </div>
 
       {/* A partir do tablet, a lista rola sozinha e o mapa fica parado. */}
@@ -812,6 +970,7 @@ export function MapaTerritorios({
           />
         ) : modo === "casa" && atual ? (
           <FormCasa
+            key={casaAtual?.id ?? "nova"}
             territorio={atual.id}
             casa={casaAtual}
             contorno={casaRascunho}
@@ -820,6 +979,7 @@ export function MapaTerritorios({
             divisao={divisoes.find((x) => x.id === casaAtual?.divisao_id)?.nome ?? null}
             tipoDesenho={tipoDesenho}
             onTipoDesenho={(t) => novaCasa(t)}
+            unidades={imoveis.filter((i) => i.tipo === "unidade")}
             onCancelar={fecharCasa}
             onSalvo={() => {
               fecharCasa();

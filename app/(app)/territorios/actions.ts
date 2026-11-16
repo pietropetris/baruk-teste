@@ -80,7 +80,8 @@ export async function excluirTerritorio(id: string): Promise<{ erro?: string }> 
 
 // ---- Casas (migração 030) -------------------------------------------------------
 
-export type TipoImovel = "casa" | "moradia_irmao" | "salao";
+/** Prédio e condomínio (migração 041): unidade só existe dentro de um prédio. */
+export type TipoImovel = "casa" | "moradia_irmao" | "salao" | "predio" | "condominio" | "unidade";
 
 export type Imovel = {
   id: string;
@@ -93,6 +94,15 @@ export type Imovel = {
   divisao_id: string | null;
   /** Casa comum, moradia de irmão (azul no mapa) ou Salão do Reino (verde); migração 032. */
   tipo: TipoImovel;
+  /** Prédio (da unidade) ou condomínio (da casa), migração 041. */
+  pai_id: string | null;
+  /** Falso no prédio que tem unidades e no condomínio. */
+  marcavel: boolean;
+  /** Nome do prédio ou condomínio (migração 042). */
+  nome: string | null;
+  /** Onde a unidade fica: bloco e andar (0 = térreo), migração 042. */
+  bloco: string | null;
+  andar: number | null;
 };
 
 export async function carregarImoveis(territorio: string): Promise<{ imoveis?: Imovel[]; erro?: string }> {
@@ -132,7 +142,8 @@ export async function salvarImovel(_prev: ImovelState, formData: FormData): Prom
     observacoes_imovel: "",
     // Só quem pode marcar "não visitar" tem a caixa habilitada; para os outros
     // o valor atual é mantido (nulo).
-    tipo_imovel: ["casa", "moradia_irmao", "salao"].includes(String(formData.get("tipo"))) ? String(formData.get("tipo")) : null,
+    tipo_imovel: ["casa", "moradia_irmao", "salao", "predio", "condominio"].includes(String(formData.get("tipo"))) ? String(formData.get("tipo")) : null,
+    nome_imovel: ["predio", "condominio"].includes(String(formData.get("tipo"))) ? String(formData.get("nome") ?? "") : "",
     nao_visitar_imovel: formData.get("nao_visitar_editavel") === "1" ? formData.get("nao_visitar") === "on" : null,
   });
   if (error) {
@@ -141,6 +152,23 @@ export async function salvarImovel(_prev: ImovelState, formData: FormData): Prom
   }
   refresh();
   return { status: "sucesso", mensagem: "Casa salva.", id: data as string };
+}
+
+/** Lista completa de unidades de um prédio (migração 041); quem tem id é renomeado. */
+export async function salvarUnidades(
+  predio: string,
+  unidades: { id: string | null; numero: string; bloco: string | null; andar: number | null }[],
+): Promise<{ erro?: string; total?: number }> {
+  if (!UUID.test(predio) || !Array.isArray(unidades) || unidades.length > 500) return { erro: "Prédio inválido." };
+  if (!unidades.every((u) => (u.id === null || UUID.test(u.id)) && typeof u.numero === "string" && (u.andar === null || Number.isInteger(u.andar)))) return { erro: "Unidade inválida." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("salvar_unidades", { predio, unidades });
+  if (error) {
+    console.error("Erro ao salvar unidades:", error.code, error.message);
+    return { erro: mensagemDoBanco(error, "Não foi possível salvar as unidades.") };
+  }
+  refresh();
+  return { total: data as number };
 }
 
 export async function excluirImoveis(territorio: string, ids: string[]): Promise<{ erro?: string; excluidas?: number }> {

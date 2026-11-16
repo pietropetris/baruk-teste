@@ -27,7 +27,7 @@ tomadas em nov/2026; **etapa 1 feita** (migração 028), o resto planejado.
 
 - **Casas** (etapa 2, migração 030): `territorio_imoveis` (contorno,
   origem, número, observações, "não visitar"). No cartão do território:
-  "+ Casa" (retângulo ou retângulo inclinado do terra-draw; toque numa casa
+  "+ Casa" (retângulo ou retângulo inclinado ou **polígono** (formas complexas) do terra-draw; toque numa casa
   para editar ou excluir) e "Importar" (`_componentes/casas.tsx`). A
   importação roda no navegador (`lib/territorios/importar.ts`):
   - VIDA: país pela busca reversa do Photon (`paises.ts`, ISO2→ISO3),
@@ -50,7 +50,7 @@ tomadas em nov/2026; **etapa 1 feita** (migração 028), o resto planejado.
   salvar/reordenar/excluir divisões. Importação de casas continua por
   território inteiro.
 - **Tipo do imóvel** (migração 032): casa (padrão), **moradia de irmão**
-  (azul no mapa) ou **Salão do Reino** (verde). Quem edita o território define
+  (azul cheio no mapa) ou **Salão do Reino** (roxo). Quem edita o território define
   no formulário da casa; o título aparece ao abrir a casa e no mapa (zoom
   alto). As importações entram como casa.
 - **"Não visitar"**: só o superintendente de serviço, o servo de territórios e
@@ -114,13 +114,22 @@ tomadas em nov/2026; **etapa 1 feita** (migração 028), o resto planejado.
   `meus_compartilhamentos`, `compartilhamento_para_capitao`, `registrar_casas_capitao`…).
   Na tela `/campo-territorio` (seção "Como capitão"; o atalho do menu também vale
   para o capitão).
-- **Cartão em PDF** (sem migração): botão "Cartão em PDF" no cartão do território
+- **Cartão em PDF** (sem migração): botão "Exportar Cartão de Território" no cartão do território
   (quem edita) e no painel do dirigente. Feito no navegador (`lib/territorios/cartao.ts`):
-  o MapLibre desenha o mapa fora da tela (limite, quadras/partes, casas por tipo;
-  imagem aérea opcional), vira JPEG e entra num PDF A4 paisagem (pdf-lib) com título,
+  o MapLibre desenha o mapa fora da tela (limite, quadras/partes, casas por tipo), vira JPEG e entra num PDF A4 paisagem (pdf-lib) com título,
   tipo, nº de casas, nome das quadras, legenda e atribuição das fontes. Casas
-  "não visitar" saem com um **X neutro**, nunca o motivo nem observações. Nada sai do
-  aparelho.
+  "não visitar" saem em vermelho (sem X), nunca o motivo nem observações. O botão abre uma
+  **tela cheia de pré-visualização** (`campo-territorio/_componentes/previa-cartao.tsx`, mesmo
+  desenho do PDF) com as opções, "Baixar PDF" e "JPEG do mapa" (só o mapa, sem título, legenda
+  nem moldura, para colar nos cartões; os nomes das quadras, se ligados, ficam gravados). **Padrão**:
+  só o esmaecido fora do território (véu branco); todo o resto começa desmarcado. "Girar o mapa"
+  gira de -90° a 90° (ignora o norte) para o território ocupar o máximo do cartão. Para o cartão só
+  com quadras: marque Quadras, deixe o contorno desmarcado. Opções: contorno do território (com
+  ele ligado as quadras voltam a ser tracejadas e o esmaecido segue o território), quadras, nomes das
+  quadras, esmaecer fora, construções do mapa-base (some `building`, `housenumber` e `poi`), casas
+  (com "não visitar" e casas de irmãos; desligados, saem como casa comum). As bordas são desenhadas
+  por dentro (`line-offset`), sem cobrir as ruas, e a folga até a borda do mapa é de 12 px. Território
+  sem quadras mantém o contorno. Sem imagem aérea nos cartões. Nada sai do aparelho.
 - **Uso offline** (sem migração; escopo: o território da saída): botão "Baixar para
   usar sem internet" no painel do dirigente (`campo-territorio/_componentes/offline.tsx`,
   `lib/territorios/offline.ts`). Guarda (1) a cópia do território no IndexedDB
@@ -133,6 +142,47 @@ tomadas em nov/2026; **etapa 1 feita** (migração 028), o resto planejado.
   da tela; se o servidor recusar, o motivo aparece). Letras de faixas de caracteres
   raras e blocos fora da caixa do território não ficam guardados. "Remover do
   aparelho" apaga cópia e mapa. Teste: build de produção, baixar com internet, desligar a rede e recarregar.
+
+## Prédios e condomínios (migração 041)
+
+- **Prédio** (`tipo = 'predio'`): um retângulo no mapa (**borda azul, interior normal**, para poder ficar verde quando feito) com **unidades** (apartamentos) dentro,
+  cadastradas no formulário do prédio (gerador andares × unidades por andar, com bloco e térreo opcionais;
+  a lista é editável, uma por linha; até 500). As unidades são linhas de `territorio_imoveis`
+  (`tipo = 'unidade'`, `predio_id`, contorno igual ao do prédio), por isso o registro do trabalho, o "não
+  visitar", os capitães e a fila offline continuam usando `imovel_id`. O prédio com unidades não é marcável
+  (`marcavel = false`); sem unidades funciona como uma casa. Sem nomes nem observações de moradores.
+- **Condomínio horizontal** (`tipo = 'condominio'`): só o contorno (borda verde-água, interior normal); as casas e prédios
+  dentro dele ficam ligados por `condominio_id` (`reatribuir_condominios`, ao salvar e importar). Nunca é
+  marcado nem contado como casa.
+- **Campo**: o toque no prédio abre o painel de unidades (`painel-predio.tsx`; 1 toque = feito, 2 = não
+  encontrado, 3 = limpa); no mapa o prédio fica verde com todas resolvidas e verde claro no meio do caminho (casa feita = verde, não encontrada = âmbar).
+  Prédio sem acesso = unidades "não encontrado"; acesso proibido = "não visitar" (no prédio, vale para todas).
+  Capitão: recebe prédio por quadra ou pelas "casas sem marcar" (unidades incluídas). A conclusão do
+  território continua só por `territorio_trabalhos.concluida`.
+- **Cadastro** (migração 042): ao escolher "Prédio" no formulário, o editor de unidades já aparece abaixo
+  (`editor-predio.tsx`): cards de **+ Adicionar bloco** → **+ Adicionar andar** (o primeiro andar tem a caixa
+  "Térreo", que reajusta a numeração dos de cima; o andar novo repete a quantidade do anterior) →
+  **+ Adicionar apartamento**. As unidades salvam junto com o prédio. "Editar como texto" é um link
+  secundário (uma unidade por linha). Os rótulos ficam em `numero` (com o bloco, ex.: `A-101`) e a estrutura
+  em `bloco` e `andar` (0 = térreo). Prédio e condomínio têm **nome** (`nome`), mostrado no mapa; sem nome,
+  nenhum título (moradia de irmão e Salão do Reino seguem com título).
+- **Desenho de quadras com aderência** (`lib/territorios/aderencia.ts`): ao desenhar uma quadra nova o
+  cursor gruda (1) nos cantos das quadras já desenhadas e do território (12 px) e (2) na **borda externa
+  das ruas** (18 px). As ruas são a linha central da camada `transportation` do estilo; a borda é essa
+  linha deslocada, **em metros**, pela meia largura da via (tabela `MEIA_LARGURA_M` por classe, ajustável)
+  para o lado do cursor, então não muda com o zoom. **Shift** desliga. Só na criação (a edição de vértices
+  de uma quadra existente não tem aderência). Quadras desenhadas sempre mostram a borda **por dentro**
+  (`line-offset`) no mapa de Territórios e no de campo.
+- **Ajuda de desenho**: a instrução aparece no canto inferior esquerdo do mapa por 8 s (ou até tocar nela / no X) e fica o "?" para reabrir (`ajuda-mapa.tsx`). Botão "Ocultar/Exibir nomes" esconde os números dos territórios e os nomes das quadras.
+- **Só quadras** (padrão ao entrar; mapa de Territórios, botão ao lado de "Ocultar prédios"; só em território com quadras): esconde o contorno do território aberto e deixa as linhas das quadras contínuas.
+- **Mapa-base**: botão "Ocultar/Exibir prédios do mapa" (mapa de Territórios e mapa do campo; esconde as
+  camadas `building`, `housenumber` e `poi` do estilo: prédios públicos, escolas, hospitais). O cartão em
+  PDF tem a mesma opção. Observações de quadra/parte trazem o aviso de não incluir dados pessoais de moradores.
+- **Contagens**: o prédio conta como uma casa; unidades e condomínios não entram na contagem de casas.
+- **Cartão em PDF**: não separa apartamentos; mostra o prédio (contorno azul) e o condomínio (contorno verde-água).
+- **Regras**: unidade com registro de trabalho não é excluída (gatilho); desmarcar "não visitar" no
+  condomínio/prédio desmarca também as marcas individuais de dentro; cópias offline antigas (sem `marcavel`)
+  continuam funcionando (ausente = marcável).
 
 ## Quem vê e quem edita (migração 034)
 

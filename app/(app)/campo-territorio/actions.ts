@@ -20,8 +20,14 @@ export type CasaCampo = {
   numero: string | null;
   observacoes: string | null;
   nao_visitar: boolean;
-  tipo: "casa" | "moradia_irmao" | "salao";
+  tipo: "casa" | "moradia_irmao" | "salao" | "predio" | "condominio" | "unidade";
   divisao_id: string | null;
+  /** Prédio (da unidade) ou condomínio (da casa); migração 041. Ausente em cópias antigas. */
+  pai_id?: string | null;
+  /** Nome do prédio ou condomínio (migração 042). */
+  nome?: string | null;
+  /** Falso no prédio que tem unidades e no condomínio: não se marca (cópias antigas: ausente = marcável). */
+  marcavel?: boolean;
   estado: EstadoCasa | null;
 };
 
