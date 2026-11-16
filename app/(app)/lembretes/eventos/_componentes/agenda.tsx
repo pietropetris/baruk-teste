@@ -3,18 +3,17 @@
 import { useActionState, useState } from "react";
 import { CalendarPlus, CircleAlert, LoaderCircle, Pencil, Trash2, X } from "lucide-react";
 import { CampoData } from "../../../_visao/campo-data";
-import { TIPOS_EVENTO, horaCurta, nomeDoEvento, type Evento } from "@/lib/eventos";
+import { TIPOS_EVENTO, horaCurta, nomeDoEvento, quandoDoEvento, type Evento } from "@/lib/eventos";
 import { excluirEvento, salvarEvento, type EventoState } from "./actions";
 
 // Lista de eventos da congregação e, para o secretário, o formulário de
 // cadastro e edição (data, hora e tipo).
 
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-const DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 
 function partesDaData(data: string) {
-  const [a, m, d] = data.split("-").map(Number);
-  return { dia: d, mes: MESES[m - 1], semana: DIAS[new Date(Date.UTC(a, m - 1, d)).getUTCDay()] };
+  const [, m, d] = data.split("-").map(Number);
+  return { dia: d, mes: MESES[m - 1] };
 }
 
 export function AgendaEventos({ eventos, hoje, podeEditar }: { eventos: Evento[]; hoje: string; podeEditar: boolean }) {
@@ -33,7 +32,8 @@ export function AgendaEventos({ eventos, hoje, podeEditar }: { eventos: Evento[]
   }
 
   return (
-    <section className="card overflow-hidden">
+    // Sem overflow-hidden: o calendário do campo de data abre por cima da borda do card.
+    <section className="card">
       <div className="flex items-center gap-3 px-5 pt-5 pb-4 sm:px-6">
         <div className="min-w-0 flex-1">
           <h2 className="font-semibold">Próximos eventos</h2>
@@ -71,7 +71,7 @@ export function AgendaEventos({ eventos, hoje, podeEditar }: { eventos: Evento[]
             const p = partesDaData(e.data);
             if (podeEditar && editando === e.id) {
               return (
-                <li key={e.id} className="bg-slate-50/60 px-5 py-4 sm:px-6">
+                <li key={e.id} className="bg-slate-50/60 px-5 py-4 last:rounded-b-2xl sm:px-6">
                   <FormularioEvento evento={e} aoFechar={() => setEditando(null)} />
                 </li>
               );
@@ -90,7 +90,7 @@ export function AgendaEventos({ eventos, hoje, podeEditar }: { eventos: Evento[]
                     )}
                   </span>
                   <span className="block text-slate-500">
-                    {p.semana}, {horaCurta(e.hora)}
+                    {quandoDoEvento(e)}
                   </span>
                   {e.observacao && <span className="block text-slate-600">{e.observacao}</span>}
                 </span>
@@ -134,6 +134,7 @@ function FormularioEvento({ evento, aoFechar }: { evento?: Evento; aoFechar: () 
   }, inicial);
   const v = state.status === "erro" ? state.valores : undefined;
   const sufixo = evento?.id ?? "novo";
+  const [tipo, setTipo] = useState<string>(v?.tipo ?? evento?.tipo ?? "");
 
   return (
     <form action={formAction} className="space-y-4">
@@ -143,7 +144,7 @@ function FormularioEvento({ evento, aoFechar }: { evento?: Evento; aoFechar: () 
           <label htmlFor={`tipo-${sufixo}`} className="label">
             Tipo de evento
           </label>
-          <select id={`tipo-${sufixo}`} name="tipo" required defaultValue={v?.tipo ?? evento?.tipo ?? ""} className="input">
+          <select id={`tipo-${sufixo}`} name="tipo" required value={tipo} onChange={(e) => setTipo(e.target.value)} className="input">
             <option value="" disabled>
               Escolha…
             </option>
@@ -156,11 +157,12 @@ function FormularioEvento({ evento, aoFechar }: { evento?: Evento; aoFechar: () 
         </div>
         <div>
           <label htmlFor={`titulo-${sufixo}`} className="label">
-            Nome <span className="font-normal text-slate-500">(opcional; obrigatório em “Outro”)</span>
+            Nome {tipo !== "outro" && <span className="font-normal text-slate-500">(opcional)</span>}
           </label>
           <input
             id={`titulo-${sufixo}`}
             name="titulo"
+            required={tipo === "outro"}
             maxLength={120}
             defaultValue={v?.titulo ?? evento?.titulo ?? ""}
             className="input"
@@ -169,20 +171,41 @@ function FormularioEvento({ evento, aoFechar }: { evento?: Evento; aoFechar: () 
         <CampoData
           id={`data-${sufixo}`}
           name="data"
-          rotulo="Data"
+          rotulo="Data de início"
+          semDica
           valorInicial={v?.data ?? evento?.data}
           permitirFuturo
         />
         <div>
           <label htmlFor={`hora-${sufixo}`} className="label">
-            Hora
+            Hora de início
           </label>
           <input
             id={`hora-${sufixo}`}
             name="hora"
             type="time"
-            required
-            defaultValue={v?.hora ?? (evento ? horaCurta(evento.hora) : "")}
+            defaultValue={v?.hora ?? (evento?.hora ? horaCurta(evento.hora) : "")}
+            className="input"
+          />
+        </div>
+        <CampoData
+          id={`data-fim-${sufixo}`}
+          name="data_fim"
+          rotulo="Data de término"
+          semDica
+          valorInicial={v?.dataFim ?? evento?.data_fim}
+          opcional
+          permitirFuturo
+        />
+        <div>
+          <label htmlFor={`hora-fim-${sufixo}`} className="label">
+            Hora de término
+          </label>
+          <input
+            id={`hora-fim-${sufixo}`}
+            name="hora_fim"
+            type="time"
+            defaultValue={v?.horaFim ?? (evento?.hora_fim ? horaCurta(evento.hora_fim) : "")}
             className="input"
           />
         </div>

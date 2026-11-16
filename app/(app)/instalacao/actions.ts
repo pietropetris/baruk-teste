@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { enviarConvite } from "@/lib/acesso";
+import { redefinirSegundoFator } from "@/lib/doisfatores";
 import { mensagemDoBanco } from "@/lib/permissoes";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -116,4 +117,42 @@ export async function responderExclusao(_prev: InstalacaoState, formData: FormDa
 
   refresh();
   return { status: "sucesso", mensagem: "Resposta registrada." };
+}
+
+// Segundo fator (migração 045): saída de emergência do administrador da instalação.
+
+/** Desliga a exigência do 2FA de uma congregação (ex.: o coordenador perdeu o celular e os códigos). */
+export async function desligarExigir2FA(congregacao: number): Promise<{ ok: true } | { ok: false; mensagem: string }> {
+  if (!Number.isInteger(congregacao) || congregacao <= 0) return { ok: false, mensagem: "Congregação inválida." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("desligar_exigir_2fa", { congregacao });
+  if (error) {
+    console.error("Erro ao desligar a exigência do 2FA:", error);
+    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível desligar a exigência.") };
+  }
+  refresh();
+  return { ok: true };
+}
+
+/** Remove o app autenticador do coordenador de uma congregação; ele cadastra outro no próximo acesso. */
+export async function redefinir2FACoordenador(congregacao: number): Promise<{ ok: true } | { ok: false; mensagem: string }> {
+  if (!Number.isInteger(congregacao) || congregacao <= 0) return { ok: false, mensagem: "Congregação inválida." };
+  const supabase = await createClient();
+  // Confere (no banco) que quem chama é o administrador da instalação.
+  const { data: eAdmin, error: erroAdmin } = await supabase.rpc("congregacoes_2fa");
+  if (erroAdmin || !eAdmin) return { ok: false, mensagem: "Apenas o administrador da instalação." };
+
+  const admin = createAdminClient();
+  const { data: coordenador } = await admin
+    .from("pessoas")
+    .select("usuario_id")
+    .eq("congregacao_id", congregacao)
+    .eq("ativo", true)
+    .contains("funcoes", ["coordenador"])
+    .maybeSingle<{ usuario_id: string | null }>();
+  if (!coordenador?.usuario_id) return { ok: false, mensagem: "O coordenador ainda não tem acesso ao app." };
+  const ok = await redefinirSegundoFator(coordenador.usuario_id);
+  if (!ok) return { ok: false, mensagem: "Não foi possível redefinir agora. Tente de novo." };
+  refresh();
+  return { ok: true };
 }

@@ -6,6 +6,7 @@ import { formatarData } from "@/lib/mes";
 import { exigirAdminInstalacao } from "@/lib/permissoes";
 import { DefinirCoordenador, NovaCongregacao } from "./formularios";
 import { ResponderPedido } from "./pedidos-exclusao";
+import { SegurancaInstalacao } from "./seguranca-instalacao";
 import { LocalizacaoCongregacao } from "../_localizacao/localizacao";
 import { urlBuscaLugares } from "@/lib/territorios/config";
 
@@ -35,6 +36,9 @@ async function Instalacao() {
   const { data, error } = await supabase.rpc("congregacoes_da_instalacao");
   if (error) throw new Error(`Erro ao carregar as congregações: ${error.message}`);
   const congregacoes = (data ?? []) as CongregacaoInstalacao[];
+  // Só se cada congregação exige o 2FA (migração 045); nenhum dado dela.
+  const { data: dados2fa } = await supabase.rpc("congregacoes_2fa");
+  const exigem2fa = new Map(((dados2fa ?? []) as { congregacao_id: number; exige: boolean }[]).map((x) => [x.congregacao_id, x.exige]));
 
   // Pedidos de exclusão de dados (migração 021): pendentes e os últimos respondidos.
   const { data: pedidosData, error: erroPedidos } = await supabase
@@ -107,6 +111,7 @@ async function Instalacao() {
             podeEditar
             compacto
           />
+          <SegurancaInstalacao congregacao={c.id} exigido={exigem2fa.get(c.id) ?? false} temCoordenador={Boolean(c.coordenador_nome)} />
           <DefinirCoordenador congregacao={c.id} temCoordenador={Boolean(c.coordenador_nome)} />
         </section>
       ))}

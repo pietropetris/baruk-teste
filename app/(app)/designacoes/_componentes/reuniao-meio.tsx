@@ -1,5 +1,6 @@
 "use client";
 
+import { useEditando } from "./edicao-semana";
 import { useState, useTransition } from "react";
 import { CircleAlert, LoaderCircle, PencilLine, Plus, Save, TriangleAlert, X } from "lucide-react";
 import {
@@ -69,6 +70,7 @@ export function ReuniaoMeio({
   partes,
   pessoas,
   podeEditar,
+  varias = false,
   visita,
   superintendente,
 }: {
@@ -76,12 +78,14 @@ export function ReuniaoMeio({
   partes: Parte[];
   pessoas: PessoaDesignavel[];
   podeEditar: boolean;
+  /** Lista de várias semanas: o botão de editar fica no próprio card. */
+  varias?: boolean;
   visita: boolean;
   superintendente: string | null;
 }) {
   const salvas = partes.filter((p) => p.reuniao === "meio_semana" && p.secao !== "apoio");
   const inicial = () => (salvas.length ? salvas.map(deParte) : modelo(visita));
-  const [editando, setEditando] = useState(false);
+  const [editando, setEditando] = useEditando();
   const [linhas, setLinhas] = useState<Linha[]>(inicial);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, iniciar] = useTransition();
@@ -138,7 +142,7 @@ export function ReuniaoMeio({
         ) : (
           <Visao linhas={salvas.map(deParte)} pessoas={pessoas} superintendente={superintendente} />
         )}
-        {podeEditar && (
+        {podeEditar && (salvas.length === 0 || varias) && (
           <div className="border-t border-slate-100 px-4 py-3 sm:px-5">
             <button
               type="button"
@@ -339,7 +343,10 @@ export function ReuniaoMeio({
           {salvando ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
           {salvando ? "Salvando…" : "Salvar"}
         </button>
-        <button type="button" onClick={() => setEditando(false)} disabled={salvando} className="btn-secondary">
+        <button type="button" onClick={() => {
+            setLinhas(inicial());
+            setEditando(false);
+          }} disabled={salvando} className="btn-secondary">
           Cancelar
         </button>
         {erro && (

@@ -17,6 +17,10 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   edita. Não aparece nos registros nem nas exportações dos registros; tem a
   própria Lista de contatos (`secretario/pessoas/contatos`: cópia por pessoa
   ou várias, exportação em PDF, CSV e Word, com ou sem emergência).
+- `congregacoes.comissao_aceita_servos` (migração 046): o coordenador permite servo ministerial como
+  secretário ou SS. `congregacoes.exigir_2fa` e `codigos_recuperacao_2fa` (migração 045): o coordenador liga o segundo
+  fator dos anciãos; os códigos de recuperação (só o hash, uso único) ficam numa tabela fechada,
+  lida só pela chave secreta. O fator em si (TOTP) fica no Supabase Auth. Ver [2fa.md](2fa.md).
 - `assistencias` — assistência às reuniões (S-88): congregação, mês, reunião
   (`meio_semana`/`fim_semana`), semana 1–5, número **ou** nota (não houve
   reunião). Só o secretário. Semana sem linha = não preenchida.
@@ -39,7 +43,9 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   ancião ou servo ministerial ativo; fora de `funcoes`. Só `designar_servo`
   grava; cadastro desativado ou que vira publicador sai da função (trigger).
 - `eventos_congregacao` — eventos que o secretário cadastra (tipo, título,
-  data, hora, observação); todos da congregação leem (migração 036).
+  data, hora, observação); todos da congregação leem (migração 036). Migração 043: hora opcional,
+  `data_fim` e `hora_fim`, tipos `manutencao_salao` e `recreacao` (no lugar de `mutirao`) e
+  `notificacoes_preferencias.eventos_lembretes` (até 3 antecedências, 0–180 dias) no lugar de `eventos_dias_antes`; migração 044: `eventos_horas` (hora de cada lembrete) no lugar de `hora_eventos`.
   `notificacoes_preferencias` ganhou as escolhas de eventos, designações e
   silêncio/pausa; `notificacoes_enviadas` passa a ser legível pela própria pessoa.
 - `manutencao_lembretes` — manutenções do Salão do Contato de Manutenção (objeto, serviço,

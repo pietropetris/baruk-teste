@@ -171,7 +171,7 @@ as $$
       and ativo
       and 'secretario' = any (funcoes)
       and congregacao_id = congregacao
-  );
+  ) and public.segundo_fator_ok();
 $$;
 
 -- Secretário, coordenador ou SS DESTA congregação (leem os registros de todos)?
@@ -188,7 +188,7 @@ as $$
       and ativo
       and congregacao_id = congregacao
       and funcoes && array['secretario', 'coordenador', 'superintendente_servico']::text[]
-  );
+  ) and public.segundo_fator_ok();
 $$;
 
 -- O usuário atual é superintendente do grupo desta pessoa?
@@ -205,7 +205,7 @@ as $$
     join public.grupos g on g.id = p.grupo_id
     join public.pessoas s on s.id = g.superintendente_id
     where p.id = publicador and s.usuario_id = (select auth.uid()) and s.ativo
-  );
+  ) and public.segundo_fator_ok();
 $$;
 
 -- Meses que o próprio publicador pode enviar/editar: o atual e o anterior
@@ -246,6 +246,19 @@ begin
     and new.funcoes is distinct from
         (case when tg_op = 'UPDATE' then old.funcoes else '{}'::text[] end) then
     raise exception 'As funções são definidas na Administração (coordenador).'
+      using errcode = 'insufficient_privilege';
+  end if;
+
+  -- Servo ministerial com função (migração 046): só pela Administração (trocar_funcao confere a
+  -- autorização do coordenador). Impede o secretário de "rebaixar" o SS direto na ficha.
+  if usuario_do_app
+    and new.designacao <> 'anciao'
+    and cardinality(new.funcoes) > 0
+    and (tg_op = 'INSERT'
+         or new.designacao is distinct from old.designacao
+         or new.funcoes is distinct from old.funcoes)
+    and coalesce(current_setting('baruk.definindo_funcoes', true), '') <> 'on' then
+    raise exception 'Só anciãos mantêm funções; servo ministerial com função só pela Administração.'
       using errcode = 'insufficient_privilege';
   end if;
 
@@ -1076,15 +1089,15 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select exists (
     select 1 from public.pessoas
     where usuario_id = (select auth.uid())
       and ativo
       and 'coordenador' = any (funcoes)
       and congregacao_id = congregacao
-  );
-$;
+  ) and public.segundo_fator_ok();
+$$;
 
 -- Histórico das funções --------------------------------------------------
 -- Preenchido só pelos triggers; nomes guardados como estavam na hora.
@@ -1205,10 +1218,11 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   p record;
   rotulos text;
+  aceita_servos boolean;
 begin
   select id, congregacao_id, nome, designacao, funcoes, ativo into p
   from public.pessoas where id = alvo;
@@ -1217,7 +1231,14 @@ begin
     raise exception 'Pessoa não encontrada ou com cadastro desativado.';
   end if;
   if p.designacao <> 'anciao' then
-    raise exception 'Só anciãos podem ter essa função.';
+    select c.comissao_aceita_servos into aceita_servos from public.congregacoes c where c.id = p.congregacao_id;
+    if not (
+      p.designacao = 'servo_ministerial'
+      and coalesce(aceita_servos, false)
+      and funcao in ('secretario', 'superintendente_servico')
+    ) then
+      raise exception 'Só anciãos podem ter essa função (o coordenador pode autorizar servos ministeriais como secretário ou superintendente de serviço).';
+    end if;
   end if;
   if funcao = any (p.funcoes) then
     return;
@@ -1250,7 +1271,7 @@ begin
   perform set_config('baruk.trocando_secretario', 'off', true);
   perform set_config('baruk.definindo_funcoes', 'off', true);
 end;
-$;
+$$;
 
 revoke execute on function public.trocar_funcao(uuid, text, boolean) from public, anon, authenticated;
 
@@ -1567,7 +1588,7 @@ as $$
       and ativo
       and 'superintendente_servico' = any (funcoes)
       and congregacao_id = congregacao
-  );
+  ) and public.segundo_fator_ok();
 $$;
 
 -- Servos designados ------------------------------------------------------
@@ -2020,12 +2041,12 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select exists (
     select 1 from public.editores_designacoes
     where congregacao_id = congregacao and pessoa_id = (select public.minha_pessoa_id())
-  );
-$;
+  ) and public.segundo_fator_ok();
+$$;
 
 create or replace function public.pode_editar_designacoes(congregacao integer, area text)
 returns boolean
@@ -7169,6 +7190,320 @@ alter table public.territorio_imoveis add constraint territorio_imoveis_bloco_ch
 alter table public.territorio_imoveis drop constraint if exists territorio_imoveis_andar_check;
 alter table public.territorio_imoveis add constraint territorio_imoveis_andar_check
   check (andar is null or andar between 0 and 99);
+
+-- =====================================================================
+-- 043: Eventos com término e horas opcionais; até 3 lembretes de evento
+--   * eventos_congregacao.hora passa a ser opcional (evento sem hora marcada) e
+--     ganha data_fim e hora_fim (término, para eventos de vários dias; ambos
+--     opcionais; a hora de término sem data de término vale para o mesmo dia).
+--   * Tipos: "mutirao" vira "manutencao_salao" (Manutenção do Salão do Reino) e
+--     entra "recreacao" (Recreação da Congregação). Eventos "mutirao" já
+--     cadastrados passam para "manutencao_salao".
+--   * notificacoes_preferencias.eventos_lembretes: até 3 lembretes por pessoa, cada um
+--     com a antecedência em dias (0 = no dia do evento, até 180 = cerca de 6 meses);
+--     substitui eventos_dias_antes (o valor antigo vira o primeiro lembrete).
+-- =====================================================================
+
+-- 1. Eventos ------------------------------------------------------------------
+alter table public.eventos_congregacao drop constraint if exists eventos_congregacao_tipo_check;
+
+update public.eventos_congregacao set tipo = 'manutencao_salao' where tipo = 'mutirao';
+
+alter table public.eventos_congregacao add constraint eventos_congregacao_tipo_check
+  check (tipo in ('reuniao_especial', 'assembleia', 'congresso', 'visita_superintendente',
+                  'memorial', 'saida_especial', 'manutencao_salao', 'recreacao', 'outro'));
+
+alter table public.eventos_congregacao
+  alter column hora drop not null,
+  add column if not exists data_fim date,
+  add column if not exists hora_fim time;
+
+alter table public.eventos_congregacao drop constraint if exists eventos_congregacao_data_fim_check;
+alter table public.eventos_congregacao add constraint eventos_congregacao_data_fim_check
+  check (data_fim is null or data_fim >= data);
+
+-- No mesmo dia, o término vem depois do início (quando as duas horas existem).
+alter table public.eventos_congregacao drop constraint if exists eventos_congregacao_hora_fim_check;
+alter table public.eventos_congregacao add constraint eventos_congregacao_hora_fim_check
+  check (hora_fim is null or hora is null or (data_fim is not null and data_fim > data) or hora_fim > hora);
+
+-- 2. Lembretes de evento: até 3, de 0 a 180 dias antes ---------------------------
+alter table public.notificacoes_preferencias
+  add column if not exists eventos_lembretes smallint[] not null default '{1}';
+
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'notificacoes_preferencias' and column_name = 'eventos_dias_antes'
+  ) then
+    update public.notificacoes_preferencias set eventos_lembretes = array[eventos_dias_antes];
+  end if;
+end
+$$;
+
+alter table public.notificacoes_preferencias drop constraint if exists notificacoes_preferencias_eventos_dias_check;
+alter table public.notificacoes_preferencias drop column if exists eventos_dias_antes;
+
+alter table public.notificacoes_preferencias drop constraint if exists notificacoes_preferencias_eventos_lembretes_check;
+alter table public.notificacoes_preferencias add constraint notificacoes_preferencias_eventos_lembretes_check
+  check (
+    cardinality(eventos_lembretes) between 1 and 3
+    and 0 <= all (eventos_lembretes)
+    and 180 >= all (eventos_lembretes)
+  );
+
+-- =====================================================================
+-- 044: Horário próprio em cada lembrete de evento
+--   * notificacoes_preferencias.eventos_horas: a hora (7 a 22) de cada lembrete de
+--     eventos_lembretes, na mesma ordem e com o mesmo tamanho (a 043 deixou um
+--     horário só, em hora_eventos). O horário antigo vira o de todos os lembretes
+--     existentes; hora_eventos sai.
+-- =====================================================================
+
+alter table public.notificacoes_preferencias
+  add column if not exists eventos_horas smallint[] not null default '{18}';
+
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'notificacoes_preferencias' and column_name = 'hora_eventos'
+  ) then
+    update public.notificacoes_preferencias
+    set eventos_horas = array_fill(hora_eventos, array[cardinality(eventos_lembretes)]);
+  end if;
+end
+$$;
+
+alter table public.notificacoes_preferencias drop constraint if exists notificacoes_preferencias_hora_eventos_check;
+alter table public.notificacoes_preferencias drop column if exists hora_eventos;
+
+alter table public.notificacoes_preferencias drop constraint if exists notificacoes_preferencias_eventos_horas_check;
+alter table public.notificacoes_preferencias add constraint notificacoes_preferencias_eventos_horas_check
+  check (
+    cardinality(eventos_horas) = cardinality(eventos_lembretes)
+    and 7 <= all (eventos_horas)
+    and 22 >= all (eventos_horas)
+  );
+
+-- =====================================================================
+-- 045: Segundo fator de autenticação (2FA) para anciãos
+--   * congregacoes.exigir_2fa: o coordenador liga quando os anciãos já cadastraram o app
+--     autenticador. Desligado (padrão), nada muda: dá tempo de cadastrar antes.
+--   * exige_segundo_fator(): o login atual é de um ancião de uma congregação com a
+--     exigência ligada. segundo_fator_ok(): não exige, ou a sessão passou pelo segundo
+--     fator (claim aal2 do login, que o Supabase só dá depois do código do app).
+--   * As funções de papel que abrem dados sensíveis (secretario_da, ve_registros_da,
+--     supervisiona, coordenador_da, superintendente_servico_da, editor_designacoes_da) passam a exigir segundo_fator_ok(): um ancião sem o
+--     segundo fator vira, para o banco, um publicador comum (vê só o que é dele). O
+--     cuida_territorios_da herda de ve_registros_da. A própria linha em pessoas e a
+--     minha_congregacao_id não mudam, para a tela de cadastro do 2FA funcionar.
+--   * codigos_recuperacao_2fa: códigos de uso único (só o hash), para quem perder o
+--     celular. Sem policies: só a chave secreta (servidor) lê e grava.
+--   * definir_exigir_2fa(): só o coordenador liga, e só com a própria sessão já no 2FA.
+-- O 2FA em si (TOTP) é do Supabase Auth (MFA); o app o cadastra em /2fa.
+-- =====================================================================
+
+alter table public.congregacoes
+  add column if not exists exigir_2fa boolean not null default false;
+
+-- O login atual precisa do segundo fator? (ancião numa congregação com a exigência ligada)
+create or replace function public.exige_segundo_fator()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.pessoas p
+    join public.congregacoes c on c.id = p.congregacao_id
+    where p.usuario_id = (select auth.uid())
+      and p.ativo
+      and c.exigir_2fa
+      and (p.designacao = 'anciao'
+           or p.funcoes && array['secretario', 'coordenador', 'superintendente_servico']::text[])
+  ) or exists (
+    select 1 from auth.mfa_factors f
+    where f.user_id = (select auth.uid()) and f.status = 'verified'
+  );
+$$;
+
+-- A sessão atende ao que o login exige (nível aal2 quando exigido).
+create or replace function public.segundo_fator_ok()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case
+    when coalesce((select auth.jwt()) ->> 'aal', 'aal1') = 'aal2' then true
+    else not public.exige_segundo_fator()
+  end;
+$$;
+
+revoke execute on function public.exige_segundo_fator() from public, anon;
+grant execute on function public.exige_segundo_fator() to authenticated;
+revoke execute on function public.segundo_fator_ok() from public, anon;
+grant execute on function public.segundo_fator_ok() to authenticated;
+
+-- Funções de papel com o segundo fator (as demais regras ficam iguais). -----------
+
+-- Códigos de recuperação -------------------------------------------------------
+create table if not exists public.codigos_recuperacao_2fa (
+  id         bigint generated always as identity primary key,
+  usuario_id uuid not null references auth.users (id) on delete cascade,
+  -- SHA-256 do código (12 letras e números aleatórios), nunca o código.
+  hash       text not null constraint codigos_recuperacao_2fa_hash_unico unique,
+  criado_em  timestamptz not null default now(),
+  usado_em   timestamptz
+);
+
+create index if not exists codigos_recuperacao_2fa_usuario_idx on public.codigos_recuperacao_2fa (usuario_id);
+
+alter table public.codigos_recuperacao_2fa enable row level security;
+-- Sem policies: só a chave secreta do servidor (lib/doisfatores.ts) lê e grava.
+revoke all on public.codigos_recuperacao_2fa from public, anon, authenticated;
+
+-- O coordenador liga ou desliga a exigência (só com a própria sessão já no 2FA) --------
+create or replace function public.definir_exigir_2fa(valor boolean)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  congregacao_alvo integer := public.minha_congregacao_id();
+begin
+  if congregacao_alvo is null or valor is null or not public.coordenador_da(congregacao_alvo) then
+    raise exception 'Só o coordenador da congregação define a exigência do segundo fator.'
+      using errcode = 'insufficient_privilege';
+  end if;
+  if valor and coalesce((select auth.jwt()) ->> 'aal', 'aal1') <> 'aal2' then
+    raise exception 'Confirme o seu próprio segundo fator antes de exigi-lo de todos os anciãos.';
+  end if;
+  if valor and exists (
+    select 1 from public.pessoas p
+    where p.congregacao_id = congregacao_alvo and p.ativo and p.usuario_id is not null
+      and (p.designacao = 'anciao'
+           or p.funcoes && array['secretario', 'coordenador', 'superintendente_servico']::text[])
+      and not exists (
+        select 1 from auth.mfa_factors f where f.user_id = p.usuario_id and f.status = 'verified'
+      )
+  ) then
+    raise exception 'Ainda há anciãos (ou servos na comissão de serviço) sem o segundo fator cadastrado. Peça que cadastrem antes de exigir.';
+  end if;
+  update public.congregacoes set exigir_2fa = valor where id = congregacao_alvo;
+end;
+$$;
+
+revoke execute on function public.definir_exigir_2fa(boolean) from public, anon;
+grant execute on function public.definir_exigir_2fa(boolean) to authenticated;
+
+-- Saída de emergência: o administrador da instalação desliga a exigência de uma congregação
+-- (ex.: o coordenador perdeu o celular e os códigos). Só desliga; ligar é do coordenador.
+create or replace function public.desligar_exigir_2fa(congregacao integer)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.admin_da_instalacao() then
+    raise exception 'Só o administrador da instalação usa esta opção.'
+      using errcode = 'insufficient_privilege';
+  end if;
+  update public.congregacoes set exigir_2fa = false where id = congregacao;
+end;
+$$;
+
+revoke execute on function public.desligar_exigir_2fa(integer) from public, anon;
+grant execute on function public.desligar_exigir_2fa(integer) to authenticated;
+
+-- O administrador da instalação vê só se cada congregação exige o 2FA (nenhum dado dela).
+create or replace function public.congregacoes_2fa()
+returns table (congregacao_id integer, exige boolean)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.admin_da_instalacao() then
+    raise exception 'Apenas o administrador da instalação.' using errcode = 'insufficient_privilege';
+  end if;
+  return query select c.id, c.exigir_2fa from public.congregacoes c;
+end;
+$$;
+
+revoke execute on function public.congregacoes_2fa() from public, anon;
+grant execute on function public.congregacoes_2fa() to authenticated;
+
+-- =====================================================================
+-- 046: Servos ministeriais na comissão de serviço e 2FA opcional para qualquer pessoa
+--   * congregacoes.comissao_aceita_servos: o coordenador autoriza servos ministeriais a
+--     serem secretário ou superintendente de serviço quando faltam anciãos. O coordenador
+--     continua sendo ancião. Desligar só é possível sem servos na comissão.
+--   * A regra "toda função exige ancião" (pessoas_funcoes_anciao_check) passa a aceitar
+--     servo ministerial com secretário e/ou SS. Quem confere a autorização da congregação
+--     é trocar_funcao.
+--   * exige_segundo_fator(): além do ancião (e agora de qualquer pessoa na comissão de
+--     serviço) numa congregação que exige o 2FA, vale também para quem cadastrou um
+--     fator por conta própria (qualquer pessoa pode ativar o 2FA, em Configurações).
+-- =====================================================================
+
+alter table public.congregacoes
+  add column if not exists comissao_aceita_servos boolean not null default false;
+
+alter table public.pessoas drop constraint if exists pessoas_funcoes_anciao_check;
+alter table public.pessoas add constraint pessoas_funcoes_anciao_check
+  check (
+    cardinality(funcoes) = 0
+    or designacao = 'anciao'
+    or (designacao = 'servo_ministerial' and funcoes <@ array['secretario', 'superintendente_servico']::text[])
+  );
+
+-- Troca interna de uma função única na congregação (a da 020, aceitando servo
+-- ministerial em secretário e SS quando o coordenador autorizou).
+
+revoke execute on function public.trocar_funcao(uuid, text, boolean) from public, anon, authenticated;
+
+-- O coordenador autoriza (ou não) servos ministeriais na comissão de serviço.
+create or replace function public.definir_comissao_aceita_servos(valor boolean)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  congregacao_alvo integer := public.minha_congregacao_id();
+begin
+  if congregacao_alvo is null or valor is null or not public.coordenador_da(congregacao_alvo) then
+    raise exception 'Só o coordenador da congregação autoriza servos ministeriais na comissão de serviço.'
+      using errcode = 'insufficient_privilege';
+  end if;
+  if not valor and exists (
+    select 1 from public.pessoas
+    where congregacao_id = congregacao_alvo and designacao = 'servo_ministerial' and cardinality(funcoes) > 0
+  ) then
+    raise exception 'Há servos ministeriais na comissão de serviço. Designe anciãos para essas funções antes de desligar.';
+  end if;
+  update public.congregacoes set comissao_aceita_servos = valor where id = congregacao_alvo;
+end;
+$$;
+
+revoke execute on function public.definir_comissao_aceita_servos(boolean) from public, anon;
+grant execute on function public.definir_comissao_aceita_servos(boolean) to authenticated;
+
+-- 2FA: exigido do ancião e da comissão de serviço (se a congregação exige) e de quem
+-- cadastrou um fator por conta própria.
+
+-- Ligar a exigência só quando todos os que ela alcança (anciãos e comissão de serviço) já têm o fator.
+
+-- Servo ministerial com função: só pela Administração (a ficha da pessoa não muda sozinha).
 
 -- =====================================================================
 -- Dados iniciais (exemplo)

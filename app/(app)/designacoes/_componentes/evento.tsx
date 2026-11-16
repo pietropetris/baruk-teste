@@ -21,6 +21,7 @@ export function EventoSemana({
   horarioFim = null,
   editaMeio = false,
   editaFim = false,
+  parte = "tudo",
 }: {
   semana: string;
   evento: Evento;
@@ -31,6 +32,8 @@ export function EventoSemana({
   horarioFim?: string | null;
   editaMeio?: boolean;
   editaFim?: boolean;
+  /** "aviso": só o aviso do evento (topo, para todos); "edicao": só os controles de quem edita (fim da página). */
+  parte?: "aviso" | "edicao" | "tudo";
 }) {
   const [escolha, setEscolha] = useState(evento);
   const [nome, setNome] = useState(superintendente ?? "");
@@ -55,14 +58,15 @@ export function EventoSemana({
       </p>
     );
 
-  if (!podeEditar) {
+  if (parte === "edicao" && !podeEditar) return null;
+  if (parte === "aviso" || !podeEditar) {
     return aviso ? <div className="rounded-xl border border-primaria-100 bg-primaria-50/60 px-4 py-3">{aviso}</div> : null;
   }
 
   return (
     <div className="card flex flex-wrap items-end gap-3 p-4">
       {/* Quem edita também vê o aviso (ex.: Semana Especial e horários), como todos. */}
-      {aviso && <div className="basis-full rounded-lg bg-primaria-50/60 px-3 py-2">{aviso}</div>}
+      {aviso && parte !== "edicao" && <div className="basis-full rounded-lg bg-primaria-50/60 px-3 py-2">{aviso}</div>}
       <label className="space-y-1.5">
         <span className="label">Esta semana</span>
         <select

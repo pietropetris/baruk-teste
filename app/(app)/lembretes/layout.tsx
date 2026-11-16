@@ -19,7 +19,7 @@ export default function LembretesLayout({ children }: LayoutProps<"/lembretes">)
           <div>
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Lembretes</h1>
             <p className="mt-1 text-sm text-slate-500">
-              Escolha o que o Baruk deve lembrar você e a que horas (horário de Brasília).
+              Escolha o que o Baruk deve lembrar você e a que horas.
             </p>
           </div>
           <Suspense fallback={null}>

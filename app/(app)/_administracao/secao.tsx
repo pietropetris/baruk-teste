@@ -15,9 +15,11 @@ import {
 } from "@/lib/types";
 import { designarFuncao, designarServo, designarSuperintendenteGrupo } from "./actions";
 import { Designacao, type OpcaoPessoa } from "./designacao";
+import { ComissaoServos } from "./comissao-servos";
 import { EditoresDesignacoes } from "./editores-designacoes";
+import { SegurancaDoisFatores } from "./seguranca";
 
-// Administração da congregação: no fim de Pessoas da Congregação (secretário)
+// Administração da congregação: na aba Funções da Visão Congregacional (secretário)
 // e em /administracao (coordenador ou SS que não é secretário). O coordenador
 // designa secretário e SS; ele e o secretário designam os SGs. Servo de
 // contas, servo de publicações e administrador da conta bancária (migração
@@ -73,7 +75,7 @@ export async function SecaoAdministracao({
   const designa = (f: FuncaoApp) =>
     f === "coordenador" ? coordenador : f === "secretario" ? ehSecretario(pessoa) : ehSuperintendenteServico(pessoa);
 
-  const [pessoasRes, gruposRes, servosRes, historicoRes, editoresRes] = await Promise.all([
+  const [pessoasRes, gruposRes, servosRes, historicoRes, editoresRes, congregacaoRes] = await Promise.all([
     supabase
       .from("pessoas")
       .select("id, nome, designacao, funcoes, ativo")
@@ -104,7 +106,13 @@ export async function SecaoAdministracao({
       .select("pessoa_id")
       .eq("congregacao_id", pessoa.congregacao_id)
       .overrideTypes<{ pessoa_id: string }[], { merge: false }>(),
+    supabase
+      .from("congregacoes")
+      .select("comissao_aceita_servos")
+      .eq("id", pessoa.congregacao_id)
+      .maybeSingle<{ comissao_aceita_servos: boolean }>(),
   ]);
+  const aceitaServos = congregacaoRes.data?.comissao_aceita_servos ?? false;
 
   const erro = pessoasRes.error ?? gruposRes.error ?? servosRes.error;
   if (erro) throw new Error(`Erro ao carregar a administração: ${erro.message}`);
@@ -125,9 +133,17 @@ export async function SecaoAdministracao({
   };
 
   // Secretário e SS: anciãos ativos (com as funções que já têm, para avisar do acúmulo).
+  // Com a autorização do coordenador (migração 046), servos ministeriais também podem ser secretário ou SS.
   const anciaos: OpcaoPessoa[] = ativos
-    .filter((p) => p.designacao === "anciao")
-    .map((p) => ({ id: p.id, nome: p.nome, detalhe: p.funcoes.map((f) => ROTULO_FUNCAO[f]).join(", ") || undefined }));
+    .filter((p) => p.designacao === "anciao" || (aceitaServos && p.designacao === "servo_ministerial"))
+    .map((p) => ({
+      id: p.id,
+      nome: p.nome,
+      detalhe:
+        [p.designacao === "servo_ministerial" ? "Servo ministerial" : "", p.funcoes.map((f) => ROTULO_FUNCAO[f]).join(", ")]
+          .filter(Boolean)
+          .join(" · ") || undefined,
+    }));
 
   // Superintendente de grupo: anciãos e servos ativos; quem já é continua na lista.
   const designados = new Set(grupos.map((g) => g.superintendente_id));
@@ -175,8 +191,10 @@ export async function SecaoAdministracao({
             />
             <p className="flex items-start gap-2 rounded-lg border border-primaria-100 bg-primaria-50/60 px-3 py-2.5 text-sm text-primaria-800">
               <Info className="mt-0.5 size-4 shrink-0" />
-              Só anciãos aparecem na lista. Ao designar alguém, quem tinha a função deixa de tê-la.
+              {aceitaServos ? "Anciãos e servos ministeriais aparecem na lista." : "Só anciãos aparecem na lista."} Ao designar
+              alguém, quem tinha a função deixa de tê-la.
             </p>
+            <ComissaoServos ligado={aceitaServos} />
           </>
         ) : (
           <>
@@ -185,6 +203,8 @@ export async function SecaoAdministracao({
           </>
         )}
       </section>
+
+      {coordenador && <SegurancaDoisFatores supabase={supabase} pessoa={pessoa} />}
 
       <section className="card space-y-5 p-5 sm:p-6">
         <div>

@@ -129,15 +129,22 @@ export async function funcaoDaAcao(funcoes: Funcao[]) {
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims.sub;
   if (!userId) return null;
+  const aal = (claims.claims as { aal?: string }).aal ?? "aal1";
 
-  const { data: pessoa } = await supabase
-    .from("pessoas")
-    .select("id, congregacao_id, funcoes, ativo")
-    .eq("usuario_id", userId)
-    .eq("ativo", true)
-    .maybeSingle<Pick<Pessoa, "id" | "congregacao_id" | "funcoes" | "ativo">>();
+  const exigeFator = aal === "aal2" ? Promise.resolve({ data: false as boolean | null }) : supabase.rpc("exige_segundo_fator");
+  const [{ data: pessoa }, { data: precisaDoFator }] = await Promise.all([
+    supabase
+      .from("pessoas")
+      .select("id, congregacao_id, funcoes, ativo")
+      .eq("usuario_id", userId)
+      .eq("ativo", true)
+      .maybeSingle<Pick<Pessoa, "id" | "congregacao_id" | "funcoes" | "ativo">>(),
+    exigeFator,
+  ]);
 
   if (!pessoa || !pessoa.funcoes.some((f) => funcoes.includes(f))) return null;
+  // Segundo fator exigido e ainda não confirmado nesta sessão (migração 045/046): sem funções.
+  if (precisaDoFator === true) return null;
   return { supabase, pessoa };
 }
 

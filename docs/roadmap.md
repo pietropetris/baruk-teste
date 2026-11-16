@@ -270,3 +270,27 @@ Só quando outras congregações forem instalar o Baruk ([decisoes.md](decisoes.
   tela (e decidir o que fazer com meses editados depois).
 - **Corrigir mês antigo de quem hoje é PR** — confirmar que o comportamento atual
   (secretário escolhe o tipo livremente) atende.
+
+## Próximos passos (definidos em nov/2026)
+
+1. **2FA dos anciãos** — feito com app autenticador (docs/2fa.md). Falta a **passkey**
+   (biometria / senha do aparelho) como segundo fator.
+2. **Território offline para qualquer publicador** — pacote mínimo (limite, quadras, casas,
+   "não visitar"), cifrado, com prazo e atualização por versão; baixar ao ser designado ou
+   compartilhado e, fora disso, qualquer publicador pode baixar. Exige abrir a leitura de
+   Territórios no banco para todos os publicadores (sem observações). PWA no iPhone
+   (o Safari apaga dados sem uso por ~7 dias).
+3. **Dados pessoais em modo escolhido pela congregação** (lembrete para decidir depois):
+   - Modos: **nuvem** (banco, protegido por RLS e 2FA) e **criptografia ponta a ponta**
+     (o banco guarda só texto cifrado; a chave fica nos aparelhos dos anciãos). **Local
+     total** ficou de fora por ora, mas a camada de acesso aos dados sensíveis deve nascer
+     pronta para um terceiro adaptador.
+   - Escopo: tudo o que for pessoal e sensível, menos o nome e o que as outras áreas usam
+     (sexo, batismo e situação alimentam regras de designação e o S-21). Fazer antes o
+     levantamento campo a campo; cuidar do S-21 se algum desses campos ficar cifrado.
+   - Chave: digitada/recebida **uma vez por aparelho** (de outro ancião, por QR/código),
+     guardada como chave não exportável e liberada por biometria/senha do aparelho; frase
+     de recuperação guardada pelo coordenador; trocar a chave quando um ancião sair.
+   - Quem escolhe: o administrador da instalação define os modos permitidos e o
+     coordenador escolhe; migração assistida, com cópia antes de apagar.
+   - Decisão pendente: servo ministerial que é SG lê dados de registro do grupo.

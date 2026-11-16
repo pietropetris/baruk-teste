@@ -87,24 +87,6 @@ export function Limpeza({
             {ordem.length === 0 ? "Nenhum grupo de limpeza criado." : "O rodízio ainda não começou."}
           </p>
         )}
-        {podeEditar && ordem.length > 0 && (
-          <label className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-slate-600">Nesta semana:</span>
-            <select
-              value={daSemana.excecao && daSemana.grupo ? String(daSemana.grupo.id) : ""}
-              disabled={ocupado}
-              onChange={(e) => executar(() => definirExcecaoLimpeza(semana, e.target.value ? Number(e.target.value) : null))}
-              className="input w-auto px-2.5 py-1.5"
-            >
-              <option value="">Pelo rodízio{pelaOrdem ? ` (${pelaOrdem.nome})` : ""}</option>
-              {ordem.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.nome}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
       </section>
 
       {ordem.length > 0 && inicio && (
@@ -127,6 +109,26 @@ export function Limpeza({
         </section>
       )}
 
+      {podeEditar && ordem.length > 0 && (
+        <section className="card p-4 sm:p-5">
+          <label className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-slate-600">Nesta semana:</span>
+            <select
+              value={daSemana.excecao && daSemana.grupo ? String(daSemana.grupo.id) : ""}
+              disabled={ocupado}
+              onChange={(e) => executar(() => definirExcecaoLimpeza(semana, e.target.value ? Number(e.target.value) : null))}
+              className="input w-auto px-2.5 py-1.5"
+            >
+              <option value="">Pelo rodízio{pelaOrdem ? ` (${pelaOrdem.nome})` : ""}</option>
+              {ordem.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.nome}
+                </option>
+              ))}
+            </select>
+          </label>
+        </section>
+      )}
       {podeEditar && (
         <Grupos
           semana={semana}

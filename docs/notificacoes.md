@@ -13,10 +13,17 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   (`_relatorio/`, `_funcoes/`, `_canais.tsx`). Em Configurações fica só o
   *onde receber*.
 - **Eventos** (`eventos_congregacao`): o secretário cadastra tipo, nome
-  (obrigatório em "Outro"), data, hora e observação; todos da congregação
-  veem. Cada pessoa escolhe avisar ou não, quantos dias antes (no dia, 1, 2 ou
-  7) e a hora (padrão: 1 dia antes, 18h). Envio em `lib/notificacoes/agenda.ts`
-  (tipo `evento`, referência = id do evento); não avisa evento que já começou.
+  (obrigatório em "Outro"), data e hora de início (hora opcional), data e hora
+  de término (opcionais, para eventos de vários dias) e observação; tipos incluem
+  Manutenção do Salão do Reino e Recreação da Congregação (migração 043). Todos
+  da congregação veem. Cada pessoa escolhe avisar ou não, **até 3 lembretes**
+  (de "no dia" a 180 dias ≈ 6 meses antes: lista pronta em dias, semanas e meses,
+  ou "outro número de dias"; coluna `eventos_lembretes`), cada um com a sua hora
+  (`eventos_horas`, migração 044; padrão: 1 dia antes, 18h). Envio em `lib/notificacoes/agenda.ts` (tipo `evento`, referência =
+  id do evento para o lembrete mais próximo e `id:dias` para os demais): dos
+  lembretes já vencidos só o mais próximo do evento sai, então um evento
+  cadastrado em cima da hora não dispara os antigos de uma vez. Não avisa evento
+  que já começou (se tiver hora).
 - **Designações**: resumo semanal por pessoa (tipo `designacoes`, referência =
   segunda da semana) com partes das reuniões (inclui ajudante, leitor,
   indicador, som e microfone), dirigência de saída de campo e limpeza. Domingo

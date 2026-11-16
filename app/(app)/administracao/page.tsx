@@ -6,8 +6,8 @@ import { SecaoAdministracao } from "../_administracao/secao";
 
 export const metadata: Metadata = { title: "Administração" };
 
-// Coordenador ou SS que não é secretário (o secretário vê a administração no
-// fim de Pessoas da Congregação). O SS designa o servo de publicações.
+// Coordenador ou SS que não é secretário (o secretário vê a administração na
+// aba Funções da Visão Congregacional). O SS designa o servo de publicações.
 export default function AdministracaoPage() {
   return (
     <Suspense fallback={<div className="skeleton h-96 rounded-2xl" />}>
@@ -18,7 +18,7 @@ export default function AdministracaoPage() {
 
 async function Administracao() {
   const { supabase, pessoa } = await exigirAdministracao();
-  if (ehSecretario(pessoa)) redirect("/secretario/pessoas#administracao");
+  if (ehSecretario(pessoa)) redirect("/secretario/funcoes");
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">

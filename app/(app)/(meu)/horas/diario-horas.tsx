@@ -8,7 +8,9 @@ import {
   Clock,
   Download,
   HardHat,
+  Mic,
   Minus,
+  Square,
   Pencil,
   Plus,
   Trash2,
@@ -38,6 +40,8 @@ import {
 import { deslocarMes, mesAtual, rotuloMes, rotuloMesTitulo } from "@/lib/mes";
 import type { ServicoIntegral } from "@/lib/types";
 import { CampoData } from "../../_visao/campo-data";
+import { OndasVoz, useCapturaVoz } from "../../_visao/captura-voz";
+import { interpretarHoras } from "@/lib/voz/horas";
 import { MenuAcoes } from "../../_visao/menu-acoes";
 
 const PASSO = 15;
@@ -182,22 +186,6 @@ export function DiarioHoras({
         </div>
       </div>
 
-      {servicoIntegral === null && carregado && (
-        <label className="card flex cursor-pointer items-center gap-3 px-4 py-3.5 text-sm transition select-none hover:bg-slate-50 has-checked:border-primaria-300 has-checked:bg-primaria-50/60">
-          <input
-            type="checkbox"
-            checked={auxiliar}
-            onChange={(e) => alternarAuxiliar(e.target.checked)}
-            className="size-4 accent-primaria-600"
-          />
-          <span>
-            <span className="font-medium text-slate-900">
-              {mes === hoje ? "Estou de pioneiro auxiliar" : "Fui pioneiro auxiliar"} em {rotuloMes(mes).split(" ")[0]}
-            </span>
-            <span className="block text-xs text-slate-500">Marque para registrar as horas deste mês</span>
-          </span>
-        </label>
-      )}
 
       {aviso && (
         <div
@@ -213,9 +201,7 @@ export function DiarioHoras({
         </div>
       )}
 
-      {carregado && (podeLancar || doMes.length > 0) && (
-        <Resumo mes={mes} campo={totais.campo} ldc={pr || totais.ldc.minutos > 0 ? totais.ldc : null} />
-      )}
+
 
       {carregado && podeLancar && (
         <FormLancamento
@@ -227,6 +213,22 @@ export function DiarioHoras({
           onCancelar={() => setEditando(null)}
           onErro={(texto) => setAviso({ tipo: "erro", texto })}
         />
+      )}
+      {servicoIntegral === null && carregado && (
+        <label className="card flex cursor-pointer items-center gap-3 px-4 py-3.5 text-sm transition select-none hover:bg-slate-50 has-checked:border-primaria-300 has-checked:bg-primaria-50/60">
+          <input
+            type="checkbox"
+            checked={auxiliar}
+            onChange={(e) => alternarAuxiliar(e.target.checked)}
+            className="size-4 accent-primaria-600"
+          />
+          <span>
+            <span className="font-medium text-slate-900">
+              {mes === hoje ? "Estou de pioneiro auxiliar" : "Fui pioneiro auxiliar"} em {rotuloMes(mes).split(" ")[0]}
+            </span>
+            <span className="block text-xs text-slate-500">Marque para registrar as horas deste mês</span>
+          </span>
+        </label>
       )}
 
       {carregado && doMes.length > 0 && (
@@ -274,6 +276,10 @@ export function DiarioHoras({
             ))}
           </ul>
         </section>
+      )}
+
+      {carregado && (podeLancar || doMes.length > 0) && (
+        <Resumo mes={mes} campo={totais.campo} ldc={pr || totais.ldc.minutos > 0 ? totais.ldc : null} />
       )}
 
       {carregado && !podeLancar && doMes.length === 0 && (
@@ -355,6 +361,36 @@ function FormLancamento({
   const [texto, setTexto] = useState(editando ? duracaoParaCampo(editando.minutos) : "");
   const [ldc, setLdc] = useState(editando?.ldc ?? false);
   const [nota, setNota] = useState(editando?.nota ?? "");
+  // Dia trazido pela fala: o campo de data guarda o próprio valor, então ele é refeito com a nova data.
+  const [dia, setDia] = useState(dataInicial);
+  const [mensagemVoz, setMensagemVoz] = useState<string | null>(null);
+
+  const voz = useCapturaVoz({
+    silencioMs: 4000,
+    maximoMs: 30_000,
+    onTerminar: (fala, erroVoz) => {
+      if (erroVoz) return;
+      if (!fala) {
+        setMensagemVoz("Não ouvi nada. Tente de novo.");
+        return;
+      }
+      const lido = interpretarHoras(fala, hoje);
+      if (lido.minutos === null) {
+        setMensagemVoz(`Não entendi o tempo em “${fala}”. Diga, por exemplo: “duas horas e meia ontem”.`);
+        return;
+      }
+      setTexto(duracaoParaCampo(lido.minutos));
+      if (lido.data && lido.data <= hoje) setDia(lido.data);
+      if (lido.ldc && pr) setLdc(true);
+      if (lido.nota) setNota(lido.nota.slice(0, 200));
+      setMensagemVoz("Confira os campos e toque em Registrar.");
+    },
+  });
+
+  function falarRegistro() {
+    setMensagemVoz(null);
+    voz.falar();
+  }
 
   const minutos = lerDuracao(texto);
   const invalida = texto.trim() !== "" && minutos === null;
@@ -388,7 +424,7 @@ function FormLancamento({
     <form onSubmit={enviar} className="card space-y-4 p-5 sm:p-6">
       <h2 className="font-semibold text-slate-900">{editando ? "Alterar lançamento" : "Registrar horas"}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
-        <CampoData id="data" name="data" rotulo="Dia" valorInicial={dataInicial} porExtenso />
+        <CampoData key={dia} id="data" name="data" rotulo="Dia" valorInicial={dia} porExtenso />
         <div className="space-y-1.5">
           <label htmlFor="tempo" className="label">
             Tempo
@@ -460,8 +496,32 @@ function FormLancamento({
         />
       </div>
 
+      {voz.ouvindo && (
+        <div role="status" className="space-y-2 rounded-xl border border-primaria-200 bg-primaria-50/60 p-3">
+          <div className="flex items-center gap-3">
+            <OndasVoz alturas={voz.alturas} />
+            <button type="button" onClick={voz.parar} className="btn-secondary shrink-0 py-1.5 text-sm">
+              <Square className="size-3.5 fill-current" />
+              Parar
+            </button>
+          </div>
+          <p className="text-sm text-slate-600">{voz.texto || "Ouvindo… diga o tempo e, se quiser, o dia."}</p>
+        </div>
+      )}
+      {(mensagemVoz || voz.erro) && !voz.ouvindo && (
+        <p role="status" className={`text-sm ${voz.erro ? "text-red-600" : "text-slate-600"}`}>
+          {voz.erro ?? mensagemVoz}
+        </p>
+      )}
+
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className="btn-primary">
+        {voz.suporte && !voz.ouvindo && (
+          <button type="button" onClick={falarRegistro} className="btn-secondary">
+            <Mic className="size-4" />
+            Falar registro de horas
+          </button>
+        )}
+        <button type="submit" className="btn-primary" disabled={voz.ouvindo}>
           {editando ? <Pencil className="size-4" /> : <Plus className="size-4" />}
           {editando ? "Salvar alteração" : "Registrar"}
         </button>

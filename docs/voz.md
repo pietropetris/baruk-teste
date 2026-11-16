@@ -59,3 +59,16 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   (Haiku): 25 certas e "quantos não enviaram?" abre a Visão Congregacional
   (perguntas sobre dados ainda não existem).
 
+## Motores de transcrição e "Falar registro de horas"
+
+- **Motores** (`lib/voz/`): `tipos.ts` define `MotorVoz` (`iniciar(opcoes, retornos)` → `{ parar, cancelar }`,
+  com `onTexto` parcial e `onFim` final). Hoje só o do navegador (`motor-navegador.ts`, Web Speech; religa nas
+  pausas e junta os trechos). `motores.ts` escolhe o motor por `NEXT_PUBLIC_VOZ_MOTOR` (`navegador` padrão;
+  `ia` e `whisper` são ganchos ainda indisponíveis, com a descrição de como implementar: IA grava o áudio e
+  transcreve pela camada `lib/ia/`; Whisper roda um modelo instalado) e volta ao do navegador se o escolhido
+  não estiver disponível. O hook `useCapturaVoz` (`_visao/captura-voz.tsx`) usa o motor, então Meu relatório,
+  o assistente e Registrar horas trocam de motor sem mudanças.
+- **Falar registro de horas** (Registrar horas, antes do botão Registrar; some sem reconhecimento de fala):
+  ouve até 4 s de silêncio ou 30 s, interpreta **só por regras** (`lib/voz/horas.ts`, sem IA: tempo — "duas horas
+  e meia", "1h30", "45 minutos" —, dia — hoje, ontem, anteontem, "dia 12", dd/mm, dia da semana —, LDC/abono/
+  construção e "nota …") e preenche o formulário; nada é gravado até a pessoa tocar em Registrar.

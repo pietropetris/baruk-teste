@@ -4,8 +4,8 @@ import { COLUNAS_SILENCIO, silencioDe, type LinhaSilencio } from "@/lib/notifica
 
 type Linha = LinhaSilencio & {
   eventos_ativo: boolean;
-  eventos_dias_antes: number;
-  hora_eventos: number;
+  eventos_lembretes: number[];
+  eventos_horas: number[];
   designacoes_ativo: boolean;
   designacoes_dia: number;
   hora_designacoes: number;
@@ -26,7 +26,7 @@ export async function carregarPreferencias() {
   const { data, error } = await supabase
     .from("notificacoes_preferencias")
     .select(
-      `${COLUNAS_SILENCIO}, eventos_ativo, eventos_dias_antes, hora_eventos, designacoes_ativo, designacoes_dia, hora_designacoes, vespera_ativo, hora_vespera, editor_ativo, hora_editor`,
+      `${COLUNAS_SILENCIO}, eventos_ativo, eventos_lembretes, eventos_horas, designacoes_ativo, designacoes_dia, hora_designacoes, vespera_ativo, hora_vespera, editor_ativo, hora_editor`,
     )
     .eq("pessoa_id", pessoa.id)
     .maybeSingle<Linha>();
@@ -47,8 +47,7 @@ export async function carregarPreferencias() {
     },
     eventos: {
       ativo: data?.eventos_ativo ?? true,
-      diasAntes: data?.eventos_dias_antes ?? 1,
-      hora: data?.hora_eventos ?? 18,
+      lembretes: (data?.eventos_lembretes ?? [1]).map((dias, i) => ({ dias, hora: data?.eventos_horas?.[i] ?? 18 })),
     },
     designacoes: {
       ativo: data?.designacoes_ativo ?? true,

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { BookUser, CalendarCheck, ClipboardList, Network, UserRound } from "lucide-react";
+import { BookUser, CalendarCheck, ClipboardList, Network, ShieldCheck, UserRound } from "lucide-react";
 import { AbasArea, type Aba } from "../_visao/abas-area";
 
 const PRINCIPAIS: Aba[] = [
@@ -14,6 +14,7 @@ const PRINCIPAIS: Aba[] = [
 const SECUNDARIAS: Aba[] = [
   { href: "/secretario/pessoas", rotulo: "Pessoas", icone: UserRound },
   { href: "/secretario/grupos", rotulo: "Grupos", icone: Network },
+  { href: "/secretario/funcoes", rotulo: "Funções", icone: ShieldCheck },
 ];
 
 /** Todas as abas, na ordem (subitens da barra lateral no desktop). */

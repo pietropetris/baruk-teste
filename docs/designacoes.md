@@ -52,6 +52,7 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   distingue). Ao marcar uma das duas, a pessoa sai das designações da semana
   atual em diante (`definir_situacao_partes`). Nas partes do ministério, designado e
   ajudante do mesmo sexo ou da mesma família (trigger `validar_par_parte`).
+- **Ordem das páginas** (meio, fim de semana, campo, limpeza): título e seletor de semana, depois a programação da semana (com o aviso do evento), em seguida Indicadores e som (nas reuniões) e só no fim as opções de edição (Esta semana/evento e horários, grupo da semana na limpeza, grupos, gerenciar saídas), porque quem edita também usa a tela só para consultar. O aviso do evento (`EventoSemana parte="aviso"`) fica no topo; os controles (`parte="edicao"`, "Esta semana") só aparecem com a edição da reunião ativa (estado compartilhado em `edicao-semana.tsx`; sem reunião na semana, ficam sempre visíveis). "Montar designações" fica no card só enquanto a semana não tem designações; com elas, "Editar designações" vai para a base da página, como primeiro botão (`RodapeAcoes`), seguido de "Montar/editar múltiplas semanas" e "Exportar". Na lista de várias semanas o botão continua no card de cada semana.
 - **Exportação em PDF e JPEG** (botão "Exportar" ao lado do seletor de semana;
   feita no navegador, nada sai do aparelho; sem migração): o desenho é um canvas
   A4 em pé (`lib/designacoes/exportacao/`), e o PDF e o JPEG saem da mesma

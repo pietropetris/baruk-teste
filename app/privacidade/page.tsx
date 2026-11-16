@@ -156,7 +156,8 @@ export default function PrivacidadePage() {
           </li>
           <li>
             <strong>Reconhecimento de fala:</strong> a transcrição da voz é feita pelo navegador, que pode usar o
-            serviço da própria empresa (Google no Chrome, Apple no Safari).
+            serviço da própria empresa (Google no Chrome, Apple no Safari). Em Registrar horas, o texto falado é
+            interpretado no próprio aparelho, sem IA, e nada é enviado ao Baruk até você tocar em Registrar.
           </li>
           <li>
             <strong>Notificações e e-mails:</strong> os avisos passam pelo serviço de envio do navegador (Google,
@@ -172,6 +173,18 @@ export default function PrivacidadePage() {
             dados do OpenStreetMap). Ao importar casas num território, o aparelho baixa os contornos públicos de
             construções da região (VIDA, no Source Cooperative, ou OpenStreetMap); esses serviços recebem só a área
             consultada.
+          </li>
+          <li>
+            <strong>Verificação em duas etapas:</strong> opcional para todos e obrigatória para anciãos e comissão de serviço, se o coordenador exigir. O segredo do app autenticador é
+            guardado pelo serviço de login do Baruk (Supabase Auth), assim como a chave pública de uma passkey (a
+            biometria e a senha do aparelho não saem dele); os códigos de recuperação ficam no banco
+            só como uma impressão digital irreversível (hash), e cada um vale uma vez.
+          </li>
+          <li>
+            <strong>Tema alternado:</strong> em Configurações → Aparência, o tema pode alternar entre claro e
+            escuro pelo nascer e pôr do sol. O cálculo é feito no próprio aparelho, com a localização da
+            congregação ou, se você tocar em “Usar a localização deste aparelho”, a do aparelho; nada disso é
+            enviado a ninguém.
           </li>
         </Lista>
       </Secao>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Rows3 } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { deslocarSemana, rotuloSemana, segundaDe, somarDias } from "@/lib/designacoes/semana";
 
 // Seletor de semana das designações: ‹ Semana de 3 – 9 de nov. de 2026 ›, o
@@ -24,13 +24,11 @@ export function SeletorSemana({
   caminho,
   semana,
   semanas,
-  podeMultiplas,
 }: {
   caminho: string;
   semana: string;
   /** Quantas semanas a lista mostra (1 = uma semana só). */
   semanas: number;
-  podeMultiplas: boolean;
 }) {
   const multiplas = semanas > 1;
   const sufixo = multiplas ? `&semanas=${semanas}` : "";
@@ -47,15 +45,6 @@ export function SeletorSemana({
           <ChevronRight className="size-5" />
         </Link>
       </div>
-      {podeMultiplas && (
-        <Link
-          href={multiplas ? `${caminho}?semana=${semana}` : `${caminho}?semana=${semana}&semanas=4`}
-          className="btn-secondary h-11 shrink-0 gap-1.5 px-3 text-sm"
-        >
-          <Rows3 className="size-4" />
-          {multiplas ? "Voltar a uma semana" : "Montar/editar múltiplas semanas"}
-        </Link>
-      )}
       <CalendarioSemana caminho={caminho} semana={semana} sufixo={sufixo} />
     </div>
   );

@@ -1,5 +1,5 @@
 import "server-only";
-import { COLUNAS_EVENTO, dataCurta, horaCurta, nomeDoEvento, type Evento } from "@/lib/eventos";
+import { COLUNAS_EVENTO, horaCurta, MAX_DIAS_ANTES_EVENTO, nomeDoEvento, quandoDoEvento, type Evento } from "@/lib/eventos";
 import { grupoDaSemana, type GrupoLimpeza } from "@/lib/designacoes/limpeza";
 import { diaDaSemana, rotuloSemana, somarDias, segundaDe } from "@/lib/designacoes/semana";
 import { ROTULO_PARTE, type TipoParte } from "@/lib/designacoes/tipos";
@@ -24,8 +24,8 @@ type Preferencia = {
   pessoa_id: string;
   email: boolean;
   eventos_ativo: boolean;
-  eventos_dias_antes: number;
-  hora_eventos: number;
+  eventos_lembretes: number[];
+  eventos_horas: number[];
   designacoes_ativo: boolean;
   designacoes_dia: number;
   hora_designacoes: number;
@@ -38,8 +38,8 @@ type Preferencia = {
 const PADRAO: Omit<Preferencia, "pessoa_id"> = {
   email: false,
   eventos_ativo: true,
-  eventos_dias_antes: 1,
-  hora_eventos: 18,
+  eventos_lembretes: [1],
+  eventos_horas: [18],
   designacoes_ativo: true,
   designacoes_dia: 0,
   hora_designacoes: 18,
@@ -95,7 +95,7 @@ export async function enviarAgenda(instante: Date, origem: string): Promise<Resu
     admin
       .from("notificacoes_preferencias")
       .select(
-        "pessoa_id, email, eventos_ativo, eventos_dias_antes, hora_eventos, designacoes_ativo, designacoes_dia, hora_designacoes, vespera_ativo, hora_vespera, editor_ativo, hora_editor",
+        "pessoa_id, email, eventos_ativo, eventos_lembretes, eventos_horas, designacoes_ativo, designacoes_dia, hora_designacoes, vespera_ativo, hora_vespera, editor_ativo, hora_editor",
       )
       .overrideTypes<Preferencia[], { merge: false }>(),
     admin
@@ -107,7 +107,7 @@ export async function enviarAgenda(instante: Date, origem: string): Promise<Resu
       .from("eventos_congregacao")
       .select(`congregacao_id, ${COLUNAS_EVENTO}`)
       .gte("data", hoje)
-      .lte("data", somarDias(hoje, 7))
+      .lte("data", somarDias(hoje, MAX_DIAS_ANTES_EVENTO))
       .overrideTypes<(Evento & { congregacao_id: number })[], { merge: false }>(),
   ]);
   for (const r of [pessoasRes, inscricoesRes, preferenciasRes, enviadasRes, eventosRes]) {
@@ -137,17 +137,30 @@ export async function enviarAgenda(instante: Date, origem: string): Promise<Resu
     const eventosDe = Map.groupBy(eventosRes.data ?? [], (e) => e.congregacao_id);
     for (const p of pessoas) {
       const pref = prefDe(p.id);
-      if (!pref.eventos_ativo || hora < pref.hora_eventos || !recebe(p)) continue;
+      if (!pref.eventos_ativo || !recebe(p)) continue;
+      // Cada lembrete tem a sua antecedência e a sua hora (da mais próxima do evento para a mais distante).
+      const dias = pref.eventos_lembretes?.length ? pref.eventos_lembretes : [1];
+      const antecedencias = dias
+        .map((d, i) => ({ dias: d, hora: pref.eventos_horas?.[i] ?? 18 }))
+        .sort((x, y) => x.dias - y.dias);
       for (const e of eventosDe.get(p.congregacao_id) ?? []) {
-        if (somarDias(e.data, -pref.eventos_dias_antes) > hoje) continue; // ainda não é a hora de avisar
-        if (e.data === hoje && Number(e.hora.slice(0, 2)) <= hora) continue; // já começou
+        // Dos lembretes já vencidos, só vale o mais próximo do evento: quem cadastra um
+        // evento em cima da hora não recebe os lembretes antigos de uma vez.
+        const vencidos = antecedencias.filter((l) => {
+          const dia = somarDias(e.data, -l.dias);
+          return dia < hoje || (dia === hoje && hora >= l.hora);
+        });
+        if (vencidos.length === 0) continue; // ainda não é a hora de avisar
+        const dias = vencidos[0].dias;
+        if (e.data === hoje && e.hora && Number(e.hora.slice(0, 2)) <= hora) continue; // já começou
         const aviso: Aviso = {
           titulo: nomeDoEvento(e),
-          texto: `${dataCurta(e.data)} às ${horaCurta(e.hora)}${e.observacao ? ` · ${e.observacao}` : ""}`,
+          texto: `${quandoDoEvento(e)}${e.observacao ? ` · ${e.observacao}` : ""}`,
           caminho: "/lembretes/eventos",
           marca: `baruk-evento-${e.id}`,
         };
-        await entrega.avisar(p, "evento", String(e.id), aviso);
+        // O lembrete mais próximo do evento mantém a referência de antes (sem repetir avisos já enviados).
+        await entrega.avisar(p, "evento", dias === antecedencias[0].dias ? String(e.id) : `${e.id}:${dias}`, aviso);
       }
     }
 

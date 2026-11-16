@@ -6,7 +6,8 @@ import { semReuniao } from "@/lib/designacoes/tipos";
 import { getPessoa } from "@/lib/pessoa";
 import { CadastroIndisponivel } from "../../_visao/cadastro-indisponivel";
 import { BlocoSemana, listaSemanas, MaisSemanas } from "../_componentes/bloco-semana";
-import { Cabecalho } from "../_componentes/cabecalho";
+import { Cabecalho, RodapeAcoes } from "../_componentes/cabecalho";
+import { BotaoEditarSemana, EdicaoSemana, EdicaoSemanaSe, SoEditando } from "../_componentes/edicao-semana";
 import { EventoSemana } from "../_componentes/evento";
 import { ResumoApoio } from "../_componentes/resumo-apoio";
 import { ReuniaoFim } from "../_componentes/reuniao-fim";
@@ -41,20 +42,30 @@ async function Conteudo({
   const semana = semanaDaUrl(semanaParam);
   const quantas = quantasSemanas(semanasParam);
 
+  // Semana única que já tem designações: "Editar designações" vai para a base da página.
+  const dadosUnica = quantas === 1 ? await getSemana(semana) : null;
+  const editarNaBase =
+    dadosUnica !== null &&
+    base.areas.has("fim_semana") &&
+    !semReuniao(dadosUnica.evento) &&
+    dadosUnica.partes.some((p) => p.reuniao === "fim_semana" && p.secao !== "apoio");
+
   return (
+    <EdicaoSemana>
     <div className="space-y-5">
       <Cabecalho
         titulo="Reunião do fim de semana"
         caminho={CAMINHO}
         semana={semana}
         semanas={quantas}
-        podeMultiplas={base.areas.has("fim_semana")}
       />
       {listaSemanas(semana, quantas).map((s) => (
         <Semana key={s} semana={s} varias={quantas > 1} base={base} />
       ))}
       {quantas > 1 && <MaisSemanas caminho={CAMINHO} semana={semana} quantas={quantas} />}
+      <RodapeAcoes caminho={CAMINHO} semana={semana} semanas={quantas} antes={editarNaBase ? <BotaoEditarSemana /> : undefined} podeMultiplas={base.areas.has("fim_semana")} />
     </div>
+    </EdicaoSemana>
   );
 }
 
@@ -63,31 +74,49 @@ async function Semana({ semana, varias, base }: { semana: string; varias: boolea
   const podeEditar = base.areas.has("fim_semana");
   return (
     <BlocoSemana semana={semana} varias={varias}>
-      <EventoSemana
-        key={semana}
-        semana={semana}
-        evento={dados.evento}
-        superintendente={dados.superintendente}
-        podeEditar={podeEditar || base.areas.has("meio_semana")}
-        horarioMeio={dados.horarioMeio}
-        horarioFim={dados.horarioFim}
-        editaMeio={base.areas.has("meio_semana")}
-        editaFim={podeEditar}
-      />
-      {semReuniao(dados.evento) ? null : (
-        <>
-          <ReuniaoFim
-            key={`${semana}-${dados.evento}`}
+      <EdicaoSemanaSe ativo={varias}>
+        <EventoSemana
+          key={`${semana}-aviso`}
+          semana={semana}
+          evento={dados.evento}
+          superintendente={dados.superintendente}
+          podeEditar={podeEditar || base.areas.has("meio_semana")}
+          horarioMeio={dados.horarioMeio}
+          horarioFim={dados.horarioFim}
+          editaMeio={base.areas.has("meio_semana")}
+          editaFim={podeEditar}
+          parte="aviso"
+        />
+        {semReuniao(dados.evento) ? null : (
+          <>
+            <ReuniaoFim
+              key={`${semana}-${dados.evento}`}
+              semana={semana}
+              partes={dados.partes}
+              pessoas={base.pessoas}
+              podeEditar={podeEditar}
+              varias={varias}
+              visita={dados.evento === "visita_superintendente"}
+              superintendente={dados.superintendente}
+            />
+            <ResumoApoio partes={dados.partes} pessoas={base.pessoas} reuniao="fim_semana" semana={semana} />
+          </>
+        )}
+        <SoEditando sempre={semReuniao(dados.evento)}>
+          <EventoSemana
+            key={semana}
             semana={semana}
-            partes={dados.partes}
-            pessoas={base.pessoas}
-            podeEditar={podeEditar}
-            visita={dados.evento === "visita_superintendente"}
+            evento={dados.evento}
             superintendente={dados.superintendente}
+            podeEditar={podeEditar || base.areas.has("meio_semana")}
+            horarioMeio={dados.horarioMeio}
+            horarioFim={dados.horarioFim}
+            editaMeio={base.areas.has("meio_semana")}
+            editaFim={podeEditar}
+            parte="edicao"
           />
-          <ResumoApoio partes={dados.partes} pessoas={base.pessoas} reuniao="fim_semana" semana={semana} />
-        </>
-      )}
+        </SoEditando>
+      </EdicaoSemanaSe>
     </BlocoSemana>
   );
 }

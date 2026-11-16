@@ -2,8 +2,10 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, FileText, ShieldCheck, Trash2, type LucideIcon } from "lucide-react";
-import { Aparencia } from "./aparencia";
+import { getPessoa } from "@/lib/pessoa";
+import { Aparencia, type LocalDoSol } from "./aparencia";
 import { SecaoNotificacoes } from "./_notificacoes/secao";
+import { SecaoSeguranca } from "./_seguranca/secao";
 
 export const metadata: Metadata = { title: "Configurações" };
 
@@ -15,7 +17,12 @@ export default function ConfiguracoesPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Configurações</h1>
       </div>
-      <Aparencia />
+      <Suspense fallback={<div className="skeleton h-48 rounded-2xl" />}>
+        <AparenciaComLocal />
+      </Suspense>
+      <Suspense fallback={<div className="skeleton h-40 rounded-2xl" />}>
+        <SecaoSeguranca />
+      </Suspense>
       <Suspense fallback={<div className="skeleton h-64 rounded-2xl" />}>
         <SecaoNotificacoes />
       </Suspense>
@@ -45,4 +52,21 @@ function Item({ href, icone: Icone, rotulo }: { href: string; icone: LucideIcon;
       </Link>
     </li>
   );
+}
+
+/** A aparência é do aparelho; só o lugar do "alternado pelo sol" vem da congregação (Territórios). */
+async function AparenciaComLocal() {
+  const { supabase, pessoa } = await getPessoa();
+  let local: LocalDoSol | null = null;
+  if (pessoa) {
+    const { data } = await supabase
+      .from("congregacoes")
+      .select("localizacao_nome, localizacao_lat, localizacao_lon")
+      .eq("id", pessoa.congregacao_id)
+      .maybeSingle<{ localizacao_nome: string | null; localizacao_lat: number | null; localizacao_lon: number | null }>();
+    if (data?.localizacao_nome && data.localizacao_lat != null && data.localizacao_lon != null) {
+      local = { nome: data.localizacao_nome, lat: data.localizacao_lat, lon: data.localizacao_lon };
+    }
+  }
+  return <Aparencia local={local} />;
 }

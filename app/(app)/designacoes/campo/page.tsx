@@ -7,7 +7,7 @@ import { getPessoa } from "@/lib/pessoa";
 import type { TerritorioDaSaida, TerritorioOpcao } from "@/lib/territorios/tipos";
 import { CadastroIndisponivel } from "../../_visao/cadastro-indisponivel";
 import { BlocoSemana, listaSemanas, MaisSemanas } from "../_componentes/bloco-semana";
-import { Cabecalho } from "../_componentes/cabecalho";
+import { Cabecalho, RodapeAcoes } from "../_componentes/cabecalho";
 import { Campo } from "../_componentes/campo";
 
 export const metadata: Metadata = { title: "Reuniões de campo" };
@@ -69,7 +69,6 @@ async function Conteudo({
         caminho={CAMINHO}
         semana={semana}
         semanas={quantas}
-        podeMultiplas={base.areas.has("campo")}
       />
       {listaSemanas(semana, quantas).map((s) => (
         <Semana
@@ -84,6 +83,7 @@ async function Conteudo({
         />
       ))}
       {quantas > 1 && <MaisSemanas caminho={CAMINHO} semana={semana} quantas={quantas} />}
+      <RodapeAcoes caminho={CAMINHO} semana={semana} semanas={quantas} podeMultiplas={base.areas.has("campo")} />
     </div>
   );
 }

@@ -23,18 +23,26 @@ async function Designacoes() {
   const prefs = await carregarPreferencias();
   if (!prefs) return null;
   return (
-    <section className="card overflow-hidden">
-      <AvisoDesignacoes inicial={prefs.designacoes} />
-      <AvisoVespera inicial={prefs.vespera} />
-      {prefs.editor.eEditor && <AvisoEditor inicial={prefs.editor} />}
+    <div className="space-y-4">
+      <section className="card overflow-hidden">
+        <AvisoDesignacoes inicial={prefs.designacoes} />
+      </section>
+      <section className="card overflow-hidden">
+        <AvisoVespera inicial={prefs.vespera} />
+      </section>
+      {prefs.editor.eEditor && (
+        <section className="card overflow-hidden">
+          <AvisoEditor inicial={prefs.editor} />
+        </section>
+      )}
       <Link
         href="/designacoes"
-        className="flex items-center gap-3 border-t border-slate-100 px-5 py-3.5 text-sm font-medium text-primaria-700 transition hover:bg-slate-50 sm:px-6"
+        className="card flex items-center gap-3 px-5 py-3.5 text-sm font-medium text-primaria-700 transition hover:bg-slate-50 sm:px-6"
       >
         <CalendarRange className="size-4 shrink-0" />
         <span className="flex-1">Ver as designações da semana</span>
         <ChevronRight className="size-4 shrink-0 text-slate-300" />
       </Link>
-    </section>
+    </div>
   );
 }

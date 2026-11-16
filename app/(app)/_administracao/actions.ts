@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redefinirSegundoFator } from "@/lib/doisfatores";
 import { funcaoDaAcao, mensagemDoBanco } from "@/lib/permissoes";
 import { ROTULO_FUNCAO_SERVO, type Funcao, type FuncaoServo } from "@/lib/types";
 
@@ -134,4 +135,54 @@ export async function designarSuperintendenteGrupo(
 
   refresh();
   return { status: "sucesso", mensagem: "Superintendente do grupo salvo." };
+}
+
+// Segundo fator dos anciãos (migração 045) ------------------------------------
+
+/** O coordenador liga ou desliga a exigência do 2FA para os anciãos (só com a própria sessão já no 2FA). */
+export async function definirExigir2FA(valor: boolean): Promise<{ ok: true } | { ok: false; mensagem: string }> {
+  const ctx = await funcaoDaAcao(["coordenador"]);
+  if (!ctx) return { ok: false, mensagem: "Apenas o coordenador define a exigência do segundo fator." };
+  const { error } = await ctx.supabase.rpc("definir_exigir_2fa", { valor });
+  if (error) {
+    console.error("Erro ao definir a exigência do 2FA:", error);
+    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível alterar a exigência.") };
+  }
+  refresh();
+  return { ok: true };
+}
+
+/** O coordenador remove o app autenticador de um ancião (perdeu o celular e os códigos); ele cadastra outro ao entrar. */
+export async function redefinir2FA(pessoaId: string): Promise<{ ok: true } | { ok: false; mensagem: string }> {
+  if (!UUID.test(pessoaId)) return { ok: false, mensagem: "Pessoa inválida." };
+  const ctx = await funcaoDaAcao(["coordenador"]);
+  if (!ctx) return { ok: false, mensagem: "Apenas o coordenador redefine o segundo fator." };
+  if (pessoaId === ctx.pessoa.id) {
+    return { ok: false, mensagem: "Para o seu próprio acesso, peça ao administrador da instalação." };
+  }
+  // A leitura passa pelo RLS: só aparece quem é da mesma congregação.
+  const { data: alvo } = await ctx.supabase
+    .from("pessoas")
+    .select("usuario_id")
+    .eq("id", pessoaId)
+    .eq("congregacao_id", ctx.pessoa.congregacao_id)
+    .maybeSingle<{ usuario_id: string | null }>();
+  if (!alvo?.usuario_id) return { ok: false, mensagem: "Essa pessoa não tem acesso ao app." };
+  const ok = await redefinirSegundoFator(alvo.usuario_id);
+  if (!ok) return { ok: false, mensagem: "Não foi possível redefinir agora. Tente de novo." };
+  refresh();
+  return { ok: true };
+}
+
+/** O coordenador autoriza (ou não) servos ministeriais como secretário ou SS (migração 046). */
+export async function definirComissaoServos(valor: boolean): Promise<{ ok: true } | { ok: false; mensagem: string }> {
+  const ctx = await funcaoDaAcao(["coordenador"]);
+  if (!ctx) return { ok: false, mensagem: "Apenas o coordenador define isso." };
+  const { error } = await ctx.supabase.rpc("definir_comissao_aceita_servos", { valor });
+  if (error) {
+    console.error("Erro ao definir servos na comissão:", error);
+    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível alterar.") };
+  }
+  refresh();
+  return { ok: true };
 }

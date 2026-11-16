@@ -14,7 +14,7 @@ const falha = (mensagem: string): Resultado => ({ ok: false, mensagem });
 const hora = (v: unknown, min: number, max: number): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
 
-async function gravar(campos: Record<string, boolean | number | string | null>): Promise<Resultado> {
+async function gravar(campos: Record<string, boolean | number | string | number[] | null>): Promise<Resultado> {
   const { supabase, pessoa } = await getPessoa();
   if (!pessoa) return falha("Seu cadastro não está ativo.");
   const { error } = await supabase
@@ -27,11 +27,24 @@ async function gravar(campos: Record<string, boolean | number | string | null>):
   return { ok: true };
 }
 
-export async function salvarAvisoEventos(ativo: unknown, diasAntes: unknown, horario: unknown): Promise<Resultado> {
-  if (typeof ativo !== "boolean" || ![0, 1, 2, 7].includes(diasAntes as number) || !hora(horario, 7, 22)) {
+export async function salvarAvisoEventos(ativo: unknown, lembretes: unknown): Promise<Resultado> {
+  // Até 3 lembretes, cada um com a antecedência (0 a 180 dias) e a hora (7 a 22); sem repetir a antecedência.
+  const lista = Array.isArray(lembretes) ? (lembretes as { dias?: unknown; hora?: unknown }[]) : [];
+  if (
+    typeof ativo !== "boolean" ||
+    lista.length < 1 ||
+    lista.length > 3 ||
+    !lista.every((l) => hora(l?.dias, 0, 180) && hora(l?.hora, 7, 22)) ||
+    new Set(lista.map((l) => l.dias)).size !== lista.length
+  ) {
     return falha("Escolha inválida.");
   }
-  return gravar({ eventos_ativo: ativo, eventos_dias_antes: diasAntes as number, hora_eventos: horario });
+  const ordenados = [...(lista as { dias: number; hora: number }[])].sort((a, b) => b.dias - a.dias);
+  return gravar({
+    eventos_ativo: ativo,
+    eventos_lembretes: ordenados.map((l) => l.dias),
+    eventos_horas: ordenados.map((l) => l.hora),
+  });
 }
 
 export async function salvarAvisoDesignacoes(ativo: unknown, dia: unknown, horario: unknown): Promise<Resultado> {

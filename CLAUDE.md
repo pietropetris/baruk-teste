@@ -33,8 +33,8 @@ aberto: [docs/roadmap.md](docs/roadmap.md).
   então não use `begin`/`commit` nas novas. `000_base.sql` é o estado completo
   até a 016 (cria um banco novo); as antigas 002–016 ficam em
   `supabase/migracoes-antigas/`, só como histórico. Após cada migração,
-  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **042**
-  (a próxima é a **043**).
+  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **046**
+  (a próxima é a **047**).
 - Páginas com dados do usuário: componente async dentro de `<Suspense>`
   (exigência do `cacheComponents`); `params`/`searchParams` são Promises.
   Hooks como `usePathname` também precisam de `<Suspense>`.
@@ -49,8 +49,8 @@ aberto: [docs/roadmap.md](docs/roadmap.md).
   logo); `marfim` (#F5F0E5, fundo da página). Não use `indigo-*` nem outras
   cores do Tailwind no lugar da primária; cartões e campos continuam brancos.
   Os ícones do app (`scripts/icones/gerar.mjs`) usam as mesmas cores.
-- **Modo escuro** (Configurações → Aparência: Claro, Escuro ou Automático; escolha
-  no aparelho, `lib/tema.ts`): `<html data-tema="escuro">` troca as variáveis
+- **Modo escuro** (Configurações → Aparência: Claro, Escuro, Automático ou Alternado (por
+  horários ou pelo nascer/pôr do sol calculado no aparelho); escolha no aparelho, `lib/tema.ts`): `<html data-tema="escuro">` troca as variáveis
   da paleta em `app/globals.css` (neutros invertidos com tom verde, primária
   600 continua fundo de botões e 700–950 viram textos claros, status em tons
   suaves). Não use `dark:` nos componentes; use as classes de sempre. Cor nova
@@ -98,7 +98,8 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
     de quem não é secretário) e `publicador/` "Meu relatório" (mês anterior ou atual).
   - `secretario/` — área do secretário com abas: Relatórios (Visão
     Congregacional), Reuniões (assistência, `secretario/reunioes`), Registros,
-    Pessoas (Pessoas da Congregação) e Grupos (Grupos de Campo);
+    Pessoas (Pessoas da Congregação), Grupos (Grupos de Campo) e Funções
+    (administração de funções);
     `secretario/registros/exportar/route.ts` exporta os registros (S-21 em
     PDF, CSV ou JSON) e `secretario/registros/importar/` os importa.
   - `registros/` — Registros de Publicador para coordenador, SS, SG e o
@@ -115,12 +116,12 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
     você recebe" ao lado no desktop. Menu mobile: ícones no cabeçalho + ⋮
     (`menu-celular.tsx`) com todos os itens pelo nome; a lista de itens é
     única (`menu-itens.ts`, usada também pela barra lateral).
-  - `_administracao/` — seção Administração (funções, SGs, histórico), no fim
-    de Pessoas da Congregação (botão "Administração" no topo rola até ela).
+  - `_administracao/` — seção Administração (funções, SGs, histórico), na aba **Funções**
+    da Visão Congregacional (`secretario/funcoes/`).
   - `administracao/` — a mesma seção para o coordenador que **não** é
     secretário (escudo no menu; abas Funções e Acessos) e para o SS que não
     é secretário (só Funções, sem abas); o secretário que
-    abre `/administracao` vai para `/secretario/pessoas#administracao`.
+    abre `/administracao` vai para `/secretario/funcoes`.
   - `instalacao/` — administrador da instalação (congregações e coordenadores);
     `instalacao/integracoes/` é o esqueleto do painel de Integrações (IA, e-mail, WhatsApp).
   - `designacoes/` — Designações, para todos (abas: Meio de semana, Fim de
@@ -169,6 +170,7 @@ Leia o arquivo do módulo **antes** de mexer nele (e atualize-o junto com o cód
 - [docs/notificacoes.md](docs/notificacoes.md) — Web Push, e-mail, agendamento (pg_cron) e lembretes das funções.
 - [docs/voz.md](docs/voz.md) — relatório por voz e assistente de voz (IA).
 - [docs/diario-offline.md](docs/diario-offline.md) — Registrar horas (diário no aparelho) e modo offline.
+- [docs/2fa.md](docs/2fa.md) — segundo fator dos anciãos (TOTP): exigência por congregação, códigos de recuperação, redefinição.
 - [docs/territorios.md](docs/territorios.md) — Territórios (etapa 1 feita): PostGIS, VIDA, acesso pela saída de campo, IA dos cartões.
 
 ## Regras de domínio
@@ -178,7 +180,8 @@ Leia o arquivo do módulo **antes** de mexer nele (e atualize-o junto com o cód
   - Comissão de serviço (secretário, coordenador, SS): lê registros de todos.
   - Superintendente de grupo (SG): lê o próprio grupo.
   - Publicador: envia e vê o próprio relatório/registro; não edita registro.
-  - Um secretário, um coordenador e um SS ativos por congregação; todos anciãos.
+  - Um secretário, um coordenador e um SS ativos por congregação; todos anciãos (o coordenador pode
+    autorizar servos ministeriais como secretário ou SS, migração 046).
     Ancião e servo ministerial são homens.
 - **Administração** (migração 020; as regras ficam nas funções do banco)
   - **Administrador da instalação** (`/instalacao`, tabela `administradores`):
@@ -187,7 +190,7 @@ Leia o arquivo do módulo **antes** de mexer nele (e atualize-o junto com o cód
     dados das congregações**: só nome, número, coordenador e quantas pessoas
     ativas (`congregacoes_da_instalacao`). Pode não ter cadastro em congregação
     (a página inicial dele é `/instalacao`).
-  - **Coordenador** (fim de Pessoas da Congregação, ou `/administracao` se não
+  - **Coordenador** (aba Funções da Visão Congregacional, ou `/administracao` se não
     for secretário): designa secretário e SS
     (`designar_funcao`; quem tinha deixa a função; o secretário só é trocado,
     o SS pode ficar vazio) e os SGs (`designar_superintendente_grupo`, anciãos

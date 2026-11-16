@@ -72,6 +72,7 @@ export function CampoData({
   opcional,
   permitirFuturo = false,
   porExtenso = false,
+  semDica = false,
 }: {
   id: string;
   name: string;
@@ -81,6 +82,8 @@ export function CampoData({
   opcional?: boolean;
   permitirFuturo?: boolean;
   porExtenso?: boolean;
+  /** Sem o "(dd/mm/aaaa)" cinza ao lado do rótulo (o campo já mostra o formato). */
+  semDica?: boolean;
 }) {
   const [texto, setTexto] = useState(isoParaTexto(valorInicial));
   const [digitando, setDigitando] = useState(false);
@@ -142,7 +145,7 @@ export function CampoData({
     <div ref={raiz} className="relative space-y-1.5">
       <label htmlFor={id} className="label">
         {rotulo}{" "}
-        {!porExtenso && (
+        {!porExtenso && !semDica && (
           <span className="font-normal text-slate-400">
             (dd/mm/aaaa{opcional ? ", opcional" : ""})
           </span>

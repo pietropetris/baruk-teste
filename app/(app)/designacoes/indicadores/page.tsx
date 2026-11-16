@@ -7,7 +7,7 @@ import { getPessoa } from "@/lib/pessoa";
 import { CadastroIndisponivel } from "../../_visao/cadastro-indisponivel";
 import { Apoio } from "../_componentes/apoio";
 import { BlocoSemana, listaSemanas, MaisSemanas } from "../_componentes/bloco-semana";
-import { Cabecalho } from "../_componentes/cabecalho";
+import { Cabecalho, RodapeAcoes } from "../_componentes/cabecalho";
 
 export const metadata: Metadata = { title: "Indicadores e som" };
 
@@ -49,7 +49,6 @@ async function Conteudo({
         caminho={CAMINHO}
         semana={semana}
         semanas={quantas}
-        podeMultiplas={base.areas.has("indicadores")}
       />
       {listaSemanas(semana, quantas).map((s) => (
         <Semana key={s} semana={s} varias={quantas > 1} base={base} />
@@ -60,6 +59,7 @@ async function Conteudo({
         de cada vaga começa por quem não tem parte na reunião, depois por quem tem menos partes e menos minutos, e
         alterna com quem fez essas designações nas últimas {SEMANAS_HISTORICO} semanas.
       </p>
+      <RodapeAcoes caminho={CAMINHO} semana={semana} semanas={quantas} podeMultiplas={base.areas.has("indicadores")} />
     </div>
   );
 }

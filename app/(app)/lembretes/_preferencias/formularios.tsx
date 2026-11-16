@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
+import { CircleAlert, CircleCheck, LoaderCircle, Plus, X } from "lucide-react";
 import { Interruptor } from "../../_visao/interruptor";
-import { DIAS_ANTES_EVENTO } from "@/lib/eventos";
+import { DIAS_ANTES_EVENTO, MAX_DIAS_ANTES_EVENTO, MAX_LEMBRETES_EVENTO } from "@/lib/eventos";
 import { HORAS } from "@/lib/notificacoes/avisos";
 import {
   pausarAvisos,
@@ -72,35 +72,144 @@ const TODAS_AS_HORAS = Array.from({ length: 24 }, (_, i) => i);
 const LINHA_AJUSTE =
   "flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3 text-sm text-slate-600 sm:px-6";
 
-export type EscolhaEventos = { ativo: boolean; diasAntes: number; hora: number };
+export type LembreteEvento = { dias: number; hora: number };
+export type EscolhaEventos = { ativo: boolean; lembretes: LembreteEvento[] };
+
+/** Antecedência sugerida para um lembrete novo: a primeira da lista que ainda não foi usada. */
+const SUGESTOES_LEMBRETE = [7, 30, 1, 14, 60, 2, 3, 90, 21, 0, 120, 150, 180];
+
+/** Um lembrete: antecedência (lista pronta ou "Outro número de dias") e a hora do aviso. */
+function LinhaLembrete({
+  lembrete,
+  podeRemover,
+  aoMudar,
+  aoRemover,
+}: {
+  lembrete: LembreteEvento;
+  podeRemover: boolean;
+  aoMudar: (mudanca: Partial<LembreteEvento>) => void;
+  aoRemover: () => void;
+}) {
+  const { dias, hora } = lembrete;
+  const pronta = DIAS_ANTES_EVENTO.some((d) => d.valor === dias);
+  const [personalizando, setPersonalizando] = useState(!pronta);
+  const [texto, setTexto] = useState(String(dias));
+  const outro = personalizando || !pronta;
+
+  function confirmar() {
+    const n = Number(texto);
+    if (Number.isInteger(n) && n >= 0 && n <= MAX_DIAS_ANTES_EVENTO) aoMudar({ dias: n });
+    else setTexto(String(dias));
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <select
+        value={outro ? "outro" : dias}
+        onChange={(e) => {
+          if (e.target.value === "outro") {
+            setPersonalizando(true);
+            setTexto(String(dias));
+          } else {
+            setPersonalizando(false);
+            aoMudar({ dias: Number(e.target.value) });
+          }
+        }}
+        aria-label="Quando avisar"
+        className="input w-auto py-1.5"
+      >
+        {DIAS_ANTES_EVENTO.map((d) => (
+          <option key={d.valor} value={d.valor}>
+            {d.rotulo}
+          </option>
+        ))}
+        <option value="outro">Outro número de dias…</option>
+      </select>
+      {outro && (
+        <span className="flex items-center gap-1.5">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={MAX_DIAS_ANTES_EVENTO}
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            onBlur={confirmar}
+            onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), confirmar())}
+            aria-label="Dias antes do evento"
+            className="input w-20 py-1.5"
+          />
+          dias antes
+        </span>
+      )}
+      às
+      <SeletorHora valor={hora} aoMudar={(h) => aoMudar({ hora: h })} rotulo="Horário deste lembrete" />
+      {podeRemover && (
+        <button
+          type="button"
+          onClick={aoRemover}
+          aria-label="Remover este lembrete"
+          className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-red-600"
+        >
+          <X className="size-4" />
+        </button>
+      )}
+    </div>
+  );
+}
 
 export function AvisoEventos({ inicial }: { inicial: EscolhaEventos }) {
-  const { valor, mudar, erro } = useEscolha(inicial, (v) => salvarAvisoEventos(v.ativo, v.diasAntes, v.hora));
+  const { valor, mudar, erro } = useEscolha(inicial, (v) => salvarAvisoEventos(v.ativo, v.lembretes));
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  function trocar(indice: number, mudanca: Partial<LembreteEvento>) {
+    if (mudanca.dias !== undefined && valor.lembretes.some((l, i) => i !== indice && l.dias === mudanca.dias)) {
+      setAviso("Você já tem um lembrete com essa antecedência.");
+      return;
+    }
+    setAviso(null);
+    mudar({ lembretes: valor.lembretes.map((l, i) => (i === indice ? { ...l, ...mudanca } : l)) });
+  }
+
+  function adicionar() {
+    const dias = SUGESTOES_LEMBRETE.find((d) => !valor.lembretes.some((l) => l.dias === d));
+    if (dias === undefined) return;
+    setAviso(null);
+    const hora = valor.lembretes[valor.lembretes.length - 1]?.hora ?? 18;
+    mudar({ lembretes: [...valor.lembretes, { dias, hora }] });
+  }
+
   return (
     <>
       <div className="flex items-start gap-3 px-5 py-4 sm:px-6">
         <label htmlFor="avisar-eventos" className="min-w-0 flex-1 cursor-pointer text-sm">
           <span className="block font-medium text-slate-900">Avisar sobre os eventos</span>
-          <span className="block text-slate-500">Um aviso por evento, no horário que você escolher.</span>
+          <span className="block text-slate-500">
+            Até {MAX_LEMBRETES_EVENTO} lembretes por evento, de “no dia” até 6 meses antes, cada um no horário que você escolher.
+          </span>
         </label>
         <Interruptor id="avisar-eventos" ligado={valor.ativo} aoMudar={(ativo) => mudar({ ativo })} />
       </div>
       {valor.ativo && (
-        <div className={LINHA_AJUSTE}>
-          <select
-            value={valor.diasAntes}
-            onChange={(e) => mudar({ diasAntes: Number(e.target.value) })}
-            aria-label="Quando avisar"
-            className="input w-auto py-1.5"
-          >
-            {DIAS_ANTES_EVENTO.map((d) => (
-              <option key={d.valor} value={d.valor}>
-                {d.rotulo}
-              </option>
-            ))}
-          </select>
-          às
-          <SeletorHora valor={valor.hora} aoMudar={(hora) => mudar({ hora })} rotulo="Horário do aviso" />
+        <div className="space-y-2.5 border-t border-slate-100 bg-slate-50/60 px-5 py-3 text-sm text-slate-600 sm:px-6">
+          {valor.lembretes.map((l, i) => (
+            <LinhaLembrete
+              key={`${i}-${valor.lembretes.length}`}
+              lembrete={l}
+              podeRemover={valor.lembretes.length > 1}
+              aoMudar={(m) => trocar(i, m)}
+              aoRemover={() => {
+                setAviso(null);
+                mudar({ lembretes: valor.lembretes.filter((_, k) => k !== i) });
+              }}
+            />
+          ))}
+          {valor.lembretes.length < MAX_LEMBRETES_EVENTO && (
+            <button type="button" onClick={adicionar} className="flex items-center gap-1 font-medium text-primaria-700 hover:underline">
+              <Plus className="size-4" /> Adicionar lembrete
+            </button>
+          )}
+          {aviso && <p className="text-xs text-amber-700">{aviso}</p>}
         </div>
       )}
       <Erro mensagem={erro} />
@@ -163,7 +272,7 @@ function AvisoComHorario({
   const { valor, mudar, erro } = useEscolha(inicial, (v) => gravar(v.ativo, v.hora));
   return (
     <>
-      <div className="flex items-start gap-3 border-t border-slate-100 px-5 py-4 sm:px-6">
+      <div className="flex items-start gap-3 px-5 py-4 sm:px-6">
         <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer text-sm">
           <span className="block font-medium text-slate-900">{titulo}</span>
           <span className="block text-slate-500">{descricao}</span>

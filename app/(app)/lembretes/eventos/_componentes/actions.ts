@@ -9,7 +9,16 @@ import { ehSecretario, mensagemDoBanco } from "@/lib/permissoes";
 // Eventos da congregação (migração 036): só o secretário cadastra, edita e
 // exclui. O banco confere de novo (policies com secretario_da).
 
-export type Valores = { id: string; tipo: string; titulo: string; data: string; hora: string; observacao: string };
+export type Valores = {
+  id: string;
+  tipo: string;
+  titulo: string;
+  data: string;
+  hora: string;
+  dataFim: string;
+  horaFim: string;
+  observacao: string;
+};
 
 export type EventoState =
   | { status: "idle" }
@@ -25,6 +34,8 @@ export async function salvarEvento(_anterior: EventoState, formData: FormData): 
     titulo: texto(formData, "titulo"),
     data: texto(formData, "data"),
     hora: texto(formData, "hora"),
+    dataFim: texto(formData, "data_fim"),
+    horaFim: texto(formData, "hora_fim"),
     observacao: texto(formData, "observacao"),
   };
   const erro = (mensagem: string): EventoState => ({ status: "erro", mensagem, valores });
@@ -34,7 +45,15 @@ export async function salvarEvento(_anterior: EventoState, formData: FormData): 
   if (valores.titulo.length > 120) return erro("O título tem no máximo 120 caracteres.");
   if (valores.observacao.length > 300) return erro("A observação tem no máximo 300 caracteres.");
   if (!dataValida(valores.data)) return erro("Informe a data do evento.");
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(valores.hora)) return erro("Informe a hora do evento.");
+  const horaOk = (h: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(h);
+  if (valores.hora && !horaOk(valores.hora)) return erro("A hora de início está inválida.");
+  if (valores.horaFim && !horaOk(valores.horaFim)) return erro("A hora de término está inválida.");
+  if (valores.dataFim && !dataValida(valores.dataFim)) return erro("A data de término está inválida.");
+  if (valores.dataFim && valores.dataFim < valores.data) return erro("O término não pode ser antes do início.");
+  const mesmoDia = !valores.dataFim || valores.dataFim === valores.data;
+  if (mesmoDia && valores.hora && valores.horaFim && valores.horaFim <= valores.hora) {
+    return erro("A hora de término precisa ser depois da hora de início.");
+  }
 
   const { supabase, pessoa } = await getPessoa();
   if (!pessoa || !ehSecretario(pessoa)) return erro("Só o secretário cadastra eventos.");
@@ -43,7 +62,9 @@ export async function salvarEvento(_anterior: EventoState, formData: FormData): 
     tipo: valores.tipo,
     titulo: valores.titulo || null,
     data: valores.data,
-    hora: valores.hora,
+    hora: valores.hora || null,
+    data_fim: valores.dataFim && valores.dataFim !== valores.data ? valores.dataFim : null,
+    hora_fim: valores.horaFim || null,
     observacao: valores.observacao || null,
   };
   const { error } = valores.id
