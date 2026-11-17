@@ -35,6 +35,19 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   pessoa pede em Configurações (`solicitar_exclusao`; nome, e-mail e
   congregação copiados pelo banco; um pendente por login) e o administrador
   da instalação responde em `/instalacao` (concluído ou recusado, com texto).
+- `territorio_atividades` — cada quadra (ou território) dada como feita num registro de trabalho, com casas feitas,
+  não encontradas e pendentes naquela hora, dirigente e dia/hora da saída (migração 048). Tabela fechada; a Análise de
+  territórios lê por `analise_atividades` e `analise_mapa` (comissão, servo de territórios e SGs). Cobertura manual
+  (migração 049): trabalho sem saída (`saida_id` nulo) criado por `registrar_cobertura`.
+- `encontros_dirigentes` — dirigente da semana da saída que reúne vários grupos de campo (migração 051); as saídas dos
+  grupos são linhas de `saidas_campo` com o mesmo `encontro_id` e `grupo_id`; `territorios.grupo_id` é o grupo do território.
+- `tp_equipamentos`, `tp_pontos`, `tp_turnos`, `tp_turno_pessoas` — testemunho público (migração 053): carrinhos, displays e mesas
+  (status disponível/em manutenção), pontos no mapa, horários (avulsos, em saída de campo ou fixos) com até duas pessoas. Só se
+  escreve pelas funções `tp_*`; ver [testemunho-publico.md](testemunho-publico.md).
+- `aprovacoes_sorteio` — log das decisões sobre a prévia do Sorteio das designações (migração 047):
+  quem decidiu, semanas, áreas, opções, se conferiu ("Sim, conferi" ou "Não, preciso editar"),
+  se editou a prévia e o resultado (aplicado, parcial, não aplicado); sem nomes das designações.
+  Só `registrar_aprovacao_sorteio` grava; comissão de serviço, editores e o próprio autor leem.
 - `historico_funcoes` — cada designação ou saída de secretário, coordenador,
   SS, SG e das funções de servo (quem, quando, por quem); preenchido por
   triggers. Comissão de serviço lê.

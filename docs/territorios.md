@@ -184,6 +184,70 @@ tomadas em nov/2026; **etapa 1 feita** (migração 028), o resto planejado.
   condomínio/prédio desmarca também as marcas individuais de dentro; cópias offline antigas (sem `marcavel`)
   continuam funcionando (ausente = marcável).
 
+## Abas, quadra feita e Análise (migração 048)
+
+- **Abas** (`territorios/abas.tsx`; `getAcessoTerritorios`): Usar em campo (`/campo-territorio`), Análise de territórios
+  (`/territorios/analise`) e Editar territórios (`/territorios`; "Mapa dos territórios" para quem só vê), nessa ordem. Menu: um
+  item "Territórios" com as abas como subitens. A rota do campo não mudou (service worker, lembretes e notificações apontam
+  para ela).
+- **Marcar quadra como feita**: no mapa do campo, o toque numa casa marca a casa; o toque na quadra (fora das casas) abre um
+  aviso com "Marcar quadra como feita" (quantas feitas, sem marcar e não encontradas). Só a confirmação marca. A quadra fica
+  verde-clara, **as casas sem marcar continuam pendentes**, o mapa vai para a próxima quadra (pela ordem) e o registro é
+  enviado na hora (ou entra na fila offline). O dirigente pode concluir várias quadras da mesma saída.
+- **Atividade** (`territorio_atividades`): uma linha por quadra (ou território inteiro) dada como feita num registro, com
+  `casas_total`, `casas_feitas`, `casas_nao_encontradas` e `casas_pendentes` **calculadas no banco** naquele momento,
+  dirigente e `ocorreu_em` (dia e hora da saída, Brasília; sem saída, a hora do registro). `registrar_trabalho` ganhou
+  `quadras_concluidas`; as casas podem ser de qualquer quadra do território. A cobertura do ciclo (`unidade_coberta`,
+  `proxima_unidade`, `fechar_ciclos_completos`) passou a vir das atividades.
+- **Análise de territórios**: quem vê = `analisa_territorios_da` (comissão, servo de territórios e SGs), **com o nome do
+  dirigente** (decisão de 17/11/2026; `/privacidade` atualizada). `analise_atividades` (por data ou só a última de cada
+  unidade) e `analise_mapa`. Modos: **Registros** (um dia ou período; escolhe-se um ou mais registros, mapa com casas feitas,
+  não encontradas, pendentes e "não visitar"), **Última cobertura** (último fechamento de cada quadra, mesmo sem ciclo
+  completo) e **Médias** (3, 6 ou 12 meses por dia da semana × período). Períodos: manhã até 12h, tarde de 12h às 18h, noite
+  depois das 18h. Feriados nacionais calculados em `lib/territorios/feriados.ts` (fixos, Carnaval, Sexta-feira Santa e Corpus
+  Christi); estaduais e municipais não entram. Gráficos em HTML/SVG (`analise/_componentes/graficos.tsx`), com tabela
+  alternativa.
+
+## Territórios para todos e cobertura manual (migração 049)
+
+- **Ver**: todo publicador com cadastro vê, em Usar em campo, os territórios só para leitura (`territorios_leitura`,
+  `territorio_leitura`): limites, quadras e casas, sem observações e sem estado de registros. A marca "não visitar" só vai para
+  quem já a via (comissão, servo, dirigentes de campo e SGs). Marcar casas continua só com o dirigente da saída e os capitães.
+- **Editar a cobertura** (botão "Editar a cobertura dos territórios" em Usar em campo): só o superintendente de serviço e o
+  servo de territórios (`edita_cobertura_da`). `registrar_cobertura` marca uma quadra (ou o território) como feita numa **data e
+  hora obrigatórias** (não futuras): cria um registro sem saída, com as casas da unidade como feitas, e só conta no ciclo se a data
+  for do ciclo atual. `desfazer_cobertura` remove só a cobertura manual (`territorio_trabalhos.manual`, migração 052); o registro de uma saída de campo não se apaga (um ciclo já fechado não reabre). Na Análise, esses registros
+  aparecem como "Informada por …".
+
+## Mapa geral e saída em curso (migração 050)
+
+- **Usar em campo** abre no **mapa geral** (`mapa-geral.tsx`): todos os territórios só com o contorno e o preenchimento suaves,
+  nenhum selecionado; tocar no território ou no número dele (ou nos botões acima do mapa) o seleciona e abre o mapa de leitura,
+  com "Todos os territórios" para voltar. Os mapas têm o botão de três pontos que mostra ou esconde as opções.
+- **Saída em curso**: `saidas_campo.duracao_minutos` (padrão 120 min, campo "Duração" no cadastro da saída em Designações → Campo).
+  A saída está em curso de 15 minutos antes do horário até o fim da duração (Brasília) e se tem território designado na semana
+  (`saida_em_curso`). Então o território dela já entra selecionado (com a quadra em foco) e, para o dirigente, o painel de
+  registro da saída já abre. Várias saídas ao mesmo tempo: a do próprio dirigente primeiro.
+
+## Grupos de Campo (migração 051)
+
+- **Território do grupo** (opcional): `territorios.grupo_id`; sem grupo, o território é da congregação toda. Quem cuida dos
+  territórios escolhe em Editar territórios, no card do território ("Grupo de campo"; `definir_grupo_territorio`). Os demais
+  veem só o nome do grupo.
+- **Saída por grupo**: `saidas_campo.grupo_id` (nulo = a congregação toda, como antes). Uma saída que reúne vários grupos são
+  **várias linhas de `saidas_campo` com o mesmo `encontro_id`**, uma por grupo; cada linha tem o seu dirigente, o seu território,
+  os seus capitães e o seu registro (tudo o que já existia por saída). Em Designações → Campo, "Gerenciar saídas" escolhe os grupos
+  (sem grupo = a congregação toda); a lista mostra o encontro com o "Dirigente da saída" e uma linha por grupo.
+- **Dirigentes**: o dirigente da saída (`encontro_dirigente_fixo_id` ou o da semana, em `encontros_dirigentes`) vale como o de cada
+  grupo ("como o da saída") até alguém mudar o do grupo. `dirigente_efetivo` = fixo da linha, da semana (linha), da semana do
+  encontro, fixo do encontro. Cada dirigente de grupo compartilha capitães como sempre.
+- **Saídas no mesmo horário** para grupos diferentes são só linhas diferentes. A sequência automática (`proxima_unidade`) usa os
+  territórios do grupo e os sem grupo (saída sem grupo usa qualquer um) e a reserva já existente (`unidade_reservada`) impede que
+  duas saídas usem a mesma unidade.
+- **Quem vê** (Usar em campo): a saída em curso considera o grupo de campo da pessoa (`pessoas.grupo_id`; sem grupo = só as saídas
+  da congregação toda). Sem saída em curso, todos veem todos os territórios; ao abrir o de outro grupo aparece um aviso discreto.
+- Excluir um grupo deixa as saídas e os territórios dele sem grupo (`on delete set null`).
+
 ## Quem vê e quem edita (migração 034)
 
 - **Edita** (`cuida_territorios_da`): comissão de serviço e servo de territórios.

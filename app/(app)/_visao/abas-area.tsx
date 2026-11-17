@@ -105,6 +105,7 @@ function BarraInferior({
   return (
     <nav
       aria-label={rotulo}
+      data-barra-abas
       className="fixed inset-x-0 bottom-0 z-20 m-0 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
     >
       <div className="flex">

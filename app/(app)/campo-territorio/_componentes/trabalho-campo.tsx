@@ -46,13 +46,19 @@ export function TrabalhoCampo({
   designacoes,
   territorios,
   config,
+  emCurso = null,
 }: {
   designacoes: DesignacaoCampo[];
   territorios: TerritorioOpcao[];
   config: ConfigMapa;
+  /** Saída em andamento agora: o painel dela já abre. */
+  emCurso?: { saida_id: number; semana: string } | null;
 }) {
-  const [aberta, setAberta] = useState<string | null>(null);
   const chave = (d: DesignacaoCampo) => `${d.saida_id}-${d.semana}`;
+  const [aberta, setAberta] = useState<string | null>(() => {
+    const d = emCurso && designacoes.find((x) => x.saida_id === emCurso.saida_id && x.semana === emCurso.semana);
+    return d ? chave(d) : null;
+  });
   const atual = designacoes.find((d) => chave(d) === aberta) ?? null;
 
   if (designacoes.length === 0) {
@@ -105,6 +111,14 @@ export function TrabalhoCampo({
   );
 }
 
+/** Próxima quadra a fazer (pela ordem, depois da dada; volta ao começo), ou nulo se todas estão feitas. */
+function proximaQuadra(divisoes: TerritorioCampo["divisoes"], feitas: string[], depoisDe: string | null): string | null {
+  const ordenadas = [...divisoes].sort((a, b) => a.ordem - b.ordem);
+  const i = depoisDe ? ordenadas.findIndex((d) => d.id === depoisDe) : -1;
+  const fila = [...ordenadas.slice(i + 1), ...ordenadas.slice(0, Math.max(i + 1, 0))];
+  return fila.find((d) => !feitas.includes(d.id))?.id ?? null;
+}
+
 const PROXIMO: Record<string, EstadoCasa | null> = { "": "feito", feito: "nao_encontrado", nao_encontrado: null };
 
 function Painel({
@@ -130,6 +144,9 @@ function Painel({
   const [salvando, iniciar] = useTransition();
   const [semInternet, setSemInternet] = useState<string | null>(null);
   const [predioAberto, setPredioAberto] = useState<string | null>(null);
+  // Quadra em trabalho agora e quadras já dadas como feitas neste registro ("Marcar quadra como feita").
+  const [focoId, setFocoId] = useState<string | null>(t0 ? t0.divisao_id : d.divisao_id);
+  const [quadrasFeitas, setQuadrasFeitas] = useState<string[]>([]);
 
   // Casas do território escolhido (e o que já foi marcado nesta saída).
   useEffect(() => {
@@ -157,6 +174,9 @@ function Painel({
       // Há cópia guardada: mantém-na atualizada quando a internet permite.
       if (!r.erro && (await copiaDoTerritorio(chaveCopia))) void guardarTerritorio(chaveCopia, r.territorio);
       setDados(r.territorio);
+      const jaFeitas = r.territorio.quadras_feitas ?? [];
+      setQuadrasFeitas(jaFeitas);
+      setFocoId((atual) => (atual && jaFeitas.includes(atual) ? proximaQuadra(r.territorio!.divisoes, jaFeitas, atual) : atual));
       setEstados(Object.fromEntries(r.territorio.casas.filter((c) => c.estado).map((c) => [c.id, c.estado])));
     })();
     return () => {
@@ -168,16 +188,17 @@ function Painel({
   const opcao = territorios.find((o) => o.id === territorioId);
   const rotulo = opcao?.tipo === "rural" ? "Parte" : "Quadra";
 
+  // As casas da quadra em trabalho (ou do território todo, sem quadra em foco).
   const marcaveis = useMemo(
-    () => (dados?.casas ?? []).filter((c) => ehMarcavel(c) && !c.nao_visitar && (divisaoId === null || c.divisao_id === divisaoId)),
-    [dados, divisaoId],
+    () => (dados?.casas ?? []).filter((c) => ehMarcavel(c) && !c.nao_visitar && (focoId === null || c.divisao_id === focoId)),
+    [dados, focoId],
   );
   const feitas = marcaveis.filter((c) => estados[c.id] === "feito").length;
   const naoEncontradas = marcaveis.filter((c) => estados[c.id] === "nao_encontrado").length;
   const restantes = marcaveis.length - feitas - naoEncontradas;
 
   function tocar(casa: CasaCampo) {
-    if (casa.nao_visitar || !(divisaoId === null || casa.divisao_id === divisaoId)) return;
+    if (casa.nao_visitar || !(focoId === null || casa.divisao_id === focoId)) return;
     if (ehPredioComUnidades(casa)) {
       setPredioAberto(casa.id);
       return;
@@ -202,6 +223,8 @@ function Painel({
   function escolherTerritorio(id: string) {
     setTerritorioId(id);
     setDivisaoId(null);
+    setFocoId(null);
+    setQuadrasFeitas([]);
     setEstados({});
     setPredioAberto(null);
   }
@@ -210,31 +233,74 @@ function Painel({
     setOutro(false);
     setTerritorioId(d.territorio_id);
     setDivisaoId(d.divisao_id);
+    setFocoId(d.divisao_id);
     setMotivo("");
   }
 
-  function salvar() {
+  /** Envia o registro (a quadra marcada entra na hora, sem esperar o botão Registrar). */
+  function gravar(quadras: string[], concluidaAgora: boolean, textoOk?: string) {
     setMensagem(null);
     iniciar(async () => {
-      const casas = marcaveis.flatMap((c) => (estados[c.id] ? [{ imovel: c.id, estado: estados[c.id] as EstadoCasa }] : []));
+      const casas = (dados?.casas ?? []).flatMap((c) =>
+        ehMarcavel(c) && !c.nao_visitar && estados[c.id] ? [{ imovel: c.id, estado: estados[c.id] as EstadoCasa }] : [],
+      );
       const enviado = {
         saida: d.saida_id,
         semana: d.semana,
         territorio: territorioId,
         divisao: divisaoId,
-        concluida,
+        concluida: concluidaAgora,
         motivo,
         casas,
+        quadras,
       };
       try {
         const r = await registrarTrabalho(enviado);
-        setMensagem({ ok: r.ok, texto: r.mensagem });
+        setMensagem({ ok: r.ok, texto: r.ok && textoOk ? textoOk : r.mensagem });
       } catch (e) {
         if (!semConexao(e)) throw e;
         await enfileirar({ tipo: "trabalho", dados: enviado });
         setMensagem({ ok: true, texto: "Sem internet: o registro ficou guardado no aparelho e será enviado quando a conexão voltar." });
       }
     });
+  }
+
+  function salvar() {
+    gravar(quadrasFeitas, concluida);
+  }
+
+  /** Confirmado no aviso do mapa: a quadra vira feita (as casas sem marcar continuam pendentes) e o mapa vai para a próxima. */
+  function marcarQuadra(id: string) {
+    if (!dados) return;
+    if (diferente && motivo.trim().length < 3) {
+      setMensagem({ ok: false, texto: "Escreva o motivo de ter trabalhado outro território ou outra quadra antes de marcar a quadra." });
+      return;
+    }
+    const novas = quadrasFeitas.includes(id) ? quadrasFeitas : [...quadrasFeitas, id];
+    setQuadrasFeitas(novas);
+    const concluidaAgora = id === divisaoId ? true : concluida;
+    if (id === divisaoId) setConcluida(true);
+    const proxima = proximaQuadra(dados.divisoes, novas, id);
+    setFocoId(proxima);
+    const nome = dados.divisoes.find((v) => v.id === id)?.nome ?? "Quadra";
+    gravar(
+      novas,
+      concluidaAgora,
+      proxima
+        ? `${nome} marcada como feita e registrada. Próxima: ${dados.divisoes.find((v) => v.id === proxima)?.nome}.`
+        : `${nome} marcada como feita e registrada. Todas as quadras estão feitas.`,
+    );
+  }
+
+  function descreverQuadra(id: string) {
+    const daQuadra = (dados?.casas ?? []).filter((c) => ehMarcavel(c) && !c.nao_visitar && c.divisao_id === id);
+    return {
+      nome: dados?.divisoes.find((v) => v.id === id)?.nome ?? "Quadra",
+      feitas: daQuadra.filter((c) => estados[c.id] === "feito").length,
+      naoEncontradas: daQuadra.filter((c) => estados[c.id] === "nao_encontrado").length,
+      pendentes: daQuadra.filter((c) => !estados[c.id]).length,
+      feita: quadrasFeitas.includes(id),
+    };
   }
 
   return (
@@ -270,6 +336,7 @@ function Painel({
                     value={divisaoId ?? ""}
                     onChange={(e) => {
                       setDivisaoId(e.target.value || null);
+                      setFocoId(e.target.value || null);
                       setMensagem(null);
                     }}
                     className="input"
@@ -306,7 +373,16 @@ function Painel({
       {erroCarga && <p className="text-sm text-red-600">{erroCarga}</p>}
 
       {dados && (
-        <MapaCampo config={config} territorio={dados} divisaoId={divisaoId} estados={estados} onTocar={tocar} />
+        <MapaCampo
+          config={config}
+          territorio={dados}
+          divisaoId={focoId}
+          estados={estados}
+          onTocar={tocar}
+          quadrasFeitas={quadrasFeitas}
+          onQuadra={dados.divisoes.length > 0 ? marcarQuadra : undefined}
+          descreverQuadra={descreverQuadra}
+        />
       )}
       {dados && predioAberto && dados.casas.find((c) => c.id === predioAberto) && (
         <PainelPredio
@@ -350,9 +426,19 @@ function Painel({
             <span className="font-medium">{feitas}</span> feitas · <span className="font-medium">{naoEncontradas}</span> não
             encontradas · <span className="font-medium">{restantes}</span> sem marcar
           </p>
+          {dados.divisoes.length > 0 && (
+            <p className="text-sm text-slate-700">
+              <span className="text-slate-500">{rotulo} em trabalho: </span>
+              <span className="font-medium">{dados.divisoes.find((v) => v.id === focoId)?.nome ?? "todas feitas"}</span>
+              <span className="text-slate-500">
+                {" "}
+                · {quadrasFeitas.length} de {dados.divisoes.length} feitas
+              </span>
+            </p>
+          )}
           <p className="text-xs text-slate-500">
             Toque numa casa para marcar (num prédio, abra-o e toque nas unidades): 1 toque = feito (verde), 2 = não encontrado (âmbar), 3 = limpa. Casas vermelhas
-            são “não visitar”.
+            são “não visitar”. Para dar a quadra toda como feita, toque na quadra (fora das casas) e confirme: as casas sem marcar continuam pendentes.
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={marcarTodas} disabled={restantes === 0} className="btn-secondary py-1.5">
@@ -369,7 +455,15 @@ function Painel({
           </div>
 
           <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" checked={concluida} onChange={(e) => setConcluida(e.target.checked)} className="mt-0.5 size-4" />
+            <input
+              type="checkbox"
+              checked={concluida}
+              onChange={(e) => {
+                setConcluida(e.target.checked);
+                if (!e.target.checked && divisaoId) setQuadrasFeitas((q) => q.filter((x) => x !== divisaoId));
+              }}
+              className="mt-0.5 size-4"
+            />
             <span>
               {divisaoId ? (rotulo === "Parte" ? "Parte concluída" : "Quadra concluída") : "Território concluído"}
               <span className="block text-xs text-slate-500">

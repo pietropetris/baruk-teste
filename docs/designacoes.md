@@ -79,10 +79,10 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   personalizado de cada reunião (`semanas_reuniao.horario_meio`/`horario_fim`,
   `definir_horario_semana`; só nessa semana). Assembleia e congresso continuam
   cancelando as reuniões.
-- **Sorteio** (aba **escondida**: `MOSTRAR_SORTEIO = false` em `designacoes/abas.tsx`; a
-  página, o código e as regras continuam e a URL /designacoes/sorteio abre; só
+- **Sorteio** (aba visível: `MOSTRAR_SORTEIO = true` em `designacoes/abas.tsx`; com
+  `false` ela some, mas a URL /designacoes/sorteio continua abrindo; só
   para quem edita; `lib/designacoes/sorteio.ts`,
-  função pura): semanas escolhidas (até 8) e áreas (meio de semana, fim de
+  função pura): semanas escolhidas (até 12) e áreas (meio de semana, fim de
   semana — presidente e leitor; o discurso público fica manual —,
   indicadores e som, campo; a limpeza já roda pelo rodízio). Pontos: semanas
   desde a última vez na categoria − partes nas últimas 8 semanas; limitado
@@ -92,4 +92,14 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   quem já tem parte na reunião só entra se não houver outro. Prévia na tela,
   grava com as funções de sempre (regras no banco). Semana não montada usa
   a estrutura padrão (`lib/designacoes/modelos.ts`).
+  **Tela** (`_componentes/sorteio*.tsx`): cards de semana a partir da atual (12, em 3 linhas de 4, mês por extenso e fundo alternando claro/escuro por mês, dividido ao meio na semana que vira o mês; "Carregar mais
+  semanas" e "Limpar seleção"; toque alterna, Shift+clique escolhe o intervalo, mouse arrasta, celular e tablet seguram
+  um instante e arrastam; qualquer conjunto de segundas, não só seguidas); cards de área e opções
+  (manter, incluir irmãs); **Falar o que sortear** (no topo direito da página; `lib/voz/sorteio.ts`, leitura por palavras, sem IA, sobre
+  `useCapturaVoz`: troca de motor pelo `lib/voz/motores.ts` sem mudar a tela). **Sortear** só mostra a
+  prévia compacta (`carregarSorteio`, nada é gravado); **Editar** troca pessoas na prévia; **Aprovar**
+  pergunta "Você conferiu?": **Sim, conferi** grava semana por semana; **Não, preciso editar** só abre a
+  edição. As duas respostas vão para o log `aprovacoes_sorteio` (migração 047, `registrar_aprovacao_sorteio`:
+  quem, semanas, áreas, opções, conferiu, editou, resultado; sem nomes das designações), listado em
+  "Aprovações recentes" no fim da página (`sorteio-historico.tsx`).
 

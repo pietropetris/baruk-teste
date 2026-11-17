@@ -38,6 +38,8 @@ export type TerritorioCampo = {
   tipo: "urbano" | "rural";
   limite: MultiPolygon;
   divisoes: { id: string; nome: string; ordem: number; contorno: MultiPolygon }[];
+  /** Quadras já dadas como feitas neste registro (migração 048). Ausente em cópias antigas. */
+  quadras_feitas?: string[];
   casas: CasaCampo[];
 };
 
@@ -70,6 +72,8 @@ export type TrabalhoEnviado = {
   concluida: boolean;
   motivo: string;
   casas: { imovel: string; estado: EstadoCasa }[];
+  /** Quadras do território dadas como feitas ("Marcar quadra como feita"; migração 048). */
+  quadras?: string[];
 };
 
 export async function registrarTrabalho(
@@ -80,6 +84,7 @@ export async function registrarTrabalho(
     !semanaValida(dados?.semana) ||
     !UUID.test(String(dados?.territorio)) ||
     (dados.divisao !== null && !UUID.test(String(dados.divisao))) ||
+    (dados.quadras !== undefined && (!Array.isArray(dados.quadras) || dados.quadras.length > 200 || !dados.quadras.every((q) => UUID.test(String(q))))) ||
     !Array.isArray(dados.casas) ||
     dados.casas.length > 5000 ||
     !dados.casas.every(
@@ -97,6 +102,7 @@ export async function registrarTrabalho(
     trabalho_concluido: dados.concluida === true,
     motivo_mudanca: String(dados.motivo ?? "").slice(0, 1000),
     casas: dados.casas,
+    quadras_concluidas: dados.quadras ?? [],
   });
   if (error) {
     console.error("Erro ao registrar o trabalho:", error.code, error.message);
@@ -265,4 +271,108 @@ export async function desfazerSemCampo(saida: number, semana: string): Promise<{
   }
   refresh();
   return { ok: true, mensagem: "Registro desfeito." };
+}
+
+// Ver os territórios (todos) e cobertura manual (migração 049) -----------------------------
+
+/** Contorno de um território (mapa geral, migração 050). */
+export type LimiteTerritorio = {
+  id: string;
+  numero: string;
+  nome: string | null;
+  tipo: "urbano" | "rural";
+  limite: MultiPolygon;
+  /** Grupo de campo do território; nulo = a congregação toda (migração 051). */
+  grupo_id: number | null;
+  grupo_nome: string | null;
+};
+
+/** Saída em curso agora, com o território designado (migração 050). */
+export type SaidaEmCurso = { saida_id: number; semana: string; territorio_id: string; divisao_id: string | null };
+
+export type TerritorioLista = {
+  id: string;
+  numero: string;
+  nome: string | null;
+  tipo: "urbano" | "rural";
+  divisoes: { id: string; nome: string }[];
+  casas: number;
+  grupo_id?: number | null;
+  grupo_nome?: string | null;
+};
+
+/** Território só para ler (qualquer publicador): sem observações nem estados de registro. */
+export async function carregarTerritorioLeitura(territorio: string): Promise<{ territorio?: TerritorioCampo; erro?: string }> {
+  if (!UUID.test(territorio)) return { erro: "Território inválido." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("territorio_leitura", { territorio });
+  if (error) {
+    console.error("Erro ao carregar o território para leitura:", error.code, error.message);
+    return { erro: mensagemDoBanco(error, "Não foi possível carregar o território.") };
+  }
+  return { territorio: data as TerritorioCampo };
+}
+
+export type CoberturaUnidade = {
+  divisao_id: string | null;
+  divisao_nome: string | null;
+  divisao_ordem: number | null;
+  atividade_id: string | null;
+  data_local: string | null;
+  hora_local: string | null;
+  manual: boolean | null;
+  no_ciclo: boolean | null;
+};
+
+export async function listarCobertura(territorio: string): Promise<{ unidades?: CoberturaUnidade[]; erro?: string }> {
+  if (!UUID.test(territorio)) return { erro: "Território inválido." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("cobertura_territorio", { territorio });
+  if (error) {
+    console.error("Erro ao carregar a cobertura:", error.code, error.message);
+    return { erro: mensagemDoBanco(error, "Não foi possível carregar a cobertura.") };
+  }
+  return { unidades: (data ?? []) as CoberturaUnidade[] };
+}
+
+/** Marca uma quadra (ou o território inteiro) como feita; data e hora são obrigatórias. */
+export async function marcarCobertura(
+  territorio: string,
+  divisao: string | null,
+  data: string,
+  hora: string,
+): Promise<{ ok: true; mensagem: string } | { ok: false; mensagem: string }> {
+  if (!UUID.test(territorio) || (divisao !== null && !UUID.test(divisao))) return { ok: false, mensagem: "Dados inválidos." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(data))) return { ok: false, mensagem: "Informe a data (dd/mm/aaaa)." };
+  if (!/^\d{2}:\d{2}$/.test(String(hora))) return { ok: false, mensagem: "Informe a hora." };
+  const supabase = await createClient();
+  const { data: r, error } = await supabase.rpc("registrar_cobertura", {
+    territorio_coberto: territorio,
+    divisao_coberta: divisao,
+    data_cobertura: data,
+    hora_cobertura: hora,
+  });
+  if (error) {
+    console.error("Erro ao registrar a cobertura:", error.code, error.message);
+    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível registrar a cobertura.") };
+  }
+  refresh();
+  return {
+    ok: true,
+    mensagem: (r as { ciclo_concluido: boolean }).ciclo_concluido
+      ? "Cobertura registrada. O território foi todo coberto: o ciclo recomeça."
+      : "Cobertura registrada.",
+  };
+}
+
+export async function desfazerCobertura(atividade: string): Promise<{ ok: boolean; mensagem: string }> {
+  if (!UUID.test(atividade)) return { ok: false, mensagem: "Dados inválidos." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("desfazer_cobertura", { atividade });
+  if (error) {
+    console.error("Erro ao desfazer a cobertura:", error.code, error.message);
+    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível desfazer a cobertura.") };
+  }
+  refresh();
+  return { ok: true, mensagem: "Cobertura desfeita." };
 }

@@ -347,8 +347,19 @@ type Admin = ReturnType<typeof createAdminClient>;
 
 type DadosDesignacoes = {
   partes: { congregacao_id: number; semana: string; reuniao: string; tipo: TipoParte; designado_id: string | null; ajudante_id: string | null }[];
-  saidas: { id: number; congregacao_id: number; dia_semana: number; horario: string; dirigente_fixo_id: string | null }[];
+  saidas: {
+    id: number;
+    congregacao_id: number;
+    dia_semana: number;
+    horario: string;
+    dirigente_fixo_id: string | null;
+    /** Saídas de grupos que se reúnem juntos (migração 051). */
+    encontro_id: string | null;
+    encontro_dirigente_fixo_id: string | null;
+  }[];
   dirigentes: { saida_id: number; semana: string; dirigente_id: string | null }[];
+  /** Dirigente da semana de cada saída que reúne vários grupos. */
+  encontros: { encontro_id: string; semana: string; dirigente_id: string | null }[];
   grupos: (GrupoLimpeza & { congregacao_id: number })[];
   membros: { pessoa_id: string; grupo_id: number }[];
   inicios: Map<number, string>;
@@ -361,10 +372,11 @@ type DadosDesignacoes = {
 };
 
 async function carregarDesignacoes(admin: Admin, semanas: string[]): Promise<DadosDesignacoes> {
-  const [partes, saidas, dirigentes, grupos, membros, config, excecoes, eventos, desigTerr, terrs, divs, trabs, semCampo] = await Promise.all([
+  const [partes, saidas, dirigentes, encontros, grupos, membros, config, excecoes, eventos, desigTerr, terrs, divs, trabs, semCampo] = await Promise.all([
     admin.from("partes_reuniao").select("congregacao_id, semana, reuniao, tipo, designado_id, ajudante_id").in("semana", semanas),
-    admin.from("saidas_campo").select("id, congregacao_id, dia_semana, horario, dirigente_fixo_id"),
+    admin.from("saidas_campo").select("id, congregacao_id, dia_semana, horario, dirigente_fixo_id, encontro_id, encontro_dirigente_fixo_id"),
     admin.from("designacoes_campo").select("saida_id, semana, dirigente_id").in("semana", semanas),
+    admin.from("encontros_dirigentes").select("encontro_id, semana, dirigente_id").in("semana", semanas),
     admin.from("grupos_limpeza").select("id, congregacao_id, nome, ordem"),
     admin.from("grupos_limpeza_membros").select("pessoa_id, grupo_id"),
     admin.from("limpeza_config").select("congregacao_id, semana_inicio"),
@@ -376,13 +388,14 @@ async function carregarDesignacoes(admin: Admin, semanas: string[]): Promise<Dad
     admin.from("territorio_trabalhos").select("saida_id, semana").in("semana", semanas),
     admin.from("territorio_sem_campo").select("saida_id, semana").in("semana", semanas),
   ]);
-  for (const r of [partes, saidas, dirigentes, grupos, membros, config, excecoes, eventos, desigTerr, terrs, divs, trabs, semCampo]) {
+  for (const r of [partes, saidas, dirigentes, encontros, grupos, membros, config, excecoes, eventos, desigTerr, terrs, divs, trabs, semCampo]) {
     if (r.error) throw new Error(`Erro ao carregar as designações: ${r.error.message}`);
   }
   return {
     partes: (partes.data ?? []) as DadosDesignacoes["partes"],
     saidas: saidas.data ?? [],
     dirigentes: dirigentes.data ?? [],
+    encontros: encontros.data ?? [],
     grupos: grupos.data ?? [],
     membros: membros.data ?? [],
     inicios: new Map((config.data ?? []).map((c) => [c.congregacao_id as number, c.semana_inicio as string])),
@@ -407,7 +420,12 @@ function saidasDirigidas(d: DadosDesignacoes, p: Pessoa, semana: string) {
   return d.saidas.filter((s) => {
     if (s.congregacao_id !== p.congregacao_id) return false;
     const especifica = d.dirigentes.find((x) => x.saida_id === s.id && x.semana === semana);
-    return (especifica ? especifica.dirigente_id : s.dirigente_fixo_id) === p.id;
+    // Como o banco (dirigente_efetivo): o da saída (ou da semana) e, sem ele, o dirigente da saída que reúne os grupos.
+    const proprio = especifica ? especifica.dirigente_id : s.dirigente_fixo_id;
+    const doEncontro = s.encontro_id
+      ? (d.encontros.find((x) => x.encontro_id === s.encontro_id && x.semana === semana)?.dirigente_id ?? null)
+      : null;
+    return (proprio ?? doEncontro ?? s.encontro_dirigente_fixo_id) === p.id;
   });
 }
 

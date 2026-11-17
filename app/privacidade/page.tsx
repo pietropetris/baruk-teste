@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Como o Baruk usa seus dados" };
 
 // Política de privacidade. Ao mudar o que o app guarda ou envia, atualize o
 // texto e a data abaixo.
-const ULTIMA_ALTERACAO = "16/11/2026";
+const ULTIMA_ALTERACAO = "18/11/2026";
 
 export default function PrivacidadePage() {
   return (
@@ -78,8 +78,8 @@ export default function PrivacidadePage() {
             <strong>Territórios:</strong> os limites dos territórios, as quadras ou partes, as casas e construções
             (contorno, número, observações, se é moradia de irmão, Salão do Reino, prédio ou condomínio e se é para não visitar; nos prédios, o número de cada apartamento), qual
             território foi designado a cada saída de campo e o que o dirigente registrou: o território trabalhado, o
-            estado de cada casa (feito ou não encontrado), o motivo de ter trabalhado outro território e quem
-            dirigiu a saída. Não se guarda o nome dos moradores. A ficha de cada pessoa guarda também se ela é
+            estado de cada casa (feito ou não encontrado), as quadras dadas como feitas (com quantas casas ficaram
+            feitas, não encontradas e pendentes), o motivo de ter trabalhado outro território e quem dirigiu a saída. Não se guarda o nome dos moradores. A ficha de cada pessoa guarda também se ela é
             “dirigente de campo” (só o secretário vê e muda).
           </li>
           <li>Os pedidos de exclusão de dados feitos pelo app.</li>
@@ -127,8 +127,13 @@ export default function PrivacidadePage() {
           Territórios: a comissão de serviço e o servo de territórios veem e editam tudo, inclusive quem dirigiu
           cada trabalho. Os dirigentes de campo (por padrão, os irmãos batizados, menos idosos ou limitados) e os
           superintendentes de grupo veem os mapas, as casas e o histórico, mas só como “feito em tal data”, sem o
-          nome de quem trabalhou, e sem as observações. O dirigente de uma saída registra o que trabalhou na semana
-          da saída e na seguinte. Todos da congregação veem apenas qual território foi designado a cada saída.
+          nome de quem trabalhou, e sem as observações. A Análise de territórios (cobertura por data, dia da semana
+          e horário) é vista pela comissão de serviço, pelo servo de territórios e pelos superintendentes de grupo,
+          e mostra também quem dirigiu cada saída. O dirigente de uma saída registra o que trabalhou na semana
+          da saída e na seguinte. Todos da congregação veem apenas qual território foi designado a cada saída e, em “Usar em campo”, o mapa dos
+          territórios (limites, quadras e casas), sem observações e sem registros de quem trabalhou. O superintendente de
+          serviço e o servo de territórios também podem informar ou desfazer a cobertura de uma quadra, sempre com data
+          e hora; o nome de quem informou fica na Análise de territórios.
         </p>
         <p>Essas regras são garantidas no próprio banco de dados, e não apenas nas telas.</p>
       </Secao>

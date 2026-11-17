@@ -41,14 +41,22 @@ async function Conteudo({
   const quantas = quantasSemanas(semanasParam);
   const { supabase, congregacaoId } = base;
 
-  const [saidasRes, podeRes, { pessoa }] = await Promise.all([
+  const [saidasRes, podeRes, { pessoa }, gruposRes] = await Promise.all([
     supabase
       .from("saidas_campo")
-      .select("id, dia_semana, horario, local, alternancia_inicio, alternancia_local, dirigente_fixo_id")
+      .select(
+        "id, dia_semana, horario, duracao_minutos, local, alternancia_inicio, alternancia_local, dirigente_fixo_id, grupo_id, encontro_id, encontro_dirigente_fixo_id",
+      )
       .eq("congregacao_id", congregacaoId)
       .overrideTypes<Saida[], { merge: false }>(),
     supabase.rpc("posso_designar_territorio"),
     getPessoa(),
+    supabase
+      .from("grupos")
+      .select("id, nome")
+      .eq("congregacao_id", congregacaoId)
+      .order("nome")
+      .overrideTypes<{ id: number; nome: string }[], { merge: false }>(),
   ]);
   if (saidasRes.error) throw new Error(`Erro ao carregar as reuniões de campo: ${saidasRes.error.message}`);
 
@@ -61,6 +69,7 @@ async function Conteudo({
     opcoes = (r.data ?? []) as TerritorioOpcao[];
   }
   const saidas = ordenarSaidas(saidasRes.data ?? []);
+  const grupos = gruposRes.data ?? [];
 
   return (
     <div className="space-y-5">
@@ -77,6 +86,7 @@ async function Conteudo({
           varias={quantas > 1}
           base={base}
           saidas={saidas}
+          grupos={grupos}
           opcoes={opcoes}
           podeDesignarTerritorio={podeDesignarTerritorio}
           minhaPessoa={pessoa?.id ?? null}
@@ -93,6 +103,7 @@ async function Semana({
   varias,
   base,
   saidas,
+  grupos,
   opcoes,
   podeDesignarTerritorio,
   minhaPessoa,
@@ -101,12 +112,13 @@ async function Semana({
   varias: boolean;
   base: BaseDesignacoes;
   saidas: Saida[];
+  grupos: { id: number; nome: string }[];
   opcoes: TerritorioOpcao[];
   podeDesignarTerritorio: boolean;
   minhaPessoa: string | null;
 }) {
   const { supabase, congregacaoId } = base;
-  const [designacoesRes, territoriosRes] = await Promise.all([
+  const [designacoesRes, territoriosRes, encontrosRes] = await Promise.all([
     supabase
       .from("designacoes_campo")
       .select("saida_id, dirigente_id")
@@ -114,7 +126,14 @@ async function Semana({
       .eq("semana", semana)
       .overrideTypes<{ saida_id: number; dirigente_id: string | null }[], { merge: false }>(),
     supabase.rpc("territorios_da_semana", { semana_ref: semana }),
+    supabase
+      .from("encontros_dirigentes")
+      .select("encontro_id, dirigente_id")
+      .eq("congregacao_id", congregacaoId)
+      .eq("semana", semana)
+      .overrideTypes<{ encontro_id: string; dirigente_id: string | null }[], { merge: false }>(),
   ]);
+  if (encontrosRes.error) console.error("Erro ao carregar os dirigentes das saídas:", encontrosRes.error.message);
   if (designacoesRes.error) throw new Error(`Erro ao carregar as reuniões de campo: ${designacoesRes.error.message}`);
   if (territoriosRes.error) console.error("Erro ao carregar os territórios da semana:", territoriosRes.error.message);
   const territorios = Object.fromEntries(
@@ -127,6 +146,8 @@ async function Semana({
         key={semana}
         semana={semana}
         saidas={saidas}
+        grupos={grupos}
+        dirigentesEncontro={Object.fromEntries((encontrosRes.data ?? []).map((e) => [e.encontro_id, e.dirigente_id]))}
         dirigentes={Object.fromEntries((designacoesRes.data ?? []).map((d) => [d.saida_id, d.dirigente_id]))}
         pessoas={base.pessoas}
         podeEditar={base.areas.has("campo")}

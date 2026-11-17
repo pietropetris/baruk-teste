@@ -68,6 +68,9 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   transcreve pela camada `lib/ia/`; Whisper roda um modelo instalado) e volta ao do navegador se o escolhido
   não estiver disponível. O hook `useCapturaVoz` (`_visao/captura-voz.tsx`) usa o motor, então Meu relatório,
   o assistente e Registrar horas trocam de motor sem mudanças.
+- **Falar o que sortear** (Designações → Sorteio): `interpretarSorteio` (`lib/voz/sorteio.ts`, função pura, sem IA)
+  entende áreas (meio de semana, fim de semana, indicadores e som, campo), "próximas N semanas", manter/refazer e
+  irmãs. Usa `useCapturaVoz`, então herda o motor configurado (navegador, IA ou Whisper).
 - **Falar registro de horas** (Registrar horas, antes do botão Registrar; some sem reconhecimento de fala):
   ouve até 4 s de silêncio ou 30 s, interpreta **só por regras** (`lib/voz/horas.ts`, sem IA: tempo — "duas horas
   e meia", "1h30", "45 minutos" —, dia — hoje, ontem, anteontem, "dia 12", dd/mm, dia da semana —, LDC/abono/

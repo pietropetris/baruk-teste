@@ -33,8 +33,8 @@ aberto: [docs/roadmap.md](docs/roadmap.md).
   então não use `begin`/`commit` nas novas. `000_base.sql` é o estado completo
   até a 016 (cria um banco novo); as antigas 002–016 ficam em
   `supabase/migracoes-antigas/`, só como histórico. Após cada migração,
-  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **046**
-  (a próxima é a **047**).
+  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **053**
+  (a próxima é a **054**).
 - Páginas com dados do usuário: componente async dentro de `<Suspense>`
   (exigência do `cacheComponents`); `params`/`searchParams` são Promises.
   Hooks como `usePathname` também precisam de `<Suspense>`.
@@ -127,7 +127,12 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   - `designacoes/` — Designações, para todos (abas: Meio de semana, Fim de
     semana, Campo, Limpeza, Indicadores e som; seletor de semana `?semana=`).
     Componentes em `designacoes/_componentes/`; regras e dados em `lib/designacoes/`.
-  - `campo-territorio/` — o dirigente registra o que trabalhou do território da saída (migração 033).
+  - `testemunho-publico/` — área Testemunho público (abas Horários, Horários fixos, Equipamentos e Pontos; migração 053).
+  - `territorios/` — área Territórios com abas (`territorios/abas.tsx`, acesso em `lib/territorios/acesso.ts`): **Usar em campo**
+    (`/campo-territorio`: todo publicador vê os territórios em leitura; o dirigente registra o que trabalhou do território da saída, migração 033; toque na quadra
+    abre "Marcar quadra como feita", migração 048), **Análise de territórios** (`territorios/analise/`: comissão, servo de
+    territórios e SGs; registros por data, última cobertura e médias) e **Editar territórios** (`/territorios`; para quem só
+    vê, "Mapa dos territórios"). O layout das duas rotas é o mesmo (`AreaTerritorios`).
   - `_visao/` e `_registros/` — componentes compartilhados (pastas privadas);
     `_visao/captura-voz.tsx` é a captura de voz comum aos microfones.
   - `_assistente/` — assistente de voz (microfone flutuante, no layout).
@@ -175,6 +180,7 @@ Leia o arquivo do módulo **antes** de mexer nele (e atualize-o junto com o cód
 - [docs/diario-offline.md](docs/diario-offline.md) — Registrar horas (diário no aparelho) e modo offline.
 - [docs/2fa.md](docs/2fa.md) — segundo fator dos anciãos (TOTP): exigência por congregação, códigos de recuperação, redefinição.
 - [docs/instalacao.md](docs/instalacao.md) — pacote de instalação (botão da Vercel, migrações no build, `/instalar`).
+- [docs/testemunho-publico.md](docs/testemunho-publico.md) — carrinhos, displays e mesas, pontos azuis no mapa, horários (avulsos, em saída e fixos).
 - [docs/territorios.md](docs/territorios.md) — Territórios (etapa 1 feita): PostGIS, VIDA, acesso pela saída de campo, IA dos cartões.
 
 ## Regras de domínio

@@ -23,9 +23,6 @@ type Estado =
   | { fase: "executando"; mensagem: string }
   | { fase: "feito"; mensagem: string; link?: { href: string; rotulo: string } };
 
-/** Áreas com barra de abas fixa no rodapé do celular: o botão fica acima dela. */
-const COM_BARRA = ["/secretario", "/horas", "/publicador", "/designacoes", "/administracao"];
-
 /**
  * Assistente de voz: microfone flutuante no canto inferior direito. A pessoa
  * pede ("abre as reuniões", "registra duas horas hoje") e o Baruk abre o
@@ -177,14 +174,11 @@ export function AssistenteVoz({ exemplos }: { exemplos: string[] }) {
     }
   }
 
-  // No celular, acima da barra de abas das áreas que têm uma.
-  const comBarra = COM_BARRA.some((p) => pathname === p || pathname.startsWith(`${p}/`));
-
   return (
     <div
-      className={`pointer-events-none fixed right-4 z-30 flex flex-col items-end gap-3 sm:right-6 sm:bottom-6 ${
-        comBarra ? "bottom-[5.5rem]" : "bottom-4"
-      }`}
+      // No celular, acima da barra de abas fixa do rodapé, em qualquer área que tenha uma
+      // (a barra se marca com data-barra-abas).
+      className="pointer-events-none fixed right-4 bottom-4 z-30 flex flex-col items-end gap-3 sm:right-6 sm:bottom-6 max-sm:[body:has([data-barra-abas])_&]:bottom-[calc(5.5rem+env(safe-area-inset-bottom))]"
     >
       {aberto && (
         <div

@@ -3,6 +3,10 @@ import { Suspense } from "react";
 import { getPessoa } from "@/lib/pessoa";
 import { configMapa } from "@/lib/territorios/config";
 import type { TerritorioOpcao } from "@/lib/territorios/tipos";
+import type { PontoTP } from "@/lib/tp/tipos";
+import type { LimiteTerritorio, SaidaEmCurso, TerritorioLista } from "./actions";
+import { EditarCobertura } from "./_componentes/editar-cobertura";
+import { VerTerritorios } from "./_componentes/ver-territorios";
 import { TrabalhoCampo, type DesignacaoCampo } from "./_componentes/trabalho-campo";
 import { FilaOffline } from "./_componentes/offline";
 import { SemCampo, type SaidaDirigida } from "./_componentes/sem-campo";
@@ -19,7 +23,7 @@ export default function Pagina() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Território do campo</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Registre o que foi trabalhado na saída que você dirigiu.
+          Veja os territórios da congregação e, se você dirige uma saída ou é capitão, registre o que foi trabalhado.
         </p>
       </div>
       <Suspense fallback={<div className="skeleton h-64 w-full rounded-xl" />}>
@@ -54,14 +58,42 @@ async function Conteudo() {
   if (erroSaidas) console.error("Erro ao carregar as saídas do dirigente:", erroSaidas.code, erroSaidas.message);
   const config = configMapa();
 
+  // Todos veem os territórios (só leitura); quem edita a cobertura (SS e servo de territórios) tem o botão.
+  const [lista, editaCobertura, limitesRes, emCursoRes, pontosRes] = await Promise.all([
+    supabase.rpc("territorios_leitura"),
+    supabase.rpc("posso_editar_cobertura"),
+    supabase.rpc("territorios_leitura_limites"),
+    supabase.rpc("saida_em_curso"),
+    supabase.rpc("tp_pontos_lista"),
+  ]);
+  const pontosTp = (pontosRes.data ?? []) as PontoTP[];
+  if (limitesRes.error) console.error("Erro ao carregar os contornos:", limitesRes.error.code, limitesRes.error.message);
+  if (emCursoRes.error) console.error("Erro ao conferir a saída em curso:", emCursoRes.error.code, emCursoRes.error.message);
+  const limites = (limitesRes.data ?? []) as LimiteTerritorio[];
+  // Várias saídas ao mesmo tempo: a do próprio dirigente primeiro.
+  const emCursoLista = (emCursoRes.data ?? []) as SaidaEmCurso[];
+  const minhas = new Set(designacoes.map((d) => `${d.saida_id}|${d.semana}`));
+  const emCurso = emCursoLista.find((s) => minhas.has(`${s.saida_id}|${s.semana}`)) ?? emCursoLista[0] ?? null;
+  if (lista.error) console.error("Erro ao carregar os territórios:", lista.error.code, lista.error.message);
+  const territoriosLeitura = ((lista.data ?? []) as TerritorioLista[]);
+
   return (
     <div className="space-y-6">
       <FilaOffline />
       <SemCampo saidas={(saidasDirigidas ?? []) as SaidaDirigida[]} />
       {(designacoes.length > 0 || comoCapitao.length === 0) && (
-        <TrabalhoCampo designacoes={designacoes} territorios={territorios} config={config} />
+        <TrabalhoCampo designacoes={designacoes} territorios={territorios} config={config} emCurso={emCurso} />
       )}
       <TrabalhoCapitao itens={comoCapitao} config={config} />
+      <VerTerritorios
+        territorios={territoriosLeitura}
+        limites={limites}
+        emCurso={emCurso}
+        meuGrupoId={pessoa.grupo_id ?? null}
+        pontosTp={pontosTp}
+        config={config}
+      />
+      {editaCobertura.data === true && <EditarCobertura territorios={territoriosLeitura} />}
     </div>
   );
 }

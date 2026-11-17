@@ -4,6 +4,23 @@ import { refresh } from "next/cache";
 import { mensagemDoBanco } from "@/lib/permissoes";
 import { createClient } from "@/lib/supabase/server";
 
+/** Grupo de campo do território (migração 051); nulo = a congregação toda. */
+export async function definirGrupoTerritorio(
+  territorio: string,
+  grupo: number | null,
+): Promise<{ ok: true } | { ok: false; mensagem: string }> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(territorio))) return { ok: false, mensagem: "Território inválido." };
+  if (grupo !== null && !Number.isInteger(grupo)) return { ok: false, mensagem: "Grupo inválido." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("definir_grupo_territorio", { territorio_alvo: territorio, grupo_alvo: grupo });
+  if (error) {
+    console.error("Erro ao definir o grupo do território:", error.code, error.message);
+    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível salvar o grupo do território.") };
+  }
+  refresh();
+  return { ok: true };
+}
+
 // Territórios (migração 028): as regras e a validação do desenho ficam nas
 // funções do banco (salvar_territorio, excluir_territorio); aqui só se
 // confere o formato e traduz o resultado.

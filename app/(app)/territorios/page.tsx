@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getPessoa } from "@/lib/pessoa";
 import { getAcessos } from "@/lib/permissoes";
 import { configMapa, fontesCasas } from "@/lib/territorios/config";
+import type { PontoTP } from "@/lib/tp/tipos";
 import type { Territorio } from "@/lib/territorios/tipos";
 import { MapaTerritorios, type LocalCongregacao } from "./_componentes/mapa-territorios";
 
@@ -31,7 +32,7 @@ async function Conteudo() {
   const { territorios: temAcesso, territoriosEditar } = await getAcessos();
   if (!pessoa || !temAcesso) redirect("/");
 
-  const [{ data, error }, { data: congregacao }, { data: contagem }, { data: podeNaoVisitar }] = await Promise.all([
+  const [{ data, error }, { data: congregacao }, { data: contagem }, { data: podeNaoVisitar }, gruposRes, gruposTerrRes, pontosTpRes] = await Promise.all([
     supabase.rpc("territorios_mapa"),
     supabase
       .from("congregacoes")
@@ -45,7 +46,15 @@ async function Conteudo() {
       }>(),
     supabase.rpc("contagem_imoveis"),
     supabase.rpc("posso_marcar_nao_visitar"),
+    supabase.from("grupos").select("id, nome").eq("congregacao_id", pessoa.congregacao_id).order("nome"),
+    supabase.rpc("grupos_dos_territorios"),
+    supabase.rpc("tp_pontos_lista"),
   ]);
+  const pontosTp = (pontosTpRes.data ?? []) as PontoTP[];
+  const grupos = (gruposRes.data ?? []) as { id: number; nome: string }[];
+  const grupoDosTerritorios = Object.fromEntries(
+    ((gruposTerrRes.data ?? []) as { territorio_id: string; grupo_id: number }[]).map((g) => [g.territorio_id, g.grupo_id]),
+  );
   const casasPorTerritorio = Object.fromEntries(
     ((contagem ?? []) as { territorio_id: string; casas: number }[]).map((c) => [c.territorio_id, c.casas]),
   );
@@ -89,6 +98,9 @@ async function Conteudo() {
       casasPorTerritorio={casasPorTerritorio}
       podeNaoVisitar={podeNaoVisitar === true}
       podeEditar={territoriosEditar}
+      grupos={grupos}
+      grupoDosTerritorios={grupoDosTerritorios}
+      pontosTp={pontosTp}
     />
     </>
   );

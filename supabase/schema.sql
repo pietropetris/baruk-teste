@@ -7506,6 +7506,2710 @@ grant execute on function public.definir_comissao_aceita_servos(boolean) to auth
 -- Servo ministerial com função: só pela Administração (a ficha da pessoa não muda sozinha).
 
 -- =====================================================================
+-- 047: Log das aprovações do Sorteio das designações
+--   * aprovacoes_sorteio: cada vez que alguém decide sobre a prévia de um sorteio
+--     (aprovou dizendo que conferiu, ou disse que precisa editar), com as semanas,
+--     as áreas, as opções, se a prévia foi editada, o resultado e o resumo.
+--     Serve para auditar e melhorar o sorteio. Não guarda nomes das designações.
+--   * registrar_aprovacao_sorteio(): único jeito de gravar (a tabela não tem policy
+--     de escrita); só quem edita alguma área das designações registra, e o nome de
+--     quem decidiu é guardado como estava na hora.
+--   * Leitura: comissão de serviço (ve_registros_da), editores das designações e a
+--     própria pessoa.
+-- =====================================================================
+
+create table if not exists public.aprovacoes_sorteio (
+  id             bigint generated always as identity primary key,
+  congregacao_id integer not null references public.congregacoes (id) on delete cascade,
+  pessoa_id      uuid references public.pessoas (id) on delete set null,
+  pessoa_nome    text not null,
+  decidido_em    timestamptz not null default now(),
+  semanas        date[] not null,
+  areas          text[] not null,
+  opcoes         jsonb not null default '{}'::jsonb,
+  -- true: "Sim, conferi"; false: "Não, preciso editar".
+  conferiu       boolean not null,
+  -- A pessoa mexeu na prévia antes de decidir.
+  editado        boolean not null default false,
+  resultado      text not null
+                 constraint aprovacoes_sorteio_resultado_check
+                 check (resultado in ('aplicado', 'parcial', 'nao_aplicado')),
+  -- Contagens (semanas aplicadas, designações trocadas pela pessoa, falhas); sem nomes.
+  resumo         jsonb not null default '{}'::jsonb,
+  constraint aprovacoes_sorteio_semanas_check check (cardinality(semanas) between 1 and 12),
+  constraint aprovacoes_sorteio_areas_check
+    check (cardinality(areas) between 1 and 4
+           and areas <@ array['meio_semana', 'fim_semana', 'indicadores', 'campo']::text[])
+);
+
+create index if not exists aprovacoes_sorteio_congregacao_idx
+  on public.aprovacoes_sorteio (congregacao_id, decidido_em desc);
+
+alter table public.aprovacoes_sorteio enable row level security;
+
+drop policy if exists "aprovacoes_sorteio_select" on public.aprovacoes_sorteio;
+create policy "aprovacoes_sorteio_select" on public.aprovacoes_sorteio
+  for select to authenticated
+  using (
+    public.ve_registros_da(congregacao_id)
+    or public.editor_designacoes_da(congregacao_id)
+    or pessoa_id = (select public.minha_pessoa_id())
+  );
+
+create or replace function public.registrar_aprovacao_sorteio(
+  semanas_sorteadas date[],
+  areas_sorteadas text[],
+  opcoes_usadas jsonb,
+  conferiu_previa boolean,
+  previa_editada boolean,
+  resultado_final text,
+  resumo_final jsonb
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  congregacao integer := (select public.minha_congregacao_id());
+  quem uuid := (select public.minha_pessoa_id());
+  nome_quem text;
+begin
+  if congregacao is null or quem is null
+     or coalesce(cardinality((select public.minhas_areas_designacoes())), 0) = 0 then
+    raise exception 'Só quem monta as designações registra a aprovação do sorteio.'
+      using errcode = 'insufficient_privilege';
+  end if;
+
+  select p.nome into nome_quem from public.pessoas p where p.id = quem;
+
+  insert into public.aprovacoes_sorteio
+    (congregacao_id, pessoa_id, pessoa_nome, semanas, areas, opcoes, conferiu, editado, resultado, resumo)
+  values
+    (congregacao, quem, coalesce(nome_quem, 'Sem nome'), semanas_sorteadas, areas_sorteadas,
+     coalesce(opcoes_usadas, '{}'::jsonb), conferiu_previa, coalesce(previa_editada, false),
+     resultado_final, coalesce(resumo_final, '{}'::jsonb));
+end;
+$$;
+
+revoke execute on function public.registrar_aprovacao_sorteio(date[], text[], jsonb, boolean, boolean, text, jsonb)
+  from public, anon;
+grant execute on function public.registrar_aprovacao_sorteio(date[], text[], jsonb, boolean, boolean, text, jsonb)
+  to authenticated;
+
+-- =====================================================================
+-- 048: Atividade dos territórios (quadras concluídas) e Análise de territórios
+--   * territorio_atividades: uma linha para cada unidade (quadra/parte ou território
+--     inteiro) dada como feita num registro de trabalho, com a quantidade de casas
+--     feitas, não encontradas e pendentes NAQUELA hora (calculada no banco, não muda
+--     depois), o dirigente e o dia e a hora da saída (`ocorreu_em`, fuso de Brasília).
+--     Um mesmo registro pode concluir várias quadras ("Marcar quadra como feita").
+--   * registrar_trabalho ganha `quadras_concluidas` (opcional): as quadras do mesmo
+--     território que o dirigente deu como feitas. As casas podem ser de qualquer quadra
+--     do território; as pendentes continuam pendentes. Quadra concluída a mais não exige
+--     motivo (só trocar de território ou a quadra designada sem concluí-la, como antes).
+--   * A cobertura do ciclo (unidade_coberta, proxima_unidade, fechar_ciclos_completos)
+--     passa a vir das atividades; as já concluídas são copiadas de territorio_trabalhos.
+--   * Análise de territórios: analise_atividades e analise_mapa, só para quem a
+--     autorização confere (analisa_territorios_da: comissão, servo de territórios e SGs).
+--     As tabelas continuam fechadas.
+-- =====================================================================
+
+create table if not exists public.territorio_atividades (
+  id                    uuid primary key default gen_random_uuid(),
+  congregacao_id        integer not null references public.congregacoes (id) on delete cascade,
+  trabalho_id           uuid not null references public.territorio_trabalhos (id) on delete cascade,
+  territorio_id         uuid not null references public.territorios (id) on delete cascade,
+  -- Nulo com territorio_inteiro = o território todo (ou a quadra foi excluída depois).
+  divisao_id            uuid references public.territorio_divisoes (id) on delete set null,
+  territorio_inteiro    boolean not null default false,
+  dirigente_id          uuid references public.pessoas (id) on delete set null,
+  -- Dia e hora da saída de campo (ou do registro, se a saída foi excluída).
+  ocorreu_em            timestamptz not null,
+  registrado_em         timestamptz not null default now(),
+  casas_total           integer not null default 0,
+  casas_feitas          integer not null default 0,
+  casas_nao_encontradas integer not null default 0,
+  casas_pendentes       integer not null default 0,
+  constraint territorio_atividades_casas_check
+    check (casas_total >= 0 and casas_feitas >= 0 and casas_nao_encontradas >= 0 and casas_pendentes >= 0)
+);
+
+create unique index if not exists territorio_atividades_quadra_unico
+  on public.territorio_atividades (trabalho_id, divisao_id) where divisao_id is not null;
+create unique index if not exists territorio_atividades_inteiro_unico
+  on public.territorio_atividades (trabalho_id) where territorio_inteiro;
+create index if not exists territorio_atividades_territorio_idx
+  on public.territorio_atividades (territorio_id, registrado_em);
+create index if not exists territorio_atividades_congregacao_idx
+  on public.territorio_atividades (congregacao_id, ocorreu_em desc);
+
+alter table public.territorio_atividades enable row level security;
+revoke all on public.territorio_atividades from anon, authenticated;
+
+-- Casas contadas numa unidade ---------------------------------------------------
+-- Total = casas marcáveis (sem "não visitar") da quadra (ou do território, se divisao for nulo);
+-- feitas e não encontradas = o que o registro marcou; pendentes = o resto.
+create or replace function public.contar_casas_atividade(trabalho uuid, territorio uuid, divisao uuid)
+returns table (total integer, feitas integer, nao_encontradas integer, pendentes integer)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with casas as (
+    select i.id, k.estado
+    from public.territorio_imoveis i
+    left join public.territorio_trabalho_casas k on k.trabalho_id = trabalho and k.imovel_id = i.id
+    where i.territorio_id = territorio
+      and i.marcavel
+      and not i.nao_visitar
+      and (divisao is null or i.divisao_id = divisao)
+  )
+  select count(*)::integer,
+         (count(*) filter (where estado = 'feito'))::integer,
+         (count(*) filter (where estado = 'nao_encontrado'))::integer,
+         (count(*) filter (where estado is null))::integer
+  from casas;
+$$;
+
+revoke execute on function public.contar_casas_atividade(uuid, uuid, uuid) from public, anon, authenticated;
+
+-- Cobertura do ciclo (agora pelas atividades) -------------------------------------
+create or replace function public.unidade_coberta(territorio uuid, divisao uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.territorios t
+    join public.territorio_atividades a on a.territorio_id = t.id
+    where t.id = territorio
+      and a.registrado_em > t.ciclo_inicio
+      and (a.territorio_inteiro or a.divisao_id = divisao)
+  );
+$$;
+
+revoke execute on function public.unidade_coberta(uuid, uuid) from public, anon, authenticated;
+
+create or replace function public.proxima_unidade(
+  congregacao integer, tipo_local text, saida_excluida bigint, semana_excluida date
+)
+returns table (territorio_id uuid, divisao_id uuid)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  t record;
+  achada uuid;
+begin
+  for t in
+    select te.id,
+           exists (
+             select 1 from public.territorio_atividades a
+             where a.territorio_id = te.id and a.registrado_em > te.ciclo_inicio
+           ) as em_andamento,
+           (
+             select min(a.registrado_em) from public.territorio_atividades a
+             where a.territorio_id = te.id and a.registrado_em > te.ciclo_inicio
+           ) as primeiro
+    from public.territorios te
+    where te.congregacao_id = congregacao and te.tipo = tipo_local
+    order by em_andamento desc, primeiro asc nulls last, te.ciclo_concluido_em asc nulls first,
+             length(te.numero), te.numero
+  loop
+    if exists (select 1 from public.territorio_divisoes d where d.territorio_id = t.id) then
+      select d.id into achada
+      from public.territorio_divisoes d
+      where d.territorio_id = t.id
+        and not public.unidade_coberta(t.id, d.id)
+        and not public.unidade_reservada(t.id, d.id, saida_excluida, semana_excluida)
+      order by d.ordem, d.id
+      limit 1;
+      if achada is not null then
+        return query select t.id, achada;
+        return;
+      end if;
+    elsif not public.unidade_coberta(t.id, null)
+          and not public.unidade_reservada(t.id, null, saida_excluida, semana_excluida) then
+      return query select t.id, null::uuid;
+      return;
+    end if;
+  end loop;
+end;
+$$;
+
+revoke execute on function public.proxima_unidade(integer, text, bigint, date) from public, anon, authenticated;
+
+create or replace function public.fechar_ciclos_completos(congregacao integer)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.territorios t
+  set ciclo_inicio = now(), ciclo_concluido_em = now()
+  where t.congregacao_id = congregacao
+    and exists (
+      select 1 from public.territorio_atividades a
+      where a.territorio_id = t.id and a.registrado_em > t.ciclo_inicio
+    )
+    and public.territorio_completo(t.id);
+$$;
+
+revoke execute on function public.fechar_ciclos_completos(integer) from public, anon, authenticated;
+
+-- Registro do trabalho -------------------------------------------------------------
+-- casas: [{ "imovel": uuid, "estado": "feito" | "nao_encontrado" }]. quadras_concluidas:
+-- quadras do território que o dirigente deu como feitas (além da designada, se concluída).
+drop function if exists public.registrar_trabalho(bigint, date, uuid, uuid, boolean, text, jsonb);
+
+create or replace function public.registrar_trabalho(
+  saida bigint,
+  semana_ref date,
+  territorio_trabalhado uuid,
+  divisao_trabalhada uuid,
+  trabalho_concluido boolean,
+  motivo_mudanca text,
+  casas jsonb,
+  quadras_concluidas uuid[] default '{}'
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+  des public.territorio_designacoes%rowtype;
+  mudou boolean;
+  id_trabalho uuid;
+  ciclo_fechou boolean := false;
+  item jsonb;
+  ocorreu timestamptz;
+  quadras uuid[];
+  inteiro boolean := coalesce(trabalho_concluido, false) and divisao_trabalhada is null;
+  dirigente uuid;
+  q uuid;
+begin
+  if c is null then
+    raise exception 'Sem acesso.' using errcode = 'insufficient_privilege';
+  end if;
+  if not (public.cuida_territorios_da(c) or public.sou_dirigente(saida, semana_ref)) then
+    raise exception 'Você não é o dirigente desta saída.' using errcode = 'insufficient_privilege';
+  end if;
+  select * into des from public.territorio_designacoes d
+  where d.saida_id = saida and d.semana = semana_ref and d.congregacao_id = c;
+  if not found then
+    raise exception 'Esta saída não tem território designado nesta semana.';
+  end if;
+
+  -- Um registro por vez em cada território (o fechamento do ciclo vê tudo).
+  perform 1 from public.territorios t where t.id = territorio_trabalhado and t.congregacao_id = c for update;
+
+  if not exists (select 1 from public.territorios t where t.id = territorio_trabalhado and t.congregacao_id = c) then
+    raise exception 'Território não encontrado.';
+  end if;
+  if divisao_trabalhada is not null and not exists (
+    select 1 from public.territorio_divisoes v
+    where v.id = divisao_trabalhada and v.territorio_id = territorio_trabalhado
+  ) then
+    raise exception 'A quadra não pertence a este território.';
+  end if;
+
+  quadras := coalesce(quadras_concluidas, '{}'::uuid[]);
+  if cardinality(quadras) > 200 then
+    raise exception 'Quadras concluídas inválidas.';
+  end if;
+  foreach q in array quadras loop
+    if not exists (
+      select 1 from public.territorio_divisoes v where v.id = q and v.territorio_id = territorio_trabalhado
+    ) then
+      raise exception 'Uma das quadras concluídas não pertence a este território.';
+    end if;
+  end loop;
+  if coalesce(trabalho_concluido, false) and divisao_trabalhada is not null then
+    quadras := array(select distinct x from unnest(quadras || divisao_trabalhada) x);
+  else
+    quadras := array(select distinct x from unnest(quadras) x);
+  end if;
+
+  mudou := territorio_trabalhado <> des.territorio_id or divisao_trabalhada is distinct from des.divisao_id;
+  if mudou and length(btrim(coalesce(motivo_mudanca, ''))) < 3 then
+    raise exception 'Explique o motivo de ter trabalhado outro território ou outra quadra.';
+  end if;
+  if length(coalesce(motivo_mudanca, '')) > 1000 then
+    raise exception 'O motivo pode ter até 1000 caracteres.';
+  end if;
+
+  if jsonb_typeof(coalesce(casas, '[]'::jsonb)) <> 'array' or jsonb_array_length(coalesce(casas, '[]'::jsonb)) > 5000 then
+    raise exception 'Casas inválidas.';
+  end if;
+  for item in select value from jsonb_array_elements(coalesce(casas, '[]'::jsonb)) loop
+    if coalesce(item ->> 'estado', '') not in ('feito', 'nao_encontrado') then
+      raise exception 'Estado de casa inválido.';
+    end if;
+    -- As casas são do território; com várias quadras num mesmo registro, de qualquer uma delas.
+    if not exists (
+      select 1 from public.territorio_imoveis i
+      where i.id = (item ->> 'imovel')::uuid and i.territorio_id = territorio_trabalhado
+        and i.marcavel
+    ) then
+      raise exception 'Uma das casas não pertence ao território (em prédio, marque as unidades; em condomínio, as casas).';
+    end if;
+    if exists (
+      select 1 from public.territorio_imoveis i
+      where i.id = (item ->> 'imovel')::uuid and i.nao_visitar
+    ) then
+      raise exception 'Casa marcada "não visitar" não entra no registro.';
+    end if;
+  end loop;
+
+  dirigente := public.dirigente_efetivo(saida, semana_ref);
+
+  insert into public.territorio_trabalhos
+    (congregacao_id, saida_id, semana, territorio_id, divisao_id, territorio_inteiro, dirigente_id, concluida, diferente, motivo, registrado_por)
+  values
+    (c, saida, semana_ref, territorio_trabalhado, divisao_trabalhada, divisao_trabalhada is null,
+     dirigente, coalesce(trabalho_concluido, false), mudou,
+     case when mudou then btrim(motivo_mudanca) else nullif(btrim(coalesce(motivo_mudanca, '')), '') end,
+     auth.uid())
+  on conflict (saida_id, semana) do update
+    set territorio_id = excluded.territorio_id,
+        divisao_id = excluded.divisao_id,
+        criado_em = case
+          when territorio_trabalhos.territorio_id is distinct from excluded.territorio_id
+            or territorio_trabalhos.divisao_id is distinct from excluded.divisao_id
+          then now() else territorio_trabalhos.criado_em end,
+        territorio_inteiro = excluded.territorio_inteiro,
+        concluida = excluded.concluida,
+        diferente = excluded.diferente,
+        motivo = excluded.motivo,
+        registrado_por = excluded.registrado_por,
+        atualizado_em = now()
+  returning id into id_trabalho;
+
+  delete from public.territorio_trabalho_casas k where k.trabalho_id = id_trabalho;
+  insert into public.territorio_trabalho_casas (trabalho_id, imovel_id, estado)
+  select id_trabalho, (e.value ->> 'imovel')::uuid, e.value ->> 'estado'
+  from jsonb_array_elements(coalesce(casas, '[]'::jsonb)) e
+  on conflict do nothing;
+
+  -- Atividades: as unidades dadas como feitas neste registro (as que deixaram de estar saem).
+  ocorreu := coalesce(
+    (select ((semana_ref + (sc.dia_semana - 1)) + sc.horario) at time zone 'America/Sao_Paulo'
+     from public.saidas_campo sc where sc.id = saida),
+    now()
+  );
+
+  delete from public.territorio_atividades a
+  where a.trabalho_id = id_trabalho
+    and (a.territorio_id <> territorio_trabalhado
+         or (a.divisao_id is not null and not (a.divisao_id = any (quadras)))
+         or (a.territorio_inteiro and not inteiro)
+         or (a.divisao_id is null and not a.territorio_inteiro));
+
+  insert into public.territorio_atividades
+    (congregacao_id, trabalho_id, territorio_id, divisao_id, territorio_inteiro, dirigente_id, ocorreu_em,
+     casas_total, casas_feitas, casas_nao_encontradas, casas_pendentes)
+  select c, id_trabalho, territorio_trabalhado, v, false, dirigente, ocorreu,
+         n.total, n.feitas, n.nao_encontradas, n.pendentes
+  from unnest(quadras) v
+  cross join lateral public.contar_casas_atividade(id_trabalho, territorio_trabalhado, v) n
+  on conflict (trabalho_id, divisao_id) where divisao_id is not null do update
+    set casas_total = excluded.casas_total,
+        casas_feitas = excluded.casas_feitas,
+        casas_nao_encontradas = excluded.casas_nao_encontradas,
+        casas_pendentes = excluded.casas_pendentes,
+        dirigente_id = excluded.dirigente_id,
+        ocorreu_em = excluded.ocorreu_em;
+
+  if inteiro then
+    insert into public.territorio_atividades
+      (congregacao_id, trabalho_id, territorio_id, divisao_id, territorio_inteiro, dirigente_id, ocorreu_em,
+       casas_total, casas_feitas, casas_nao_encontradas, casas_pendentes)
+    select c, id_trabalho, territorio_trabalhado, null, true, dirigente, ocorreu,
+           n.total, n.feitas, n.nao_encontradas, n.pendentes
+    from public.contar_casas_atividade(id_trabalho, territorio_trabalhado, null) n
+    on conflict (trabalho_id) where territorio_inteiro do update
+      set casas_total = excluded.casas_total,
+          casas_feitas = excluded.casas_feitas,
+          casas_nao_encontradas = excluded.casas_nao_encontradas,
+          casas_pendentes = excluded.casas_pendentes,
+          dirigente_id = excluded.dirigente_id,
+          ocorreu_em = excluded.ocorreu_em;
+  end if;
+
+  -- Todas as unidades cobertas: fecha o ciclo e o território recomeça.
+  if (inteiro or cardinality(quadras) > 0) and public.territorio_completo(territorio_trabalhado) then
+    update public.territorios
+    set ciclo_inicio = now(), ciclo_concluido_em = now()
+    where id = territorio_trabalhado;
+    ciclo_fechou := true;
+  end if;
+
+  return jsonb_build_object('diferente', mudou, 'ciclo_concluido', ciclo_fechou);
+end;
+$$;
+
+revoke execute on function public.registrar_trabalho(bigint, date, uuid, uuid, boolean, text, jsonb, uuid[]) from public, anon;
+grant execute on function public.registrar_trabalho(bigint, date, uuid, uuid, boolean, text, jsonb, uuid[]) to authenticated;
+
+-- Atividades que já estavam concluídas (cópia, uma vez) -----------------------------------
+insert into public.territorio_atividades
+  (congregacao_id, trabalho_id, territorio_id, divisao_id, territorio_inteiro, dirigente_id, ocorreu_em,
+   registrado_em, casas_total, casas_feitas, casas_nao_encontradas, casas_pendentes)
+select w.congregacao_id, w.id, w.territorio_id, w.divisao_id, w.territorio_inteiro, w.dirigente_id,
+       coalesce(((w.semana + (s.dia_semana - 1)) + s.horario) at time zone 'America/Sao_Paulo', w.criado_em),
+       w.criado_em, n.total, n.feitas, n.nao_encontradas, n.pendentes
+from public.territorio_trabalhos w
+left join public.saidas_campo s on s.id = w.saida_id
+cross join lateral public.contar_casas_atividade(w.id, w.territorio_id, w.divisao_id) n
+where w.concluida
+  and not exists (select 1 from public.territorio_atividades a where a.trabalho_id = w.id);
+
+-- Análise de territórios -----------------------------------------------------------------
+-- Comissão de serviço, servo de territórios (cuida_territorios_da) e superintendentes de grupo.
+create or replace function public.analisa_territorios_da(congregacao integer)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.cuida_territorios_da(congregacao) or public.sou_sg_da(congregacao);
+$$;
+
+revoke execute on function public.analisa_territorios_da(integer) from public, anon, authenticated;
+
+-- Atividades por data (desde/ate, dia local de Brasília) ou só a última de cada unidade.
+create or replace function public.analise_atividades(desde date, ate date, so_ultimas boolean default false)
+returns table (
+  atividade_id uuid,
+  territorio_id uuid,
+  territorio_numero text,
+  territorio_nome text,
+  divisao_id uuid,
+  divisao_nome text,
+  divisao_ordem integer,
+  territorio_inteiro boolean,
+  dirigente_nome text,
+  data_local date,
+  hora_local time,
+  dia_semana integer,
+  casas_total integer,
+  casas_feitas integer,
+  casas_nao_encontradas integer,
+  casas_pendentes integer
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+declare
+  c integer := public.minha_congregacao_id();
+begin
+  if c is null or not public.analisa_territorios_da(c) then
+    raise exception 'Você não tem acesso à análise dos territórios.' using errcode = 'insufficient_privilege';
+  end if;
+
+  return query
+  with base as (
+    select a.id as aid, a.territorio_id as tid, a.divisao_id as did, a.territorio_inteiro as inteiro,
+           a.dirigente_id as pid, a.ocorreu_em, a.casas_total as ct, a.casas_feitas as cf,
+           a.casas_nao_encontradas as cn, a.casas_pendentes as cp,
+           (a.ocorreu_em at time zone 'America/Sao_Paulo') as quando
+    from public.territorio_atividades a
+    where a.congregacao_id = c
+  ),
+  escolhidas as (
+    select * from base b
+    where (not so_ultimas and b.quando::date between desde and ate)
+    union all
+    select u.* from (
+      select distinct on (b.tid, coalesce(b.did, '00000000-0000-0000-0000-000000000000'::uuid)) b.*
+      from base b
+      order by b.tid, coalesce(b.did, '00000000-0000-0000-0000-000000000000'::uuid), b.ocorreu_em desc
+    ) u
+    where so_ultimas
+  )
+  select e.aid, e.tid, t.numero, t.nome, e.did, d.nome, d.ordem, e.inteiro, p.nome,
+         e.quando::date, e.quando::time, extract(isodow from e.quando)::integer,
+         e.ct, e.cf, e.cn, e.cp
+  from escolhidas e
+  join public.territorios t on t.id = e.tid
+  left join public.territorio_divisoes d on d.id = e.did
+  left join public.pessoas p on p.id = e.pid and p.congregacao_id = c
+  order by e.ocorreu_em desc
+  limit 3000;
+end;
+$$;
+
+revoke execute on function public.analise_atividades(date, date, boolean) from public, anon;
+grant execute on function public.analise_atividades(date, date, boolean) to authenticated;
+
+-- Mapa das atividades: contornos dos territórios/quadras e o estado de cada casa na atividade
+-- (feito, nao_encontrado, pendente ou nao_visitar). Prédio: feito se todas as unidades estão
+-- feitas, pendente se alguma falta, nao_encontrado nos demais casos.
+create or replace function public.analise_mapa(atividades uuid[])
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+  resultado jsonb;
+begin
+  if c is null or not public.analisa_territorios_da(c) then
+    raise exception 'Você não tem acesso à análise dos territórios.' using errcode = 'insufficient_privilege';
+  end if;
+  if atividades is null or cardinality(atividades) = 0 then
+    return jsonb_build_object('territorios', '[]'::jsonb, 'casas', '[]'::jsonb);
+  end if;
+  if cardinality(atividades) > 400 then
+    raise exception 'Atividades demais para o mapa.';
+  end if;
+
+  with ativ as (
+    select a.id, a.trabalho_id, a.territorio_id, a.divisao_id, a.territorio_inteiro
+    from public.territorio_atividades a
+    where a.id = any (atividades) and a.congregacao_id = c
+  ),
+  casas as (
+    select av.id as atividade_id, i.id as imovel_id, i.tipo, i.contorno, i.nao_visitar,
+           case
+             when i.nao_visitar then 'nao_visitar'
+             when i.tipo = 'predio' and exists (select 1 from public.territorio_imoveis u where u.predio_id = i.id) then (
+               select case
+                        when count(*) = 0 then 'nao_visitar'
+                        when bool_or(k.estado is null) then 'pendente'
+                        when bool_and(k.estado = 'feito') then 'feito'
+                        else 'nao_encontrado'
+                      end
+               from public.territorio_imoveis u
+               left join public.territorio_trabalho_casas k on k.trabalho_id = av.trabalho_id and k.imovel_id = u.id
+               where u.predio_id = i.id and not u.nao_visitar)
+             else coalesce(k2.estado, 'pendente')
+           end as estado
+    from ativ av
+    join public.territorio_imoveis i on i.territorio_id = av.territorio_id
+      and (av.divisao_id is null or i.divisao_id = av.divisao_id)
+    left join public.territorio_trabalho_casas k2 on k2.trabalho_id = av.trabalho_id and k2.imovel_id = i.id
+    where i.tipo in ('casa', 'moradia_irmao', 'salao', 'predio')
+  )
+  select jsonb_build_object(
+    'territorios', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', t.id, 'numero', t.numero, 'nome', t.nome,
+        'limite', extensions.st_asgeojson(t.limite, 6)::jsonb,
+        'divisoes', coalesce((
+          select jsonb_agg(jsonb_build_object(
+            'id', d.id, 'nome', d.nome, 'ordem', d.ordem,
+            'contorno', extensions.st_asgeojson(d.contorno, 6)::jsonb) order by d.ordem, d.id)
+          from public.territorio_divisoes d where d.territorio_id = t.id), '[]'::jsonb)))
+      from public.territorios t
+      where t.id in (select territorio_id from ativ)), '[]'::jsonb),
+    'casas', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'atividade', ca.atividade_id, 'id', ca.imovel_id, 'tipo', ca.tipo, 'estado', ca.estado,
+        'contorno', extensions.st_asgeojson(ca.contorno, 6)::jsonb))
+      from casas ca), '[]'::jsonb)
+  ) into resultado;
+  return resultado;
+end;
+$$;
+
+revoke execute on function public.analise_mapa(uuid[]) from public, anon;
+grant execute on function public.analise_mapa(uuid[]) to authenticated;
+
+-- Território para o campo: agora com as quadras já dadas como feitas neste registro.
+create or replace function public.territorio_para_campo(territorio uuid, saida bigint, semana_ref date)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+  resultado jsonb;
+begin
+  if not public.pode_ver_territorio_campo() then
+    raise exception 'Você não tem acesso aos territórios.' using errcode = 'insufficient_privilege';
+  end if;
+  if not exists (select 1 from public.territorios t where t.id = territorio and t.congregacao_id = c) then
+    raise exception 'Território não encontrado.';
+  end if;
+
+  select jsonb_build_object(
+    'id', t.id, 'numero', t.numero, 'nome', t.nome, 'tipo', t.tipo,
+    'limite', extensions.st_asgeojson(t.limite, 7)::jsonb,
+    'divisoes', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', d.id, 'nome', d.nome, 'ordem', d.ordem,
+        'contorno', extensions.st_asgeojson(d.contorno, 7)::jsonb) order by d.ordem, d.id)
+      from public.territorio_divisoes d where d.territorio_id = t.id
+    ), '[]'::jsonb),
+    'quadras_feitas', coalesce((
+      select jsonb_agg(a.divisao_id)
+      from public.territorio_atividades a
+      join public.territorio_trabalhos w on w.id = a.trabalho_id
+      where w.saida_id = saida and w.semana = semana_ref and w.territorio_id = t.id
+        and a.divisao_id is not null
+    ), '[]'::jsonb),
+    'casas', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', i.id, 'contorno', extensions.st_asgeojson(i.contorno, 7)::jsonb, 'numero', i.numero,
+        'observacoes', case when public.cuida_territorios_da(c) then i.observacoes end,
+        'nao_visitar', i.nao_visitar, 'tipo', i.tipo,
+        'divisao_id', i.divisao_id, 'pai_id', coalesce(i.predio_id, i.condominio_id), 'nome', i.nome, 'bloco', i.bloco, 'andar', i.andar, 'marcavel', i.marcavel,
+        'estado', coalesce(k.estado, (
+          select cc.estado
+          from public.territorio_compartilhamento_casas cc
+          join public.territorio_compartilhamentos s on s.id = cc.compartilhamento_id
+          where s.saida_id = saida and s.semana = semana_ref and s.congregacao_id = c and cc.imovel_id = i.id
+          order by s.criado_em
+          limit 1))
+      ) order by i.criado_em, i.id)
+      from public.territorio_imoveis i
+      left join public.territorio_trabalhos w on w.saida_id = saida and w.semana = semana_ref and w.territorio_id = t.id
+      left join public.territorio_trabalho_casas k on k.trabalho_id = w.id and k.imovel_id = i.id
+      where i.territorio_id = t.id
+    ), '[]'::jsonb)
+  )
+  into resultado
+  from public.territorios t
+  where t.id = territorio;
+  return resultado;
+end;
+$$;
+
+revoke execute on function public.territorio_para_campo(uuid, bigint, date) from public, anon;
+grant execute on function public.territorio_para_campo(uuid, bigint, date) to authenticated;
+
+-- =====================================================================
+-- 049: Territórios visíveis a todos e cobertura editada pelo SS e pelo servo de territórios
+--   * Todo publicador ativo vê os territórios (mapa, quadras e casas) em "Usar em campo",
+--     só para ler: territorios_leitura e territorio_leitura. Sem observações, sem o estado
+--     de nenhum registro e, para quem não vê os "não visitar" (dirigentes de campo, SGs e
+--     quem cuida), sem essa marca. Marcar como feito continua só com o dirigente da saída
+--     e os capitães.
+--   * Cobertura manual: o superintendente de serviço e o servo de territórios (edita_cobertura_da)
+--     informam, a qualquer hora, que uma quadra (ou o território) foi feita, SEMPRE com data e
+--     hora (registrar_cobertura), e desfazem uma cobertura (desfazer_cobertura). A cobertura
+--     manual cria um registro sem saída (saida_id nulo), com as casas da unidade como feitas,
+--     e conta no ciclo só se a data for do ciclo atual.
+--   * analise_atividades passa a informar se o registro foi manual e quem o informou.
+-- =====================================================================
+
+-- Leitura dos territórios por qualquer publicador ------------------------------------
+create or replace function public.pode_ver_territorios_leitura()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.minha_pessoa_id() is not null and public.minha_congregacao_id() is not null;
+$$;
+
+revoke execute on function public.pode_ver_territorios_leitura() from public, anon, authenticated;
+
+create or replace function public.territorios_leitura()
+returns table (id uuid, numero text, nome text, tipo text, divisoes jsonb, casas integer)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+begin
+  if not public.pode_ver_territorios_leitura() then
+    raise exception 'Você não tem acesso aos territórios.' using errcode = 'insufficient_privilege';
+  end if;
+  return query
+  select t.id, t.numero, t.nome, t.tipo,
+         coalesce((
+           select jsonb_agg(jsonb_build_object('id', d.id, 'nome', d.nome) order by d.ordem, d.id)
+           from public.territorio_divisoes d where d.territorio_id = t.id
+         ), '[]'::jsonb),
+         (select count(*)::integer from public.territorio_imoveis i where i.territorio_id = t.id and i.marcavel and not i.nao_visitar)
+  from public.territorios t
+  where t.congregacao_id = c
+  order by length(t.numero), t.numero;
+end;
+$$;
+
+revoke execute on function public.territorios_leitura() from public, anon;
+grant execute on function public.territorios_leitura() to authenticated;
+
+create or replace function public.territorio_leitura(territorio uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+  ve_nao_visitar boolean;
+  resultado jsonb;
+begin
+  if not public.pode_ver_territorios_leitura() then
+    raise exception 'Você não tem acesso aos territórios.' using errcode = 'insufficient_privilege';
+  end if;
+  if not exists (select 1 from public.territorios t where t.id = territorio and t.congregacao_id = c) then
+    raise exception 'Território não encontrado.';
+  end if;
+  ve_nao_visitar := coalesce(public.ve_territorios_da(c), false);
+
+  select jsonb_build_object(
+    'id', t.id, 'numero', t.numero, 'nome', t.nome, 'tipo', t.tipo,
+    'limite', extensions.st_asgeojson(t.limite, 7)::jsonb,
+    'divisoes', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', d.id, 'nome', d.nome, 'ordem', d.ordem,
+        'contorno', extensions.st_asgeojson(d.contorno, 7)::jsonb) order by d.ordem, d.id)
+      from public.territorio_divisoes d where d.territorio_id = t.id
+    ), '[]'::jsonb),
+    'quadras_feitas', '[]'::jsonb,
+    'casas', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', i.id, 'contorno', extensions.st_asgeojson(i.contorno, 7)::jsonb, 'numero', i.numero,
+        'observacoes', null,
+        'nao_visitar', i.nao_visitar and ve_nao_visitar, 'tipo', i.tipo,
+        'divisao_id', i.divisao_id, 'pai_id', coalesce(i.predio_id, i.condominio_id), 'nome', i.nome,
+        'bloco', i.bloco, 'andar', i.andar, 'marcavel', i.marcavel, 'estado', null
+      ) order by i.criado_em, i.id)
+      from public.territorio_imoveis i
+      where i.territorio_id = t.id
+    ), '[]'::jsonb)
+  )
+  into resultado
+  from public.territorios t
+  where t.id = territorio;
+  return resultado;
+end;
+$$;
+
+revoke execute on function public.territorio_leitura(uuid) from public, anon;
+grant execute on function public.territorio_leitura(uuid) to authenticated;
+
+-- Cobertura manual ------------------------------------------------------------------------
+-- Superintendente de serviço e servo de territórios.
+create or replace function public.edita_cobertura_da(congregacao integer)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.superintendente_servico_da(congregacao)
+    or exists (
+      select 1
+      from public.servos_designados s
+      join public.pessoas p on p.id = s.pessoa_id
+      where s.congregacao_id = congregacao
+        and s.funcao = 'servo_territorios'
+        and p.usuario_id = (select auth.uid())
+        and p.ativo
+    );
+$$;
+
+revoke execute on function public.edita_cobertura_da(integer) from public, anon, authenticated;
+
+-- Para a tela: o login atual edita a cobertura?
+create or replace function public.posso_editar_cobertura()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(public.edita_cobertura_da(public.minha_congregacao_id()), false);
+$$;
+
+revoke execute on function public.posso_editar_cobertura() from public, anon;
+grant execute on function public.posso_editar_cobertura() to authenticated;
+
+-- A última cobertura de cada unidade (quadra, ou o território sem quadras) de um território.
+create or replace function public.cobertura_territorio(territorio uuid)
+returns table (
+  divisao_id uuid,
+  divisao_nome text,
+  divisao_ordem integer,
+  atividade_id uuid,
+  data_local date,
+  hora_local time,
+  manual boolean,
+  no_ciclo boolean
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+declare
+  c integer := public.minha_congregacao_id();
+begin
+  if c is null or not public.edita_cobertura_da(c) then
+    raise exception 'Só o superintendente de serviço e o servo de territórios editam a cobertura.'
+      using errcode = 'insufficient_privilege';
+  end if;
+  if not exists (select 1 from public.territorios t where t.id = territorio and t.congregacao_id = c) then
+    raise exception 'Território não encontrado.';
+  end if;
+  return query
+  with unidades as (
+    select d.id as did, d.nome as dnome, d.ordem as dordem
+    from public.territorio_divisoes d where d.territorio_id = territorio
+    union all
+    select null::uuid, null::text, 0
+    where not exists (select 1 from public.territorio_divisoes d where d.territorio_id = territorio)
+  )
+  select u.did, u.dnome, u.dordem, a.id,
+         (a.ocorreu_em at time zone 'America/Sao_Paulo')::date,
+         (a.ocorreu_em at time zone 'America/Sao_Paulo')::time,
+         (w.saida_id is null),
+         (a.registrado_em > te.ciclo_inicio)
+  from unidades u
+  join public.territorios te on te.id = territorio
+  left join lateral (
+    select x.id, x.ocorreu_em, x.registrado_em, x.trabalho_id
+    from public.territorio_atividades x
+    where x.territorio_id = territorio
+      and (x.territorio_inteiro or (u.did is not null and x.divisao_id = u.did))
+    order by x.ocorreu_em desc
+    limit 1
+  ) a on true
+  left join public.territorio_trabalhos w on w.id = a.trabalho_id
+  order by u.dordem, u.did;
+end;
+$$;
+
+revoke execute on function public.cobertura_territorio(uuid) from public, anon;
+grant execute on function public.cobertura_territorio(uuid) to authenticated;
+
+-- Marca uma quadra (ou o território inteiro, com divisao nulo) como feita numa data e hora.
+create or replace function public.registrar_cobertura(
+  territorio_coberto uuid,
+  divisao_coberta uuid,
+  data_cobertura date,
+  hora_cobertura time
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+  hoje date := (now() at time zone 'America/Sao_Paulo')::date;
+  ocorreu timestamptz;
+  id_trabalho uuid;
+  ciclo_fechou boolean := false;
+begin
+  if c is null or not public.edita_cobertura_da(c) then
+    raise exception 'Só o superintendente de serviço e o servo de territórios editam a cobertura.'
+      using errcode = 'insufficient_privilege';
+  end if;
+  if data_cobertura is null then
+    raise exception 'Informe a data da cobertura.';
+  end if;
+  if data_cobertura > hoje then
+    raise exception 'A data da cobertura não pode ser futura.';
+  end if;
+  if data_cobertura < date '2000-01-01' then
+    raise exception 'Data da cobertura inválida.';
+  end if;
+  ocorreu := ((data_cobertura + coalesce(hora_cobertura, time '09:00')) at time zone 'America/Sao_Paulo');
+  if ocorreu > now() then
+    raise exception 'A hora da cobertura ainda não chegou.';
+  end if;
+
+  -- Um registro por vez em cada território (o fechamento do ciclo vê tudo).
+  perform 1 from public.territorios t where t.id = territorio_coberto and t.congregacao_id = c for update;
+  if not found then
+    raise exception 'Território não encontrado.';
+  end if;
+  if divisao_coberta is not null and not exists (
+    select 1 from public.territorio_divisoes v where v.id = divisao_coberta and v.territorio_id = territorio_coberto
+  ) then
+    raise exception 'A quadra não pertence a este território.';
+  end if;
+
+  insert into public.territorio_trabalhos
+    (congregacao_id, saida_id, semana, territorio_id, divisao_id, territorio_inteiro, dirigente_id,
+     concluida, diferente, motivo, registrado_por, criado_em, atualizado_em)
+  values
+    (c, null, date_trunc('week', data_cobertura::timestamp)::date, territorio_coberto, divisao_coberta, divisao_coberta is null,
+     null, true, false, 'Cobertura informada pela administração dos territórios.', auth.uid(), ocorreu, now())
+  returning id into id_trabalho;
+
+  insert into public.territorio_trabalho_casas (trabalho_id, imovel_id, estado)
+  select id_trabalho, i.id, 'feito'
+  from public.territorio_imoveis i
+  where i.territorio_id = territorio_coberto
+    and i.marcavel
+    and not i.nao_visitar
+    and (divisao_coberta is null or i.divisao_id = divisao_coberta);
+
+  insert into public.territorio_atividades
+    (congregacao_id, trabalho_id, territorio_id, divisao_id, territorio_inteiro, dirigente_id, ocorreu_em,
+     registrado_em, casas_total, casas_feitas, casas_nao_encontradas, casas_pendentes)
+  select c, id_trabalho, territorio_coberto, divisao_coberta, divisao_coberta is null, null, ocorreu,
+         least(ocorreu, now()), n.total, n.feitas, n.nao_encontradas, n.pendentes
+  from public.contar_casas_atividade(id_trabalho, territorio_coberto, divisao_coberta) n;
+
+  if public.territorio_completo(territorio_coberto) then
+    update public.territorios
+    set ciclo_inicio = now(), ciclo_concluido_em = now()
+    where id = territorio_coberto;
+    ciclo_fechou := true;
+  end if;
+
+  return jsonb_build_object('ciclo_concluido', ciclo_fechou);
+end;
+$$;
+
+revoke execute on function public.registrar_cobertura(uuid, uuid, date, time) from public, anon;
+grant execute on function public.registrar_cobertura(uuid, uuid, date, time) to authenticated;
+
+-- Desfaz uma cobertura (a quadra volta a ficar pendente no ciclo; um ciclo já fechado não reabre).
+create or replace function public.desfazer_cobertura(atividade uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+  a public.territorio_atividades%rowtype;
+  w public.territorio_trabalhos%rowtype;
+begin
+  if c is null or not public.edita_cobertura_da(c) then
+    raise exception 'Só o superintendente de serviço e o servo de territórios editam a cobertura.'
+      using errcode = 'insufficient_privilege';
+  end if;
+  select * into a from public.territorio_atividades x where x.id = atividade and x.congregacao_id = c;
+  if not found then
+    raise exception 'Cobertura não encontrada.';
+  end if;
+  select * into w from public.territorio_trabalhos t where t.id = a.trabalho_id;
+
+  delete from public.territorio_atividades x where x.id = a.id;
+  if w.saida_id is null then
+    -- Cobertura manual: o registro some junto.
+    delete from public.territorio_trabalhos t where t.id = w.id;
+  elsif w.divisao_id is not distinct from a.divisao_id then
+    update public.territorio_trabalhos t set concluida = false, atualizado_em = now() where t.id = w.id;
+  end if;
+end;
+$$;
+
+revoke execute on function public.desfazer_cobertura(uuid) from public, anon;
+grant execute on function public.desfazer_cobertura(uuid) to authenticated;
+
+-- Análise: agora com "manual" e quem informou -------------------------------------------------
+drop function if exists public.analise_atividades(date, date, boolean);
+
+create or replace function public.analise_atividades(desde date, ate date, so_ultimas boolean default false)
+returns table (
+  atividade_id uuid,
+  territorio_id uuid,
+  territorio_numero text,
+  territorio_nome text,
+  divisao_id uuid,
+  divisao_nome text,
+  divisao_ordem integer,
+  territorio_inteiro boolean,
+  dirigente_nome text,
+  data_local date,
+  hora_local time,
+  dia_semana integer,
+  casas_total integer,
+  casas_feitas integer,
+  casas_nao_encontradas integer,
+  casas_pendentes integer,
+  manual boolean,
+  informado_por text
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+declare
+  c integer := public.minha_congregacao_id();
+begin
+  if c is null or not public.analisa_territorios_da(c) then
+    raise exception 'Você não tem acesso à análise dos territórios.' using errcode = 'insufficient_privilege';
+  end if;
+
+  return query
+  with base as (
+    select a.id as aid, a.trabalho_id as wid, a.territorio_id as tid, a.divisao_id as did,
+           a.territorio_inteiro as inteiro, a.dirigente_id as pid, a.ocorreu_em,
+           a.casas_total as ct, a.casas_feitas as cf, a.casas_nao_encontradas as cn, a.casas_pendentes as cp,
+           (a.ocorreu_em at time zone 'America/Sao_Paulo') as quando
+    from public.territorio_atividades a
+    where a.congregacao_id = c
+  ),
+  escolhidas as (
+    select * from base b
+    where (not so_ultimas and b.quando::date between desde and ate)
+    union all
+    select u.* from (
+      select distinct on (b.tid, coalesce(b.did, '00000000-0000-0000-0000-000000000000'::uuid)) b.*
+      from base b
+      order by b.tid, coalesce(b.did, '00000000-0000-0000-0000-000000000000'::uuid), b.ocorreu_em desc
+    ) u
+    where so_ultimas
+  )
+  select e.aid, e.tid, t.numero, t.nome, e.did, d.nome, d.ordem, e.inteiro, p.nome,
+         e.quando::date, e.quando::time, extract(isodow from e.quando)::integer,
+         e.ct, e.cf, e.cn, e.cp,
+         (w.saida_id is null),
+         case when w.saida_id is null then q.nome end
+  from escolhidas e
+  join public.territorios t on t.id = e.tid
+  left join public.territorio_divisoes d on d.id = e.did
+  left join public.pessoas p on p.id = e.pid and p.congregacao_id = c
+  left join public.territorio_trabalhos w on w.id = e.wid
+  left join public.pessoas q on q.usuario_id = w.registrado_por and q.congregacao_id = c
+  order by e.ocorreu_em desc
+  limit 3000;
+end;
+$$;
+
+revoke execute on function public.analise_atividades(date, date, boolean) from public, anon;
+grant execute on function public.analise_atividades(date, date, boolean) to authenticated;
+
+-- =====================================================================
+-- 050: Saída em curso e mapa geral dos territórios
+--   * saidas_campo.duracao_minutos: quanto dura a saída (padrão 120 min; de 15 a 480). Com ela o
+--     app sabe se uma saída está em curso (de 15 min antes do horário até o fim).
+--   * saida_em_curso(): saídas da congregação com território designado nesta semana que estão em
+--     curso agora (horário de Brasília). Qualquer publicador com cadastro lê (só o que já é aberto
+--     a todos: qual território foi designado a cada saída).
+--   * territorios_leitura_limites(): o contorno de todos os territórios, para o mapa geral de
+--     "Usar em campo" (só leitura, qualquer publicador com cadastro).
+-- =====================================================================
+
+alter table public.saidas_campo
+  add column if not exists duracao_minutos smallint not null default 120;
+
+alter table public.saidas_campo drop constraint if exists saidas_campo_duracao_check;
+alter table public.saidas_campo add constraint saidas_campo_duracao_check
+  check (duracao_minutos between 15 and 480);
+
+create or replace function public.saida_em_curso()
+returns table (saida_id bigint, semana date, territorio_id uuid, divisao_id uuid)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+begin
+  if not public.pode_ver_territorios_leitura() then
+    raise exception 'Você não tem acesso aos territórios.' using errcode = 'insufficient_privilege';
+  end if;
+  return query
+  select s.id, d.semana, d.territorio_id, d.divisao_id
+  from public.territorio_designacoes d
+  join public.saidas_campo s on s.id = d.saida_id
+  where d.congregacao_id = c
+    and d.semana = public.segunda_br()
+    and now() between
+          (((d.semana + (s.dia_semana - 1)) + s.horario) at time zone 'America/Sao_Paulo') - interval '15 minutes'
+      and (((d.semana + (s.dia_semana - 1)) + s.horario) at time zone 'America/Sao_Paulo')
+          + make_interval(mins => s.duracao_minutos)
+  order by s.dia_semana, s.horario;
+end;
+$$;
+
+revoke execute on function public.saida_em_curso() from public, anon;
+grant execute on function public.saida_em_curso() to authenticated;
+
+create or replace function public.territorios_leitura_limites()
+returns table (id uuid, numero text, nome text, tipo text, limite jsonb)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+begin
+  if not public.pode_ver_territorios_leitura() then
+    raise exception 'Você não tem acesso aos territórios.' using errcode = 'insufficient_privilege';
+  end if;
+  return query
+  select t.id, t.numero, t.nome, t.tipo, extensions.st_asgeojson(t.limite, 6)::jsonb
+  from public.territorios t
+  where t.congregacao_id = c
+  order by length(t.numero), t.numero;
+end;
+$$;
+
+revoke execute on function public.territorios_leitura_limites() from public, anon;
+grant execute on function public.territorios_leitura_limites() to authenticated;
+
+-- =====================================================================
+-- 051: Territórios e saídas de campo por Grupo de Campo
+--   * territorios.grupo_id (opcional): território do grupo; sem grupo = da congregação toda.
+--     definir_grupo_territorio() (quem cuida dos territórios) e grupos_dos_territorios() (leitura).
+--   * saidas_campo.grupo_id: a saída é de um grupo (nulo = a congregação toda, como sempre foi).
+--     Uma saída que reúne vários grupos são várias linhas de saidas_campo com o mesmo encontro_id
+--     (uma por grupo), cada uma com o seu dirigente, o seu território, os seus capitães e o seu
+--     registro: tudo o que já existia por saída continua valendo por grupo.
+--   * Dirigente da saída (do encontro): saidas_campo.encontro_dirigente_fixo_id (fixo) e
+--     encontros_dirigentes (da semana). Cada grupo pode ter o seu (dirigente fixo ou da semana
+--     da própria linha); sem ele, vale o dirigente da saída. dirigente_efetivo() conta isso.
+--   * proxima_unidade(): a sequência automática de uma saída de grupo usa os territórios do grupo
+--     e os sem grupo; saída sem grupo usa qualquer um. Um território já reservado por outra saída
+--     (mesmo horário ou não) não é repetido: a regra de reserva já existente vale entre grupos.
+--   * saida_em_curso(): só as saídas do grupo de campo da pessoa (e as sem grupo).
+--   * territorios_leitura / territorios_leitura_limites ganham o grupo do território.
+-- =====================================================================
+
+-- Territórios ---------------------------------------------------------------------------------
+alter table public.territorios
+  add column if not exists grupo_id bigint references public.grupos (id) on delete set null;
+
+create index if not exists territorios_grupo_idx on public.territorios (grupo_id);
+
+create or replace function public.definir_grupo_territorio(territorio_alvo uuid, grupo_alvo bigint)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+begin
+  if c is null or not public.cuida_territorios_da(c) then
+    raise exception 'Só quem cuida dos territórios define o grupo de um território.'
+      using errcode = 'insufficient_privilege';
+  end if;
+  if grupo_alvo is not null and not exists (
+    select 1 from public.grupos g where g.id = grupo_alvo and g.congregacao_id = c
+  ) then
+    raise exception 'Grupo não encontrado.';
+  end if;
+  update public.territorios t set grupo_id = grupo_alvo
+  where t.id = territorio_alvo and t.congregacao_id = c;
+  if not found then
+    raise exception 'Território não encontrado.';
+  end if;
+end;
+$$;
+
+revoke execute on function public.definir_grupo_territorio(uuid, bigint) from public, anon;
+grant execute on function public.definir_grupo_territorio(uuid, bigint) to authenticated;
+
+-- Grupo de cada território (para quem vê os territórios: editor, dirigentes e SGs).
+create or replace function public.grupos_dos_territorios()
+returns table (territorio_id uuid, grupo_id bigint, grupo_nome text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+begin
+  if not public.pode_ver_territorios_leitura() then
+    raise exception 'Você não tem acesso aos territórios.' using errcode = 'insufficient_privilege';
+  end if;
+  return query
+  select t.id, t.grupo_id, g.nome
+  from public.territorios t
+  left join public.grupos g on g.id = t.grupo_id
+  where t.congregacao_id = c and t.grupo_id is not null;
+end;
+$$;
+
+revoke execute on function public.grupos_dos_territorios() from public, anon;
+grant execute on function public.grupos_dos_territorios() to authenticated;
+
+-- Saídas -------------------------------------------------------------------------------------
+alter table public.saidas_campo
+  add column if not exists grupo_id bigint references public.grupos (id) on delete set null,
+  add column if not exists encontro_id uuid,
+  add column if not exists encontro_dirigente_fixo_id uuid references public.pessoas (id) on delete set null;
+
+create index if not exists saidas_campo_encontro_idx on public.saidas_campo (encontro_id);
+
+-- Dirigente da saída (do encontro) numa semana, quando há mais de um grupo.
+create table if not exists public.encontros_dirigentes (
+  encontro_id    uuid not null,
+  semana         date not null
+                 constraint encontros_dirigentes_segunda_check check (extract(isodow from semana) = 1),
+  congregacao_id integer not null references public.congregacoes (id) on delete cascade,
+  dirigente_id   uuid references public.pessoas (id) on delete set null,
+  primary key (encontro_id, semana)
+);
+
+create index if not exists encontros_dirigentes_semana_idx on public.encontros_dirigentes (congregacao_id, semana);
+
+alter table public.encontros_dirigentes enable row level security;
+
+drop policy if exists "encontros_dirigentes_select" on public.encontros_dirigentes;
+create policy "encontros_dirigentes_select" on public.encontros_dirigentes
+  for select to authenticated
+  using (congregacao_id = (select public.minha_congregacao_id()));
+
+drop policy if exists "encontros_dirigentes_write" on public.encontros_dirigentes;
+create policy "encontros_dirigentes_write" on public.encontros_dirigentes
+  for all to authenticated
+  using (public.pode_editar_designacoes(congregacao_id, 'campo'))
+  with check (public.pode_editar_designacoes(congregacao_id, 'campo'));
+
+create or replace function public.validar_encontro_dirigente()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from public.saidas_campo s where s.encontro_id = new.encontro_id and s.congregacao_id = new.congregacao_id
+  ) then
+    raise exception 'Saída de campo inválida.';
+  end if;
+  if new.dirigente_id is not null
+     and (tg_op = 'INSERT' or new.dirigente_id is distinct from old.dirigente_id)
+     and not public.pessoa_apta(new.congregacao_id, new.dirigente_id, 'dirigente_campo') then
+    raise exception 'O dirigente precisa ser um irmão batizado habilitado como dirigente de campo.';
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function public.validar_encontro_dirigente() from public, anon, authenticated;
+
+drop trigger if exists encontros_dirigentes_validar on public.encontros_dirigentes;
+create trigger encontros_dirigentes_validar
+  before insert or update on public.encontros_dirigentes
+  for each row execute function public.validar_encontro_dirigente();
+
+-- O grupo da saída é da mesma congregação.
+create or replace function public.validar_grupo_da_saida()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.grupo_id is not null and not exists (
+    select 1 from public.grupos g where g.id = new.grupo_id and g.congregacao_id = new.congregacao_id
+  ) then
+    raise exception 'Grupo de campo inválido.';
+  end if;
+  if new.encontro_dirigente_fixo_id is not null
+     and (tg_op = 'INSERT' or new.encontro_dirigente_fixo_id is distinct from old.encontro_dirigente_fixo_id)
+     and not public.pessoa_apta(new.congregacao_id, new.encontro_dirigente_fixo_id, 'dirigente_campo') then
+    raise exception 'O dirigente precisa ser um irmão batizado habilitado como dirigente de campo.';
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function public.validar_grupo_da_saida() from public, anon, authenticated;
+
+drop trigger if exists saidas_campo_validar_grupo on public.saidas_campo;
+create trigger saidas_campo_validar_grupo
+  before insert or update on public.saidas_campo
+  for each row execute function public.validar_grupo_da_saida();
+
+-- Dirigente da saída na semana: o fixo da própria linha, o da semana (da linha ou do encontro) e,
+-- por fim, o fixo do encontro (o dirigente da saída vale como o do grupo, se ninguém mudou).
+create or replace function public.dirigente_efetivo(saida bigint, semana_ref date)
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    s.dirigente_fixo_id,
+    d.dirigente_id,
+    (select e.dirigente_id from public.encontros_dirigentes e
+      where e.encontro_id = s.encontro_id and e.semana = semana_ref),
+    s.encontro_dirigente_fixo_id
+  )
+  from public.saidas_campo s
+  left join public.designacoes_campo d on d.saida_id = s.id and d.semana = semana_ref
+  where s.id = saida;
+$$;
+
+revoke execute on function public.dirigente_efetivo(bigint, date) from public, anon, authenticated;
+
+-- Sequência de territórios por grupo -------------------------------------------------------------
+drop function if exists public.proxima_unidade(integer, text, bigint, date);
+
+create or replace function public.proxima_unidade(
+  congregacao integer, tipo_local text, saida_excluida bigint, semana_excluida date, grupo bigint default null
+)
+returns table (territorio_id uuid, divisao_id uuid)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  t record;
+  achada uuid;
+begin
+  for t in
+    select te.id,
+           exists (
+             select 1 from public.territorio_atividades a
+             where a.territorio_id = te.id and a.registrado_em > te.ciclo_inicio
+           ) as em_andamento,
+           (
+             select min(a.registrado_em) from public.territorio_atividades a
+             where a.territorio_id = te.id and a.registrado_em > te.ciclo_inicio
+           ) as primeiro
+    from public.territorios te
+    where te.congregacao_id = congregacao and te.tipo = tipo_local
+      and (grupo is null or te.grupo_id is null or te.grupo_id = grupo)
+    order by em_andamento desc, primeiro asc nulls last, te.ciclo_concluido_em asc nulls first,
+             length(te.numero), te.numero
+  loop
+    if exists (select 1 from public.territorio_divisoes d where d.territorio_id = t.id) then
+      select d.id into achada
+      from public.territorio_divisoes d
+      where d.territorio_id = t.id
+        and not public.unidade_coberta(t.id, d.id)
+        and not public.unidade_reservada(t.id, d.id, saida_excluida, semana_excluida)
+      order by d.ordem, d.id
+      limit 1;
+      if achada is not null then
+        return query select t.id, achada;
+        return;
+      end if;
+    elsif not public.unidade_coberta(t.id, null)
+          and not public.unidade_reservada(t.id, null, saida_excluida, semana_excluida) then
+      return query select t.id, null::uuid;
+      return;
+    end if;
+  end loop;
+end;
+$$;
+
+revoke execute on function public.proxima_unidade(integer, text, bigint, date, bigint) from public, anon, authenticated;
+
+-- Designa a unidade de uma saída numa semana (agora a automática respeita o grupo da saída).
+create or replace function public.designar_territorio(
+  saida bigint, semana_ref date, territorio uuid, divisao uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+  tipo_local text;
+  grupo_da_saida bigint;
+  alvo_territorio uuid := territorio;
+  alvo_divisao uuid := divisao;
+  foi_automatica boolean := false;
+begin
+  if c is null or not public.pode_designar_territorio(c) then
+    raise exception 'Você não pode designar territórios.' using errcode = 'insufficient_privilege';
+  end if;
+  if extract(isodow from semana_ref) <> 1 then
+    raise exception 'Semana inválida.';
+  end if;
+  select s.grupo_id into grupo_da_saida from public.saidas_campo s where s.id = saida and s.congregacao_id = c;
+  if not found then
+    raise exception 'Saída de campo não encontrada.';
+  end if;
+
+  -- Uma designação por vez em cada congregação (evita duas saídas na mesma quadra).
+  perform 1 from public.congregacoes g where g.id = c for update;
+  perform public.fechar_ciclos_completos(c);
+
+  if exists (select 1 from public.territorio_trabalhos w where w.saida_id = saida and w.semana = semana_ref) then
+    raise exception 'Esta saída já tem trabalho registrado nesta semana; não dá para mudar o território.';
+  end if;
+  if territorio is null and divisao is not null then
+    raise exception 'Escolha o território da quadra.';
+  end if;
+
+  if alvo_territorio is null then
+    tipo_local := public.local_da_saida(saida, semana_ref);
+    select p.territorio_id, p.divisao_id into alvo_territorio, alvo_divisao
+    from public.proxima_unidade(c, tipo_local, saida, semana_ref, grupo_da_saida) p;
+    if alvo_territorio is null then
+      raise exception 'Não há % disponível: cadastre territórios % ou aguarde os trabalhos registrados.',
+        'território', case tipo_local when 'rural' then 'rurais' else 'urbanos' end;
+    end if;
+    foi_automatica := true;
+  else
+    if not exists (select 1 from public.territorios t where t.id = alvo_territorio and t.congregacao_id = c) then
+      raise exception 'Território não encontrado.';
+    end if;
+    if alvo_divisao is not null and not exists (
+      select 1 from public.territorio_divisoes d where d.id = alvo_divisao and d.territorio_id = alvo_territorio
+    ) then
+      raise exception 'A quadra não pertence a este território.';
+    end if;
+  end if;
+
+  insert into public.territorio_designacoes
+    (saida_id, semana, congregacao_id, territorio_id, divisao_id, automatica, designado_por)
+  values (saida, semana_ref, c, alvo_territorio, alvo_divisao, foi_automatica, auth.uid())
+  on conflict (saida_id, semana) do update
+    set territorio_id = excluded.territorio_id,
+        divisao_id = excluded.divisao_id,
+        automatica = excluded.automatica,
+        designado_por = excluded.designado_por,
+        criado_em = now();
+
+  return jsonb_build_object('territorio_id', alvo_territorio, 'divisao_id', alvo_divisao, 'automatica', foi_automatica);
+end;
+$$;
+
+revoke execute on function public.designar_territorio(bigint, date, uuid, uuid) from public, anon;
+grant execute on function public.designar_territorio(bigint, date, uuid, uuid) to authenticated;
+
+create or replace function public.designar_territorios_semana(semana_ref date)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+  s record;
+  alvo record;
+  feitas integer := 0;
+  sem_unidade integer := 0;
+begin
+  if c is null or not public.pode_designar_territorio(c) then
+    raise exception 'Você não pode designar territórios.' using errcode = 'insufficient_privilege';
+  end if;
+  if extract(isodow from semana_ref) <> 1 then
+    raise exception 'Semana inválida.';
+  end if;
+
+  perform 1 from public.congregacoes g where g.id = c for update;
+  perform public.fechar_ciclos_completos(c);
+
+  for s in
+    select sc.id, sc.grupo_id from public.saidas_campo sc
+    where sc.congregacao_id = c
+      and not exists (
+        select 1 from public.territorio_designacoes d where d.saida_id = sc.id and d.semana = semana_ref
+      )
+    order by sc.dia_semana, sc.horario, sc.id
+  loop
+    select p.territorio_id, p.divisao_id into alvo
+    from public.proxima_unidade(c, public.local_da_saida(s.id, semana_ref), null, null, s.grupo_id) p;
+    if alvo.territorio_id is null then
+      sem_unidade := sem_unidade + 1;
+    else
+      insert into public.territorio_designacoes
+        (saida_id, semana, congregacao_id, territorio_id, divisao_id, automatica, designado_por)
+      values (s.id, semana_ref, c, alvo.territorio_id, alvo.divisao_id, true, auth.uid());
+      feitas := feitas + 1;
+    end if;
+  end loop;
+
+  return jsonb_build_object('designadas', feitas, 'sem_unidade', sem_unidade);
+end;
+$$;
+
+revoke execute on function public.designar_territorios_semana(date) from public, anon;
+grant execute on function public.designar_territorios_semana(date) to authenticated;
+
+-- Leitura: o grupo do território; a saída em curso respeita o grupo de campo da pessoa ----------------
+drop function if exists public.territorios_leitura_limites();
+
+create or replace function public.territorios_leitura_limites()
+returns table (id uuid, numero text, nome text, tipo text, limite jsonb, grupo_id bigint, grupo_nome text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+begin
+  if not public.pode_ver_territorios_leitura() then
+    raise exception 'Você não tem acesso aos territórios.' using errcode = 'insufficient_privilege';
+  end if;
+  return query
+  select t.id, t.numero, t.nome, t.tipo, extensions.st_asgeojson(t.limite, 6)::jsonb, t.grupo_id, g.nome
+  from public.territorios t
+  left join public.grupos g on g.id = t.grupo_id
+  where t.congregacao_id = c
+  order by length(t.numero), t.numero;
+end;
+$$;
+
+revoke execute on function public.territorios_leitura_limites() from public, anon;
+grant execute on function public.territorios_leitura_limites() to authenticated;
+
+drop function if exists public.territorios_leitura();
+
+create or replace function public.territorios_leitura()
+returns table (id uuid, numero text, nome text, tipo text, divisoes jsonb, casas integer, grupo_id bigint, grupo_nome text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+begin
+  if not public.pode_ver_territorios_leitura() then
+    raise exception 'Você não tem acesso aos territórios.' using errcode = 'insufficient_privilege';
+  end if;
+  return query
+  select t.id, t.numero, t.nome, t.tipo,
+         coalesce((
+           select jsonb_agg(jsonb_build_object('id', d.id, 'nome', d.nome) order by d.ordem, d.id)
+           from public.territorio_divisoes d where d.territorio_id = t.id
+         ), '[]'::jsonb),
+         (select count(*)::integer from public.territorio_imoveis i where i.territorio_id = t.id and i.marcavel and not i.nao_visitar),
+         t.grupo_id, g.nome
+  from public.territorios t
+  left join public.grupos g on g.id = t.grupo_id
+  where t.congregacao_id = c
+  order by length(t.numero), t.numero;
+end;
+$$;
+
+revoke execute on function public.territorios_leitura() from public, anon;
+grant execute on function public.territorios_leitura() to authenticated;
+
+create or replace function public.saida_em_curso()
+returns table (saida_id bigint, semana date, territorio_id uuid, divisao_id uuid)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+  meu_grupo bigint := (select p.grupo_id from public.pessoas p where p.id = public.minha_pessoa_id());
+begin
+  if not public.pode_ver_territorios_leitura() then
+    raise exception 'Você não tem acesso aos territórios.' using errcode = 'insufficient_privilege';
+  end if;
+  -- Saídas sem grupo (da congregação toda) e as do grupo de campo da pessoa; saídas de outro grupo ficam de fora.
+  return query
+  select s.id, d.semana, d.territorio_id, d.divisao_id
+  from public.territorio_designacoes d
+  join public.saidas_campo s on s.id = d.saida_id
+  where d.congregacao_id = c
+    and d.semana = public.segunda_br()
+    and (s.grupo_id is null or s.grupo_id = meu_grupo)
+    and now() between
+          (((d.semana + (s.dia_semana - 1)) + s.horario) at time zone 'America/Sao_Paulo') - interval '15 minutes'
+      and (((d.semana + (s.dia_semana - 1)) + s.horario) at time zone 'America/Sao_Paulo')
+          + make_interval(mins => s.duracao_minutos)
+  order by (s.grupo_id is null), s.dia_semana, s.horario;
+end;
+$$;
+
+revoke execute on function public.saida_em_curso() from public, anon;
+grant execute on function public.saida_em_curso() to authenticated;
+
+-- =====================================================================
+-- 052: Ajustes da revisão das migrações 049 a 051
+--   * territorio_trabalhos.manual: a cobertura informada pela administração dos territórios agora
+--     tem marca própria (antes se deduzia de saida_id nulo, que também acontece quando a saída é
+--     excluída). cobertura_territorio, analise_atividades e desfazer_cobertura usam a marca.
+--   * desfazer_cobertura só desfaz cobertura manual: o registro de uma saída de campo não é apagado.
+--   * dirigente_efetivo confere a congregação do dirigente do encontro.
+--   * encontros_dirigentes: revoke de anon (como as demais tabelas).
+--   * designar_territorio: designar à mão um território de outro grupo de campo à saída de um grupo
+--     é recusado (a sequência automática já respeitava o grupo).
+-- =====================================================================
+
+alter table public.territorio_trabalhos add column if not exists manual boolean not null default false;
+
+update public.territorio_trabalhos
+set manual = true
+where saida_id is null and not manual and motivo = 'Cobertura informada pela administração dos territórios.';
+
+revoke all on public.encontros_dirigentes from anon;
+
+create or replace function public.registrar_cobertura(
+  territorio_coberto uuid,
+  divisao_coberta uuid,
+  data_cobertura date,
+  hora_cobertura time
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+  hoje date := (now() at time zone 'America/Sao_Paulo')::date;
+  ocorreu timestamptz;
+  id_trabalho uuid;
+  ciclo_fechou boolean := false;
+begin
+  if c is null or not public.edita_cobertura_da(c) then
+    raise exception 'Só o superintendente de serviço e o servo de territórios editam a cobertura.'
+      using errcode = 'insufficient_privilege';
+  end if;
+  if data_cobertura is null then
+    raise exception 'Informe a data da cobertura.';
+  end if;
+  if data_cobertura > hoje then
+    raise exception 'A data da cobertura não pode ser futura.';
+  end if;
+  if data_cobertura < date '2000-01-01' then
+    raise exception 'Data da cobertura inválida.';
+  end if;
+  ocorreu := ((data_cobertura + coalesce(hora_cobertura, time '09:00')) at time zone 'America/Sao_Paulo');
+  if ocorreu > now() then
+    raise exception 'A hora da cobertura ainda não chegou.';
+  end if;
+
+  -- Um registro por vez em cada território (o fechamento do ciclo vê tudo).
+  perform 1 from public.territorios t where t.id = territorio_coberto and t.congregacao_id = c for update;
+  if not found then
+    raise exception 'Território não encontrado.';
+  end if;
+  if divisao_coberta is not null and not exists (
+    select 1 from public.territorio_divisoes v where v.id = divisao_coberta and v.territorio_id = territorio_coberto
+  ) then
+    raise exception 'A quadra não pertence a este território.';
+  end if;
+
+  insert into public.territorio_trabalhos
+    (congregacao_id, saida_id, semana, territorio_id, divisao_id, territorio_inteiro, dirigente_id,
+     concluida, diferente, motivo, registrado_por, criado_em, atualizado_em, manual)
+  values
+    (c, null, date_trunc('week', data_cobertura::timestamp)::date, territorio_coberto, divisao_coberta, divisao_coberta is null,
+     null, true, false, 'Cobertura informada pela administração dos territórios.', auth.uid(), ocorreu, now(), true)
+  returning id into id_trabalho;
+
+  insert into public.territorio_trabalho_casas (trabalho_id, imovel_id, estado)
+  select id_trabalho, i.id, 'feito'
+  from public.territorio_imoveis i
+  where i.territorio_id = territorio_coberto
+    and i.marcavel
+    and not i.nao_visitar
+    and (divisao_coberta is null or i.divisao_id = divisao_coberta);
+
+  insert into public.territorio_atividades
+    (congregacao_id, trabalho_id, territorio_id, divisao_id, territorio_inteiro, dirigente_id, ocorreu_em,
+     registrado_em, casas_total, casas_feitas, casas_nao_encontradas, casas_pendentes)
+  select c, id_trabalho, territorio_coberto, divisao_coberta, divisao_coberta is null, null, ocorreu,
+         least(ocorreu, now()), n.total, n.feitas, n.nao_encontradas, n.pendentes
+  from public.contar_casas_atividade(id_trabalho, territorio_coberto, divisao_coberta) n;
+
+  if public.territorio_completo(territorio_coberto) then
+    update public.territorios
+    set ciclo_inicio = now(), ciclo_concluido_em = now()
+    where id = territorio_coberto;
+    ciclo_fechou := true;
+  end if;
+
+  return jsonb_build_object('ciclo_concluido', ciclo_fechou);
+end;
+$$;
+revoke execute on function public.registrar_cobertura(uuid, uuid, date, time) from public, anon;
+grant execute on function public.registrar_cobertura(uuid, uuid, date, time) to authenticated;
+
+create or replace function public.cobertura_territorio(territorio uuid)
+returns table (
+  divisao_id uuid,
+  divisao_nome text,
+  divisao_ordem integer,
+  atividade_id uuid,
+  data_local date,
+  hora_local time,
+  manual boolean,
+  no_ciclo boolean
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+declare
+  c integer := public.minha_congregacao_id();
+begin
+  if c is null or not public.edita_cobertura_da(c) then
+    raise exception 'Só o superintendente de serviço e o servo de territórios editam a cobertura.'
+      using errcode = 'insufficient_privilege';
+  end if;
+  if not exists (select 1 from public.territorios t where t.id = territorio and t.congregacao_id = c) then
+    raise exception 'Território não encontrado.';
+  end if;
+  return query
+  with unidades as (
+    select d.id as did, d.nome as dnome, d.ordem as dordem
+    from public.territorio_divisoes d where d.territorio_id = territorio
+    union all
+    select null::uuid, null::text, 0
+    where not exists (select 1 from public.territorio_divisoes d where d.territorio_id = territorio)
+  )
+  select u.did, u.dnome, u.dordem, a.id,
+         (a.ocorreu_em at time zone 'America/Sao_Paulo')::date,
+         (a.ocorreu_em at time zone 'America/Sao_Paulo')::time,
+         w.manual,
+         (a.registrado_em > te.ciclo_inicio)
+  from unidades u
+  join public.territorios te on te.id = territorio
+  left join lateral (
+    select x.id, x.ocorreu_em, x.registrado_em, x.trabalho_id
+    from public.territorio_atividades x
+    where x.territorio_id = territorio
+      and (x.territorio_inteiro or (u.did is not null and x.divisao_id = u.did))
+    order by x.ocorreu_em desc
+    limit 1
+  ) a on true
+  left join public.territorio_trabalhos w on w.id = a.trabalho_id
+  order by u.dordem, u.did;
+end;
+$$;
+revoke execute on function public.cobertura_territorio(uuid) from public, anon;
+grant execute on function public.cobertura_territorio(uuid) to authenticated;
+
+create or replace function public.desfazer_cobertura(atividade uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+  a public.territorio_atividades%rowtype;
+  w public.territorio_trabalhos%rowtype;
+begin
+  if c is null or not public.edita_cobertura_da(c) then
+    raise exception 'Só o superintendente de serviço e o servo de territórios editam a cobertura.'
+      using errcode = 'insufficient_privilege';
+  end if;
+  select * into a from public.territorio_atividades x where x.id = atividade and x.congregacao_id = c;
+  if not found then
+    raise exception 'Cobertura não encontrada.';
+  end if;
+  select * into w from public.territorio_trabalhos t where t.id = a.trabalho_id;
+  if not w.manual then
+    raise exception 'Cobertura de saída de campo não se desfaz pela administração dos territórios.';
+  end if;
+
+  delete from public.territorio_atividades x where x.id = a.id;
+  if w.saida_id is null then
+    -- Cobertura manual: o registro some junto.
+    delete from public.territorio_trabalhos t where t.id = w.id;
+  elsif w.divisao_id is not distinct from a.divisao_id then
+    update public.territorio_trabalhos t set concluida = false, atualizado_em = now() where t.id = w.id;
+  end if;
+end;
+$$;
+revoke execute on function public.desfazer_cobertura(uuid) from public, anon;
+grant execute on function public.desfazer_cobertura(uuid) to authenticated;
+
+create or replace function public.analise_atividades(desde date, ate date, so_ultimas boolean default false)
+returns table (
+  atividade_id uuid,
+  territorio_id uuid,
+  territorio_numero text,
+  territorio_nome text,
+  divisao_id uuid,
+  divisao_nome text,
+  divisao_ordem integer,
+  territorio_inteiro boolean,
+  dirigente_nome text,
+  data_local date,
+  hora_local time,
+  dia_semana integer,
+  casas_total integer,
+  casas_feitas integer,
+  casas_nao_encontradas integer,
+  casas_pendentes integer,
+  manual boolean,
+  informado_por text
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+declare
+  c integer := public.minha_congregacao_id();
+begin
+  if c is null or not public.analisa_territorios_da(c) then
+    raise exception 'Você não tem acesso à análise dos territórios.' using errcode = 'insufficient_privilege';
+  end if;
+
+  return query
+  with base as (
+    select a.id as aid, a.trabalho_id as wid, a.territorio_id as tid, a.divisao_id as did,
+           a.territorio_inteiro as inteiro, a.dirigente_id as pid, a.ocorreu_em,
+           a.casas_total as ct, a.casas_feitas as cf, a.casas_nao_encontradas as cn, a.casas_pendentes as cp,
+           (a.ocorreu_em at time zone 'America/Sao_Paulo') as quando
+    from public.territorio_atividades a
+    where a.congregacao_id = c
+  ),
+  escolhidas as (
+    select * from base b
+    where (not so_ultimas and b.quando::date between desde and ate)
+    union all
+    select u.* from (
+      select distinct on (b.tid, coalesce(b.did, '00000000-0000-0000-0000-000000000000'::uuid)) b.*
+      from base b
+      order by b.tid, coalesce(b.did, '00000000-0000-0000-0000-000000000000'::uuid), b.ocorreu_em desc
+    ) u
+    where so_ultimas
+  )
+  select e.aid, e.tid, t.numero, t.nome, e.did, d.nome, d.ordem, e.inteiro, p.nome,
+         e.quando::date, e.quando::time, extract(isodow from e.quando)::integer,
+         e.ct, e.cf, e.cn, e.cp,
+         w.manual,
+         case when w.manual then q.nome end
+  from escolhidas e
+  join public.territorios t on t.id = e.tid
+  left join public.territorio_divisoes d on d.id = e.did
+  left join public.pessoas p on p.id = e.pid and p.congregacao_id = c
+  left join public.territorio_trabalhos w on w.id = e.wid
+  left join public.pessoas q on q.usuario_id = w.registrado_por and q.congregacao_id = c
+  order by e.ocorreu_em desc
+  limit 3000;
+end;
+$$;
+revoke execute on function public.analise_atividades(date, date, boolean) from public, anon;
+grant execute on function public.analise_atividades(date, date, boolean) to authenticated;
+
+create or replace function public.dirigente_efetivo(saida bigint, semana_ref date)
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    s.dirigente_fixo_id,
+    d.dirigente_id,
+    (select e.dirigente_id from public.encontros_dirigentes e
+      where e.encontro_id = s.encontro_id and e.semana = semana_ref
+        and e.congregacao_id = s.congregacao_id),
+    s.encontro_dirigente_fixo_id
+  )
+  from public.saidas_campo s
+  left join public.designacoes_campo d on d.saida_id = s.id and d.semana = semana_ref
+  where s.id = saida;
+$$;
+revoke execute on function public.dirigente_efetivo(bigint, date) from public, anon, authenticated;
+
+create or replace function public.designar_territorio(
+  saida bigint, semana_ref date, territorio uuid, divisao uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+  tipo_local text;
+  grupo_da_saida bigint;
+  alvo_territorio uuid := territorio;
+  alvo_divisao uuid := divisao;
+  foi_automatica boolean := false;
+begin
+  if c is null or not public.pode_designar_territorio(c) then
+    raise exception 'Você não pode designar territórios.' using errcode = 'insufficient_privilege';
+  end if;
+  if extract(isodow from semana_ref) <> 1 then
+    raise exception 'Semana inválida.';
+  end if;
+  select s.grupo_id into grupo_da_saida from public.saidas_campo s where s.id = saida and s.congregacao_id = c;
+  if not found then
+    raise exception 'Saída de campo não encontrada.';
+  end if;
+
+  -- Uma designação por vez em cada congregação (evita duas saídas na mesma quadra).
+  perform 1 from public.congregacoes g where g.id = c for update;
+  perform public.fechar_ciclos_completos(c);
+
+  if exists (select 1 from public.territorio_trabalhos w where w.saida_id = saida and w.semana = semana_ref) then
+    raise exception 'Esta saída já tem trabalho registrado nesta semana; não dá para mudar o território.';
+  end if;
+  if territorio is null and divisao is not null then
+    raise exception 'Escolha o território da quadra.';
+  end if;
+
+  if alvo_territorio is null then
+    tipo_local := public.local_da_saida(saida, semana_ref);
+    select p.territorio_id, p.divisao_id into alvo_territorio, alvo_divisao
+    from public.proxima_unidade(c, tipo_local, saida, semana_ref, grupo_da_saida) p;
+    if alvo_territorio is null then
+      raise exception 'Não há % disponível: cadastre territórios % ou aguarde os trabalhos registrados.',
+        'território', case tipo_local when 'rural' then 'rurais' else 'urbanos' end;
+    end if;
+    foi_automatica := true;
+  else
+    if not exists (select 1 from public.territorios t where t.id = alvo_territorio and t.congregacao_id = c) then
+      raise exception 'Território não encontrado.';
+    end if;
+    if grupo_da_saida is not null and exists (
+      select 1 from public.territorios t
+      where t.id = alvo_territorio and t.grupo_id is not null and t.grupo_id <> grupo_da_saida
+    ) then
+      raise exception 'Este território é de outro grupo de campo.';
+    end if;
+    if alvo_divisao is not null and not exists (
+      select 1 from public.territorio_divisoes d where d.id = alvo_divisao and d.territorio_id = alvo_territorio
+    ) then
+      raise exception 'A quadra não pertence a este território.';
+    end if;
+  end if;
+
+  insert into public.territorio_designacoes
+    (saida_id, semana, congregacao_id, territorio_id, divisao_id, automatica, designado_por)
+  values (saida, semana_ref, c, alvo_territorio, alvo_divisao, foi_automatica, auth.uid())
+  on conflict (saida_id, semana) do update
+    set territorio_id = excluded.territorio_id,
+        divisao_id = excluded.divisao_id,
+        automatica = excluded.automatica,
+        designado_por = excluded.designado_por,
+        criado_em = now();
+
+  return jsonb_build_object('territorio_id', alvo_territorio, 'divisao_id', alvo_divisao, 'automatica', foi_automatica);
+end;
+$$;
+revoke execute on function public.designar_territorio(bigint, date, uuid, uuid) from public, anon;
+grant execute on function public.designar_territorio(bigint, date, uuid, uuid) to authenticated;
+
+-- =====================================================================
+-- 053: Testemunho público (carrinhos, displays e mesas de publicações)
+--   * tp_equipamentos: cada carrinho, display ou mesa da congregação (o superintendente de serviço
+--     cadastra conforme a quantia real). Grupo de campo opcional. Status "disponível" ou "em
+--     manutenção" (indisponível para uso); o motivo da manutenção é curto e sem dados pessoais.
+--   * tp_pontos: pontos de testemunho público no mapa (pontos azuis). Criam e editam: superintendente
+--     de serviço, servo de territórios e superintendentes de grupo.
+--   * tp_turnos: um horário de testemunho público num ponto, com uma ferramenta (carrinho, display ou
+--     mesa) e até duas pessoas (tp_turno_pessoas). Pode ser avulso (uma data), dentro de uma saída
+--     de campo (saida_id + semana; vários horários, cada um com a sua dupla) ou fixo (todo dia da
+--     semana, num período de vigência).
+--   * Quantidade: cada turno usa de 1 a N unidades da ferramenta; as sobrando podem ser usadas, mas a
+--     conta nunca deixa faltar: tp_salvar_turno reduz primeiro os extras dos outros turnos que
+--     coincidem no horário e só recusa se nem com 1 unidade para cada um houver o bastante.
+--   * Quem designa: quem designa territórios (editores de Campo e quem cuida dos territórios).
+--   * Leitura: todos da congregação veem tudo (as tabelas só leem; escrever, só pelas funções).
+-- =====================================================================
+
+create table if not exists public.tp_equipamentos (
+  id             uuid primary key default gen_random_uuid(),
+  congregacao_id integer not null references public.congregacoes (id) on delete cascade,
+  tipo           text not null constraint tp_equipamentos_tipo_check check (tipo in ('carrinho', 'display', 'mesa')),
+  nome           text not null constraint tp_equipamentos_nome_check check (char_length(btrim(nome)) between 1 and 40),
+  grupo_id       bigint references public.grupos (id) on delete set null,
+  status         text not null default 'disponivel'
+                 constraint tp_equipamentos_status_check check (status in ('disponivel', 'manutencao')),
+  motivo         text constraint tp_equipamentos_motivo_check check (motivo is null or char_length(motivo) <= 200),
+  criado_em      timestamptz not null default now(),
+  constraint tp_equipamentos_unico unique (congregacao_id, tipo, nome)
+);
+
+create table if not exists public.tp_pontos (
+  id             uuid primary key default gen_random_uuid(),
+  congregacao_id integer not null references public.congregacoes (id) on delete cascade,
+  nome           text not null constraint tp_pontos_nome_check check (char_length(btrim(nome)) between 1 and 60),
+  local          extensions.geometry(Point, 4326) not null,
+  observacoes    text constraint tp_pontos_obs_check check (observacoes is null or char_length(observacoes) <= 300),
+  criado_em      timestamptz not null default now(),
+  constraint tp_pontos_nome_unico unique (congregacao_id, nome)
+);
+
+create index if not exists tp_pontos_local_idx on public.tp_pontos using gist (local);
+
+create table if not exists public.tp_turnos (
+  id             uuid primary key default gen_random_uuid(),
+  congregacao_id integer not null references public.congregacoes (id) on delete cascade,
+  ponto_id       uuid not null references public.tp_pontos (id) on delete cascade,
+  tipo           text not null constraint tp_turnos_tipo_check check (tipo in ('carrinho', 'display', 'mesa')),
+  fixo           boolean not null default false,
+  -- Avulso ou de saída: a data. Fixo: nulo.
+  data           date,
+  -- 1 = segunda … 7 = domingo (também nos avulsos, derivado da data).
+  dia_semana     smallint not null constraint tp_turnos_dia_check check (dia_semana between 1 and 7),
+  inicio         time not null,
+  fim            time not null,
+  vigencia_desde date not null default (now() at time zone 'America/Sao_Paulo')::date,
+  vigencia_ate   date,
+  saida_id       bigint references public.saidas_campo (id) on delete set null,
+  semana         date,
+  quantidade     smallint not null default 1 constraint tp_turnos_quantidade_check check (quantidade between 1 and 20),
+  criado_por     uuid,
+  criado_em      timestamptz not null default now(),
+  constraint tp_turnos_fixo_check check (fixo = (data is null)),
+  constraint tp_turnos_hora_check check (fim > inicio),
+  constraint tp_turnos_vigencia_check check (vigencia_ate is null or vigencia_ate >= vigencia_desde)
+);
+
+create index if not exists tp_turnos_data_idx on public.tp_turnos (congregacao_id, data);
+create index if not exists tp_turnos_fixo_idx on public.tp_turnos (congregacao_id, dia_semana) where fixo;
+
+create table if not exists public.tp_turno_pessoas (
+  turno_id  uuid not null references public.tp_turnos (id) on delete cascade,
+  pessoa_id uuid not null references public.pessoas (id) on delete cascade,
+  primary key (turno_id, pessoa_id)
+);
+
+-- RLS: leem os da congregação; escrever só pelas funções abaixo.
+alter table public.tp_equipamentos enable row level security;
+alter table public.tp_pontos enable row level security;
+alter table public.tp_turnos enable row level security;
+alter table public.tp_turno_pessoas enable row level security;
+
+revoke all on public.tp_equipamentos, public.tp_pontos, public.tp_turnos, public.tp_turno_pessoas from anon;
+revoke all on public.tp_equipamentos, public.tp_pontos, public.tp_turnos, public.tp_turno_pessoas from authenticated;
+grant select on public.tp_equipamentos, public.tp_turno_pessoas to authenticated;
+-- tp_turnos sem criado_por (login de quem criou); tp_pontos tem geometria: a leitura é pela função tp_pontos_lista.
+grant select (id, congregacao_id, ponto_id, tipo, fixo, data, dia_semana, inicio, fim, vigencia_desde, vigencia_ate, saida_id, semana, quantidade, criado_em)
+  on public.tp_turnos to authenticated;
+
+drop policy if exists "tp_equipamentos_select" on public.tp_equipamentos;
+create policy "tp_equipamentos_select" on public.tp_equipamentos
+  for select to authenticated using (congregacao_id = (select public.minha_congregacao_id()));
+
+drop policy if exists "tp_turnos_select" on public.tp_turnos;
+create policy "tp_turnos_select" on public.tp_turnos
+  for select to authenticated using (congregacao_id = (select public.minha_congregacao_id()));
+
+drop policy if exists "tp_turno_pessoas_select" on public.tp_turno_pessoas;
+create policy "tp_turno_pessoas_select" on public.tp_turno_pessoas
+  for select to authenticated
+  using (exists (select 1 from public.tp_turnos t where t.id = turno_id and t.congregacao_id = (select public.minha_congregacao_id())));
+
+-- Permissões -------------------------------------------------------------------------------------
+-- Equipamentos: superintendente de serviço e servo de territórios (edita_cobertura_da, da 049).
+-- Pontos: eles e os superintendentes de grupo.
+create or replace function public.tp_pode_pontos(congregacao integer)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.edita_cobertura_da(congregacao) or public.sou_sg_da(congregacao);
+$$;
+
+revoke execute on function public.tp_pode_pontos(integer) from public, anon, authenticated;
+
+-- Para a tela: o que o login atual pode fazer no testemunho público.
+create or replace function public.tp_permissoes()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'equipamentos', coalesce(public.edita_cobertura_da(c), false),
+    'cadastrar', coalesce(public.superintendente_servico_da(c), false),
+    'pontos', coalesce(public.tp_pode_pontos(c), false),
+    'designar', coalesce(public.pode_designar_territorio(c), false)
+  )
+  from (select public.minha_congregacao_id() as c) x
+  where c is not null;
+$$;
+
+revoke execute on function public.tp_permissoes() from public, anon;
+grant execute on function public.tp_permissoes() to authenticated;
+
+-- Equipamentos -------------------------------------------------------------------------------------
+-- Cadastro (criar, alterar, excluir): só o superintendente de serviço.
+create or replace function public.tp_salvar_equipamento(equipamento uuid, tipo_novo text, nome_novo text, grupo_novo bigint)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+  id_novo uuid := equipamento;
+begin
+  if c is null or not public.superintendente_servico_da(c) then
+    raise exception 'Só o superintendente de serviço cadastra carrinhos, displays e mesas.' using errcode = 'insufficient_privilege';
+  end if;
+  if tipo_novo not in ('carrinho', 'display', 'mesa') then
+    raise exception 'Escolha carrinho, display ou mesa.';
+  end if;
+  if char_length(btrim(coalesce(nome_novo, ''))) not between 1 and 40 then
+    raise exception 'Dê um nome ou número de até 40 caracteres.';
+  end if;
+  if grupo_novo is not null and not exists (select 1 from public.grupos g where g.id = grupo_novo and g.congregacao_id = c) then
+    raise exception 'Grupo de campo inválido.';
+  end if;
+  if equipamento is null then
+    insert into public.tp_equipamentos (congregacao_id, tipo, nome, grupo_id)
+    values (c, tipo_novo, btrim(nome_novo), grupo_novo)
+    returning id into id_novo;
+  else
+    update public.tp_equipamentos e
+    set nome = btrim(nome_novo), grupo_id = grupo_novo
+    where e.id = equipamento and e.congregacao_id = c and e.tipo = tipo_novo;
+    if not found then
+      raise exception 'Equipamento não encontrado.';
+    end if;
+  end if;
+  return id_novo;
+exception when unique_violation then
+  raise exception 'Já existe um(a) % com esse nome.', tipo_novo;
+end;
+$$;
+
+revoke execute on function public.tp_salvar_equipamento(uuid, text, text, bigint) from public, anon;
+grant execute on function public.tp_salvar_equipamento(uuid, text, text, bigint) to authenticated;
+
+create or replace function public.tp_excluir_equipamento(equipamento uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+  tipo_eq text;
+  estava_ok boolean;
+begin
+  if c is null or not public.superintendente_servico_da(c) then
+    raise exception 'Só o superintendente de serviço cadastra carrinhos, displays e mesas.' using errcode = 'insufficient_privilege';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('tp:' || c));
+  select e.tipo, (e.status = 'disponivel') into tipo_eq, estava_ok
+  from public.tp_equipamentos e where e.id = equipamento and e.congregacao_id = c;
+  if tipo_eq is null then
+    return;
+  end if;
+  if estava_ok and public.tp_faltas(c, tipo_eq, public.tp_disponiveis(c, tipo_eq) - 1) > 0 then
+    raise exception 'Não dá para excluir: vão faltar % em horários já marcados. Mude os horários antes.', tipo_eq;
+  end if;
+  delete from public.tp_equipamentos e where e.id = equipamento and e.congregacao_id = c;
+end;
+$$;
+
+revoke execute on function public.tp_excluir_equipamento(uuid) from public, anon;
+grant execute on function public.tp_excluir_equipamento(uuid) to authenticated;
+
+-- Quanto das ferramentas de um tipo está em uso ao mesmo tempo (no pior instante da janela), de um dia.
+create or replace function public.tp_ocupacao(
+  congregacao integer, tipo_ferramenta text, dia_ref date, hora_ini time, hora_fim time, excluir uuid
+)
+returns integer
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with outros as (
+    select t.inicio, t.fim, t.quantidade
+    from public.tp_turnos t
+    where t.congregacao_id = congregacao and t.tipo = tipo_ferramenta
+      and (excluir is null or t.id <> excluir)
+      and ((not t.fixo and t.data = dia_ref)
+           or (t.fixo and t.dia_semana = extract(isodow from dia_ref)
+               and t.vigencia_desde <= dia_ref and (t.vigencia_ate is null or t.vigencia_ate >= dia_ref)))
+      and t.inicio < hora_fim and t.fim > hora_ini
+  ),
+  instantes as (
+    select hora_ini as p
+    union
+    select o.inicio from outros o where o.inicio > hora_ini and o.inicio < hora_fim
+  )
+  select coalesce(max((select coalesce(sum(o.quantidade), 0) from outros o where o.inicio <= i.p and o.fim > i.p)), 0)::integer
+  from instantes i;
+$$;
+
+revoke execute on function public.tp_ocupacao(integer, text, date, time, time, uuid) from public, anon, authenticated;
+
+-- O instante (hora) da janela em que há mais unidades em uso: só os horários ativos ali ajudam a abrir espaço.
+create or replace function public.tp_instante_pico(
+  congregacao integer, tipo_ferramenta text, dia_ref date, hora_ini time, hora_fim time, excluir uuid
+)
+returns time
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with outros as (
+    select t.inicio, t.fim, t.quantidade
+    from public.tp_turnos t
+    where t.congregacao_id = congregacao and t.tipo = tipo_ferramenta
+      and (excluir is null or t.id <> excluir)
+      and ((not t.fixo and t.data = dia_ref)
+           or (t.fixo and t.dia_semana = extract(isodow from dia_ref)
+               and t.vigencia_desde <= dia_ref and (t.vigencia_ate is null or t.vigencia_ate >= dia_ref)))
+      and t.inicio < hora_fim and t.fim > hora_ini
+  ),
+  instantes as (
+    select hora_ini as p
+    union
+    select o.inicio from outros o where o.inicio > hora_ini and o.inicio < hora_fim
+  )
+  select i.p
+  from instantes i
+  order by (select coalesce(sum(o.quantidade), 0) from outros o where o.inicio <= i.p and o.fim > i.p) desc, i.p
+  limit 1;
+$$;
+
+revoke execute on function public.tp_instante_pico(integer, text, date, time, time, uuid) from public, anon, authenticated;
+
+-- Quantas unidades de um tipo estão disponíveis (fora de manutenção).
+create or replace function public.tp_disponiveis(congregacao integer, tipo_ferramenta text)
+returns integer
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select count(*)::integer from public.tp_equipamentos e
+  where e.congregacao_id = congregacao and e.tipo = tipo_ferramenta and e.status = 'disponivel';
+$$;
+
+revoke execute on function public.tp_disponiveis(integer, text) from public, anon, authenticated;
+
+-- Dias a conferir de um turno: a data (avulso) ou as próximas 12 semanas do dia da semana (fixo).
+create or replace function public.tp_dias_do_turno(eh_fixo boolean, data_ref date, dia integer, desde date, ate date)
+returns setof date
+language sql
+stable
+set search_path = ''
+as $$
+  select data_ref where not eh_fixo
+  union all
+  select d
+  from (select greatest(desde, (now() at time zone 'America/Sao_Paulo')::date) + n as d from generate_series(0, 84) n) x
+  where eh_fixo and extract(isodow from d) = dia and (ate is null or d <= ate);
+$$;
+
+revoke execute on function public.tp_dias_do_turno(boolean, date, integer, date, date) from public, anon, authenticated;
+
+-- Em quantos horários (de hoje em diante) o uso ao mesmo tempo passa do total dado.
+create or replace function public.tp_faltas(congregacao integer, tipo_ferramenta text, total integer)
+returns integer
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  t record;
+  d date;
+  faltas integer := 0;
+begin
+  for t in
+    select * from public.tp_turnos x
+    where x.congregacao_id = congregacao and x.tipo = tipo_ferramenta
+      and (x.fixo or x.data >= (now() at time zone 'America/Sao_Paulo')::date)
+  loop
+    for d in select * from public.tp_dias_do_turno(t.fixo, t.data, t.dia_semana, t.vigencia_desde, t.vigencia_ate) loop
+      if public.tp_ocupacao(congregacao, tipo_ferramenta, d, t.inicio, t.fim, null) > total then
+        faltas := faltas + 1;
+        exit;
+      end if;
+    end loop;
+  end loop;
+  return faltas;
+end;
+$$;
+
+revoke execute on function public.tp_faltas(integer, text, integer) from public, anon, authenticated;
+
+-- Status (disponível / em manutenção): superintendente de serviço e servo de territórios.
+-- Devolve em quantos horários já marcados vão faltar unidades (o aviso para quem designa).
+create or replace function public.tp_definir_status(equipamento uuid, novo_status text, motivo_novo text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+  tipo_eq text;
+  faltas integer := 0;
+begin
+  if c is null or not public.edita_cobertura_da(c) then
+    raise exception 'Só o superintendente de serviço e o servo de territórios mudam o status.' using errcode = 'insufficient_privilege';
+  end if;
+  if novo_status not in ('disponivel', 'manutencao') then
+    raise exception 'Status inválido.';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('tp:' || c));
+  update public.tp_equipamentos e
+  set status = novo_status, motivo = case when novo_status = 'manutencao' then nullif(left(btrim(coalesce(motivo_novo, '')), 200), '') else null end
+  where e.id = equipamento and e.congregacao_id = c
+  returning e.tipo into tipo_eq;
+  if tipo_eq is null then
+    raise exception 'Equipamento não encontrado.';
+  end if;
+
+  if novo_status = 'manutencao' then
+    faltas := public.tp_faltas(c, tipo_eq, public.tp_disponiveis(c, tipo_eq));
+  end if;
+  return jsonb_build_object('faltas', faltas);
+end;
+$$;
+
+revoke execute on function public.tp_definir_status(uuid, text, text) from public, anon;
+grant execute on function public.tp_definir_status(uuid, text, text) to authenticated;
+
+-- Pontos ---------------------------------------------------------------------------------------------
+create or replace function public.tp_pontos_lista()
+returns table (id uuid, nome text, lon double precision, lat double precision, observacoes text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+begin
+  if c is null then
+    raise exception 'Sem acesso.' using errcode = 'insufficient_privilege';
+  end if;
+  return query
+  select p.id, p.nome, extensions.st_x(p.local), extensions.st_y(p.local), p.observacoes
+  from public.tp_pontos p where p.congregacao_id = c order by p.nome;
+end;
+$$;
+
+revoke execute on function public.tp_pontos_lista() from public, anon;
+grant execute on function public.tp_pontos_lista() to authenticated;
+
+create or replace function public.tp_salvar_ponto(ponto uuid, nome_novo text, lon_novo double precision, lat_novo double precision, obs_novas text)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+  id_novo uuid := ponto;
+  geo extensions.geometry;
+begin
+  if c is null or not public.tp_pode_pontos(c) then
+    raise exception 'Só o superintendente de serviço, o servo de territórios e os superintendentes de grupo editam os pontos.'
+      using errcode = 'insufficient_privilege';
+  end if;
+  if char_length(btrim(coalesce(nome_novo, ''))) not between 1 and 60 then
+    raise exception 'Dê um nome de até 60 caracteres ao ponto.';
+  end if;
+  if lon_novo is null or lat_novo is null or lon_novo not between -180 and 180 or lat_novo not between -90 and 90 then
+    raise exception 'Posição inválida.';
+  end if;
+  geo := extensions.st_setsrid(extensions.st_makepoint(lon_novo, lat_novo), 4326);
+  if ponto is null then
+    insert into public.tp_pontos (congregacao_id, nome, local, observacoes)
+    values (c, btrim(nome_novo), geo, nullif(left(btrim(coalesce(obs_novas, '')), 300), ''))
+    returning id into id_novo;
+  else
+    update public.tp_pontos p
+    set nome = btrim(nome_novo), local = geo, observacoes = nullif(left(btrim(coalesce(obs_novas, '')), 300), '')
+    where p.id = ponto and p.congregacao_id = c;
+    if not found then
+      raise exception 'Ponto não encontrado.';
+    end if;
+  end if;
+  return id_novo;
+exception when unique_violation then
+  raise exception 'Já existe um ponto com esse nome.';
+end;
+$$;
+
+revoke execute on function public.tp_salvar_ponto(uuid, text, double precision, double precision, text) from public, anon;
+grant execute on function public.tp_salvar_ponto(uuid, text, double precision, double precision, text) to authenticated;
+
+create or replace function public.tp_excluir_ponto(ponto uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+begin
+  if c is null or not public.tp_pode_pontos(c) then
+    raise exception 'Só o superintendente de serviço, o servo de territórios e os superintendentes de grupo editam os pontos.'
+      using errcode = 'insufficient_privilege';
+  end if;
+  if exists (select 1 from public.tp_turnos t where t.ponto_id = ponto and t.congregacao_id = c)
+     and not public.pode_designar_territorio(c) then
+    raise exception 'Só quem designa o testemunho público apaga um ponto que tem horários.' using errcode = 'insufficient_privilege';
+  end if;
+  delete from public.tp_pontos p where p.id = ponto and p.congregacao_id = c;
+end;
+$$;
+
+revoke execute on function public.tp_excluir_ponto(uuid) from public, anon;
+grant execute on function public.tp_excluir_ponto(uuid) to authenticated;
+
+-- Turnos ----------------------------------------------------------------------------------------------
+-- Cria ou altera um horário. Dupla: até duas pessoas. Quantidade: unidades da ferramenta (1 ou mais, se
+-- sobrarem). Devolve { id, quantidade, ajustes }: ajustes = outros horários que perderam unidades extras.
+create or replace function public.tp_salvar_turno(
+  turno uuid,
+  ponto uuid,
+  tipo_ferramenta text,
+  eh_fixo boolean,
+  data_turno date,
+  dia integer,
+  hora_ini time,
+  hora_fim time,
+  desde date,
+  ate date,
+  saida bigint,
+  semana_saida date,
+  qtd integer,
+  pessoas uuid[]
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+  id_turno uuid := turno;
+  data_final date := data_turno;
+  dia_final integer := dia;
+  q integer := greatest(coalesce(qtd, 1), 1);
+  total integer;
+  ajustes integer := 0;
+  d date;
+  ocupado integer;
+  pico time;
+  extra uuid;
+  p uuid;
+  gente uuid[] := array(select distinct x from unnest(coalesce(pessoas, '{}'::uuid[])) x);
+begin
+  if c is null or not public.pode_designar_territorio(c) then
+    raise exception 'Você não pode designar o testemunho público.' using errcode = 'insufficient_privilege';
+  end if;
+  if tipo_ferramenta not in ('carrinho', 'display', 'mesa') then
+    raise exception 'Ferramenta inválida.';
+  end if;
+  if not exists (select 1 from public.tp_pontos x where x.id = ponto and x.congregacao_id = c) then
+    raise exception 'Ponto de testemunho público não encontrado.';
+  end if;
+  eh_fixo := coalesce(eh_fixo, false);
+  if qtd is not null and (qtd < 1 or qtd > 20) then
+    raise exception 'Use de 1 a 20 unidades.';
+  end if;
+  if desde is not null and ate is not null and ate < desde then
+    raise exception 'A data final vem depois da inicial.';
+  end if;
+  if hora_ini is null or hora_fim is null or hora_fim <= hora_ini then
+    raise exception 'O horário de término precisa ser depois do início.';
+  end if;
+  if cardinality(gente) > 2 then
+    raise exception 'No máximo duas pessoas por horário.';
+  end if;
+  foreach p in array gente loop
+    if not public.pessoa_apta(c, p, 'qualquer') then
+      raise exception 'Uma das pessoas não está ativa na congregação.';
+    end if;
+  end loop;
+
+  if saida is not null then
+    -- Dentro de uma saída de campo: a data vem da saída e da semana.
+    select s.dia_semana into dia_final from public.saidas_campo s where s.id = saida and s.congregacao_id = c;
+    if not found or semana_saida is null or extract(isodow from semana_saida) <> 1 then
+      raise exception 'Saída de campo ou semana inválida.';
+    end if;
+    data_final := semana_saida + (dia_final - 1);
+    eh_fixo := false;
+  elsif eh_fixo then
+    data_final := null;
+    if dia is null or dia not between 1 and 7 then
+      raise exception 'Escolha o dia da semana.';
+    end if;
+  else
+    if data_turno is null then
+      raise exception 'Informe a data.';
+    end if;
+    dia_final := extract(isodow from data_turno);
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('tp:' || c));
+  total := public.tp_disponiveis(c, tipo_ferramenta);
+  if total = 0 then
+    raise exception 'Não há % disponível (cadastre ou tire da manutenção).', tipo_ferramenta;
+  end if;
+
+  -- Cada dia afetado: cabe? Senão, tira os extras dos outros horários que coincidem; senão, os extras deste.
+  foreach d in array array(select * from public.tp_dias_do_turno(eh_fixo, data_final, dia_final, coalesce(desde, (now() at time zone 'America/Sao_Paulo')::date), ate)) loop
+    loop
+      ocupado := public.tp_ocupacao(c, tipo_ferramenta, d, hora_ini, hora_fim, turno);
+      exit when ocupado + q <= total;
+      pico := public.tp_instante_pico(c, tipo_ferramenta, d, hora_ini, hora_fim, turno);
+      select t.id into extra
+      from public.tp_turnos t
+      where t.congregacao_id = c and t.tipo = tipo_ferramenta and t.quantidade > 1 and (turno is null or t.id <> turno)
+        and ((not t.fixo and t.data = d)
+             or (t.fixo and t.dia_semana = extract(isodow from d)
+                 and t.vigencia_desde <= d and (t.vigencia_ate is null or t.vigencia_ate >= d)))
+        and t.inicio <= pico and t.fim > pico
+      order by t.quantidade desc, t.criado_em desc
+      limit 1;
+      if extra is not null then
+        update public.tp_turnos t set quantidade = t.quantidade - 1 where t.id = extra;
+        ajustes := ajustes + 1;
+      elsif q > 1 then
+        q := q - 1;
+      else
+        raise exception 'Faltam unidades de % para esse horário: já estão todas em uso (% disponíveis).', tipo_ferramenta, total;
+      end if;
+    end loop;
+  end loop;
+
+  if turno is null then
+    insert into public.tp_turnos
+      (congregacao_id, ponto_id, tipo, fixo, data, dia_semana, inicio, fim, vigencia_desde, vigencia_ate, saida_id, semana, quantidade, criado_por)
+    values
+      (c, ponto, tipo_ferramenta, eh_fixo, data_final, dia_final, hora_ini, hora_fim, coalesce(desde, (now() at time zone 'America/Sao_Paulo')::date),
+       case when eh_fixo then ate end, saida, case when saida is not null then semana_saida end, q, auth.uid())
+    returning id into id_turno;
+  else
+    update public.tp_turnos t
+    set ponto_id = ponto, tipo = tipo_ferramenta, fixo = eh_fixo, data = data_final, dia_semana = dia_final,
+        inicio = hora_ini, fim = hora_fim, vigencia_desde = coalesce(desde, t.vigencia_desde),
+        vigencia_ate = case when eh_fixo then ate end, saida_id = saida,
+        semana = case when saida is not null then semana_saida end, quantidade = q
+    where t.id = turno and t.congregacao_id = c;
+    if not found then
+      raise exception 'Horário não encontrado.';
+    end if;
+  end if;
+
+  delete from public.tp_turno_pessoas x where x.turno_id = id_turno;
+  insert into public.tp_turno_pessoas (turno_id, pessoa_id) select id_turno, g from unnest(gente) g;
+
+  return jsonb_build_object('id', id_turno, 'quantidade', q, 'ajustes', ajustes);
+end;
+$$;
+
+revoke execute on function public.tp_salvar_turno(uuid, uuid, text, boolean, date, integer, time, time, date, date, bigint, date, integer, uuid[]) from public, anon;
+grant execute on function public.tp_salvar_turno(uuid, uuid, text, boolean, date, integer, time, time, date, date, bigint, date, integer, uuid[]) to authenticated;
+
+create or replace function public.tp_excluir_turno(turno uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+begin
+  if c is null or not public.pode_designar_territorio(c) then
+    raise exception 'Você não pode designar o testemunho público.' using errcode = 'insufficient_privilege';
+  end if;
+  delete from public.tp_turnos t where t.id = turno and t.congregacao_id = c;
+end;
+$$;
+
+revoke execute on function public.tp_excluir_turno(uuid) from public, anon;
+grant execute on function public.tp_excluir_turno(uuid) to authenticated;
+
+-- Horários de um período (os avulsos e os fixos já nos dias em que valem), com as pessoas.
+create or replace function public.tp_turnos_periodo(de date, ate date)
+returns table (
+  turno_id uuid, ponto_id uuid, ponto_nome text, tipo text, fixo boolean, data_local date, dia_semana integer,
+  inicio time, fim time, quantidade integer, saida_id bigint, pessoas jsonb
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+begin
+  if c is null then
+    raise exception 'Sem acesso.' using errcode = 'insufficient_privilege';
+  end if;
+  if ate < de or ate - de > 400 then
+    raise exception 'Período inválido.';
+  end if;
+  return query
+  select t.id, t.ponto_id, p.nome, t.tipo, t.fixo, dd::date, extract(isodow from dd)::integer,
+         t.inicio, t.fim, t.quantidade::integer, t.saida_id,
+         coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'nome', x.nome) order by x.nome)
+                   from public.tp_turno_pessoas tp join public.pessoas x on x.id = tp.pessoa_id
+                   where tp.turno_id = t.id), '[]'::jsonb)
+  from generate_series(de, ate, interval '1 day') dd
+  join public.tp_turnos t on t.congregacao_id = c
+    and ((not t.fixo and t.data = dd::date)
+         or (t.fixo and t.dia_semana = extract(isodow from dd)
+             and t.vigencia_desde <= dd::date and (t.vigencia_ate is null or t.vigencia_ate >= dd::date)))
+  join public.tp_pontos p on p.id = t.ponto_id
+  order by dd, t.inicio, p.nome;
+end;
+$$;
+
+revoke execute on function public.tp_turnos_periodo(date, date) from public, anon;
+grant execute on function public.tp_turnos_periodo(date, date) to authenticated;
+
+-- Horários fixos (todo dia da semana), com a vigência.
+create or replace function public.tp_fixos()
+returns table (
+  turno_id uuid, ponto_id uuid, ponto_nome text, tipo text, dia_semana integer, inicio time, fim time,
+  quantidade integer, vigencia_desde date, vigencia_ate date, pessoas jsonb
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  c integer := public.minha_congregacao_id();
+begin
+  if c is null then
+    raise exception 'Sem acesso.' using errcode = 'insufficient_privilege';
+  end if;
+  return query
+  select t.id, t.ponto_id, p.nome, t.tipo, t.dia_semana::integer, t.inicio, t.fim, t.quantidade::integer,
+         t.vigencia_desde, t.vigencia_ate,
+         coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'nome', x.nome) order by x.nome)
+                   from public.tp_turno_pessoas tp join public.pessoas x on x.id = tp.pessoa_id
+                   where tp.turno_id = t.id), '[]'::jsonb)
+  from public.tp_turnos t
+  join public.tp_pontos p on p.id = t.ponto_id
+  where t.congregacao_id = c and t.fixo
+  order by t.dia_semana, t.inicio, p.nome;
+end;
+$$;
+
+revoke execute on function public.tp_fixos() from public, anon;
+grant execute on function public.tp_fixos() to authenticated;
+
+-- =====================================================================
 -- Dados iniciais (exemplo)
 -- =====================================================================
 -- insert into public.congregacoes (id, nome) values (78253, 'Rio do Campo');

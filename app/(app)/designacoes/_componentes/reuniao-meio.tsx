@@ -413,6 +413,8 @@ function Visao({
   const da = (secao: Secao) => linhas.filter((l) => l.secao === secao);
   const presidente = da("abertura")[0];
   const oracao = da("encerramento")[0];
+  // Linha destacada: com o mouse (hover) e, no celular, ao tocar (toque de novo tira o destaque).
+  const [marcada, setMarcada] = useState<string | null>(null);
 
   const linha = (l: Linha) => {
     const titulo = l.tipo === "personalizada" && l.tema ? l.tema : ROTULO_PARTE[l.tipo];
@@ -420,7 +422,13 @@ function Visao({
       l.tipo === "discurso_superintendente" ? (superintendente ?? "Superintendente de circuito") : nome(l.designado_id);
     const segundo = l.ajudante_id ? nome(l.ajudante_id) : null;
     return (
-      <li key={l.chave} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-2.5 sm:px-5">
+      <li
+        key={l.chave}
+        onClick={() => setMarcada((m) => (m === l.chave ? null : l.chave))}
+        className={`flex cursor-pointer flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-3 transition-colors hover:bg-primaria-50 sm:px-5 ${
+          marcada === l.chave ? "bg-primaria-100/70" : ""
+        }`}
+      >
         <span className="text-sm text-slate-700">
           {titulo}
           {l.minutos ? <span className="text-slate-400"> · {l.minutos} min</span> : null}
@@ -440,7 +448,7 @@ function Visao({
 
   const secao = (s: Secao) => (
     <div key={s}>
-      <h3 className="bg-slate-50/80 px-4 py-2 text-xs font-semibold tracking-wide text-primaria-700 uppercase sm:px-5">
+      <h3 className="bg-slate-50/80 px-4 py-2.5 text-sm font-semibold tracking-wide text-primaria-700 uppercase sm:px-5 sm:text-base">
         {ROTULO_SECAO[s]}
       </h3>
       <ul className="divide-y divide-slate-100">{da(s).map(linha)}</ul>
@@ -448,12 +456,12 @@ function Visao({
   );
 
   return (
-    <div className="divide-y divide-slate-100">
-      {presidente && <ul>{linha(presidente)}</ul>}
+    <div className="space-y-7 pb-3">
+      {presidente && <ul className="pb-2">{linha(presidente)}</ul>}
       {secao("tesouros")}
       {secao("ministerio")}
       {secao("vida_crista")}
-      {oracao && <ul>{linha(oracao)}</ul>}
+      {oracao && <ul className="border-t border-slate-100 pt-3">{linha(oracao)}</ul>}
     </div>
   );
 }

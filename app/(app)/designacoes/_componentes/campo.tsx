@@ -2,7 +2,15 @@
 
 import { useState, useTransition } from "react";
 import { CircleAlert, LoaderCircle, MapPin, PencilLine, Plus, Repeat, Save, Settings2, Trash2, UserRound } from "lucide-react";
-import { horaCurta, localNaSemana, ROTULO_LOCAL, type Local, type Saida } from "@/lib/designacoes/campo";
+import {
+  agruparEncontros,
+  dirigenteEfetivo,
+  horaCurta,
+  localNaSemana,
+  ROTULO_LOCAL,
+  type Local,
+  type Saida,
+} from "@/lib/designacoes/campo";
 import { deslocarSemana, NOMES_DIAS, rotuloDia, semanaAtual } from "@/lib/designacoes/semana";
 import type { TerritorioDaSaida, TerritorioOpcao } from "@/lib/territorios/tipos";
 import type { PessoaDesignavel } from "@/lib/designacoes/tipos";
@@ -17,7 +25,9 @@ import { EscolherPessoa, nomeDe } from "./escolher-pessoa";
 export function Campo({
   semana,
   saidas,
+  grupos,
   dirigentes,
+  dirigentesEncontro,
   pessoas,
   podeEditar,
   territorios,
@@ -28,8 +38,12 @@ export function Campo({
 }: {
   semana: string;
   saidas: Saida[];
+  /** Grupos de campo (uma saída pode ser de um ou mais grupos). */
+  grupos: { id: number; nome: string }[];
   /** Dirigente da semana por saída. */
   dirigentes: Record<number, string | null>;
+  /** Dirigente da semana da saída (encontro) quando ela reúne vários grupos. */
+  dirigentesEncontro: Record<string, string | null>;
   pessoas: PessoaDesignavel[];
   podeEditar: boolean;
   /** Território de cada saída na semana (migração 033). */
@@ -43,6 +57,9 @@ export function Campo({
   const [editando, setEditando] = useState(false);
   const [gerenciando, setGerenciando] = useState(false);
   const [valores, setValores] = useState(dirigentes);
+  const [valoresEncontro, setValoresEncontro] = useState(dirigentesEncontro);
+  const nomeGrupo = (id: number | null | undefined) => grupos.find((g) => g.id === id)?.nome ?? null;
+  const encontros = agruparEncontros(saidas);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, iniciar] = useTransition();
   const designaveis = saidas.filter((s) => !s.dirigente_fixo_id);
@@ -65,6 +82,9 @@ export function Campo({
       const r = await salvarDirigentes(
         semana,
         designaveis.map((s) => ({ saida_id: s.id, dirigente_id: valores[s.id] ?? null })),
+        encontros
+          .filter((e) => e.encontroId && !e.saidas[0].encontro_dirigente_fixo_id)
+          .map((e) => ({ encontro_id: e.encontroId, dirigente_id: valoresEncontro[e.encontroId!] ?? null })),
       );
       if (r.ok) setEditando(false);
       else setErro(r.mensagem);
@@ -80,55 +100,113 @@ export function Campo({
           </p>
         ) : (
           <ul className="divide-y divide-slate-100">
-            {saidas.map((s) => {
-              const local = localNaSemana(s, semana);
-              const fixo = s.dirigente_fixo_id;
-              const atual = fixo ?? dirigentes[s.id] ?? null;
-              return (
-                <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
-                  <span className="text-sm">
-                    <span className="font-medium text-slate-900">
-                      {rotuloDia(semana, s.dia_semana)} · {horaCurta(s.horario)}
-                    </span>
-                    <span className="mt-0.5 flex items-center gap-1.5 text-slate-500">
+            {encontros.map((enc) => {
+              const varios = enc.saidas.length > 1;
+              const primeira = enc.saidas[0];
+              const fixoEncontro = primeira.encontro_dirigente_fixo_id ?? null;
+              const doEncontro = fixoEncontro ?? (enc.encontroId ? (dirigentesEncontro[enc.encontroId] ?? null) : null);
+              const cabecalho = (
+                <span className="text-sm">
+                  <span className="font-medium text-slate-900">
+                    {rotuloDia(semana, primeira.dia_semana)} · {horaCurta(primeira.horario)}
+                  </span>
+                  <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
+                    <span className="flex items-center gap-1.5 text-sm">
                       <MapPin className="size-3.5" />
-                      {ROTULO_LOCAL[local]}
-                      {s.local === "alternado" && (
-                        <span className="inline-flex items-center gap-1 text-xs text-slate-400">
-                          <Repeat className="size-3" />
-                          alterna toda semana
+                      {ROTULO_LOCAL[localNaSemana(primeira, semana)]}
+                    </span>
+                    {primeira.local === "alternado" && (
+                      <span className="inline-flex items-center gap-1 text-slate-400">
+                        <Repeat className="size-3" />
+                        alterna toda semana
+                      </span>
+                    )}
+                  </span>
+                </span>
+              );
+              return (
+                <li key={enc.chave} className="px-4 py-3 sm:px-5">
+                  {varios && (
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                      {cabecalho}
+                      {editando && !fixoEncontro && enc.encontroId ? (
+                        <label className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                          Dirigente da saída
+                          <EscolherPessoa
+                            pessoas={pessoas}
+                            regra="dirigente_campo"
+                            valor={valoresEncontro[enc.encontroId] ?? null}
+                            aoMudar={(id) => setValoresEncontro((v) => ({ ...v, [enc.encontroId!]: id }))}
+                            rotulo={`Dirigente da saída: ${rotuloDia(semana, primeira.dia_semana)} ${horaCurta(primeira.horario)}`}
+                            className="w-full sm:w-64"
+                          />
+                        </label>
+                      ) : (
+                        <span className="text-sm text-slate-600">
+                          Dirigente da saída:{" "}
+                          <span className={doEncontro ? "font-medium text-slate-900" : "text-slate-400"}>
+                            {nomeDe(pessoas, doEncontro) ?? "a designar"}
+                          </span>
+                          {fixoEncontro && <span className="ml-1 text-xs text-slate-500">(fixo)</span>}
                         </span>
                       )}
-                    </span>
-                  </span>
-                  {editando && !fixo ? (
-                    <EscolherPessoa
-                      pessoas={pessoas}
-                      regra="dirigente_campo"
-                      valor={valores[s.id] ?? null}
-                      aoMudar={(id) => setValores((v) => ({ ...v, [s.id]: id }))}
-                      rotulo={`Dirigente: ${rotuloDia(semana, s.dia_semana)} ${horaCurta(s.horario)}`}
-                      className="w-full sm:w-64"
-                    />
-                  ) : (
-                    <span className={`text-sm ${atual ? "font-medium text-slate-900" : "text-slate-400"}`}>
-                      {nomeDe(pessoas, atual) ?? "A designar"}
-                      {fixo && <span className="block text-right text-xs font-normal text-slate-500">dirigente fixo</span>}
-                    </span>
+                    </div>
                   )}
-                  <CampoTerritorio
-                    semana={semana}
-                    saidaId={s.id}
-                    local={local}
-                    info={territorios[s.id]}
-                    opcoes={opcoesTerritorio}
-                    podeDesignar={podeDesignarTerritorio}
-                    souDirigente={
-                      minhaPessoa !== null &&
-                      atual === minhaPessoa &&
-                      (semana === semanaAtual() || semana === deslocarSemana(semanaAtual(), -1))
-                    }
-                  />
+                  <ul className={varios ? "space-y-2 border-l-2 border-primaria-100 pl-3" : ""}>
+                    {enc.saidas.map((s) => {
+                      const local = localNaSemana(s, semana);
+                      const fixo = s.dirigente_fixo_id;
+                      const atual = dirigenteEfetivo(s, dirigentes, dirigentesEncontro);
+                      const herdado = !fixo && !dirigentes[s.id] && atual !== null;
+                      const grupo = nomeGrupo(s.grupo_id);
+                      return (
+                        <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                          {varios ? (
+                            <span className="text-sm font-medium text-slate-900">{grupo ?? "Grupo"}</span>
+                          ) : (
+                            <span className="text-sm">
+                              {cabecalho}
+                              {grupo && <span className="mt-0.5 block text-xs text-primaria-700">{grupo}</span>}
+                            </span>
+                          )}
+                          {editando && !fixo ? (
+                            <EscolherPessoa
+                              pessoas={pessoas}
+                              regra="dirigente_campo"
+                              valor={valores[s.id] ?? null}
+                              aoMudar={(id) => setValores((v) => ({ ...v, [s.id]: id }))}
+                              rotulo={`Dirigente: ${grupo ? grupo + ", " : ""}${rotuloDia(semana, s.dia_semana)} ${horaCurta(s.horario)}`}
+                              vazio={
+                                s.encontro_id
+                                  ? `Mesmo da saída${(valoresEncontro[s.encontro_id] ?? fixoEncontro) ? ` (${nomeDe(pessoas, valoresEncontro[s.encontro_id] ?? fixoEncontro)})` : ""}`
+                                  : "A designar"
+                              }
+                              className="w-full sm:w-64"
+                            />
+                          ) : (
+                            <span className={`text-sm ${atual ? "font-medium text-slate-900" : "text-slate-400"}`}>
+                              {nomeDe(pessoas, atual) ?? "A designar"}
+                              {fixo && <span className="block text-right text-xs font-normal text-slate-500">dirigente fixo</span>}
+                              {herdado && <span className="block text-right text-xs font-normal text-slate-500">como o da saída</span>}
+                            </span>
+                          )}
+                          <CampoTerritorio
+                            semana={semana}
+                            saidaId={s.id}
+                            local={local}
+                            info={territorios[s.id]}
+                            opcoes={opcoesTerritorio}
+                            podeDesignar={podeDesignarTerritorio}
+                            souDirigente={
+                              minhaPessoa !== null &&
+                              atual === minhaPessoa &&
+                              (semana === semanaAtual() || semana === deslocarSemana(semanaAtual(), -1))
+                            }
+                          />
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </li>
               );
             })}
@@ -164,6 +242,7 @@ export function Campo({
                     type="button"
                     onClick={() => {
                       setValores(dirigentes);
+                      setValoresEncontro(dirigentesEncontro);
                       setEditando(true);
                     }}
                     className="btn-secondary"
@@ -190,14 +269,16 @@ export function Campo({
         )}
       </section>
 
-      {podeEditar && gerenciando && <GerenciarSaidas semana={semana} saidas={saidas} pessoas={pessoas} />}
+      {podeEditar && gerenciando && <GerenciarSaidas semana={semana} saidas={saidas} grupos={grupos} pessoas={pessoas} />}
     </div>
   );
 }
 
 const vazia = (semana: string): SaidaEnviada => ({
+  grupos: [],
   dia_semana: 6,
   horario: "08:30",
+  duracao_minutos: 120,
   local: "urbano",
   alternancia_inicio: semana,
   alternancia_local: "urbano",
@@ -205,22 +286,35 @@ const vazia = (semana: string): SaidaEnviada => ({
 });
 
 /** Saídas fixas: criar, alterar e excluir. */
-function GerenciarSaidas({ semana, saidas, pessoas }: { semana: string; saidas: Saida[]; pessoas: PessoaDesignavel[] }) {
+function GerenciarSaidas({
+  semana,
+  saidas,
+  grupos,
+  pessoas,
+}: {
+  semana: string;
+  saidas: Saida[];
+  grupos: { id: number; nome: string }[];
+  pessoas: PessoaDesignavel[];
+}) {
   const [form, setForm] = useState<SaidaEnviada | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, iniciar] = useTransition();
 
   function editar(s: Saida) {
     setErro(null);
+    const irmas = s.encontro_id ? saidas.filter((x) => x.encontro_id === s.encontro_id) : [s];
     setForm({
       id: s.id,
+      grupos: irmas.flatMap((x) => (x.grupo_id ? [x.grupo_id] : [])),
       dia_semana: s.dia_semana,
       horario: horaCurta(s.horario),
+      duracao_minutos: s.duracao_minutos ?? 120,
       local: s.local,
       // Na alternada, o formulário pergunta o local desta semana.
       alternancia_inicio: semana,
       alternancia_local: s.local === "alternado" ? localNaSemana(s, semana) : "urbano",
-      dirigente_fixo_id: s.dirigente_fixo_id,
+      dirigente_fixo_id: s.encontro_id ? (s.encontro_dirigente_fixo_id ?? null) : s.dirigente_fixo_id,
     });
   }
 
@@ -247,47 +341,67 @@ function GerenciarSaidas({ semana, saidas, pessoas }: { semana: string; saidas: 
       {!form && (
         <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
           {saidas.length === 0 && <li className="px-4 py-3 text-sm text-slate-500">Nenhuma saída cadastrada.</li>}
-          {saidas.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
-              <span>
-                <span className="font-medium">
-                  {NOMES_DIAS[s.dia_semana]} · {horaCurta(s.horario)}
-                </span>{" "}
-                <span className="text-slate-500">
-                  · {s.local === "alternado" ? "Urbano e rural, alternando" : ROTULO_LOCAL[s.local]}
-                </span>
-                {s.dirigente_fixo_id && (
-                  <span className="flex items-center gap-1 text-xs text-slate-500">
-                    <UserRound className="size-3" />
-                    Dirigente fixo: {nomeDe(pessoas, s.dirigente_fixo_id)}
+          {agruparEncontros(saidas).map((enc) => {
+            const s = enc.saidas[0];
+            const nomes = enc.saidas.flatMap((x) => {
+              const n = grupos.find((g) => g.id === x.grupo_id)?.nome;
+              return n ? [n] : [];
+            });
+            const fixoDaSaida = s.encontro_id ? s.encontro_dirigente_fixo_id : s.dirigente_fixo_id;
+            return (
+              <li key={enc.chave} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
+                <span>
+                  <span className="font-medium">
+                    {NOMES_DIAS[s.dia_semana]} · {horaCurta(s.horario)}
+                  </span>{" "}
+                  <span className="text-slate-500">
+                    · {s.local === "alternado" ? "Urbano e rural, alternando" : ROTULO_LOCAL[s.local]}
                   </span>
-                )}
-              </span>
-              <span className="flex gap-1">
-                <button
-                  type="button"
-                  onClick={() => editar(s)}
-                  aria-label="Alterar saída"
-                  className="flex size-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-                >
-                  <PencilLine className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  disabled={salvando}
-                  onClick={() => {
-                    if (confirm(`Excluir a saída de ${NOMES_DIAS[s.dia_semana].toLowerCase()} às ${horaCurta(s.horario)}?`)) {
-                      executar(() => excluirSaida(s.id));
-                    }
-                  }}
-                  aria-label="Excluir saída"
-                  className="flex size-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-red-50 hover:text-red-600"
-                >
-                  <Trash2 className="size-4" />
-                </button>
-              </span>
-            </li>
-          ))}
+                  {nomes.length > 0 && (
+                    <span className="block text-xs text-primaria-700">
+                      {nomes.length > 1 ? "Grupos" : "Grupo"}: {nomes.join(", ")}
+                    </span>
+                  )}
+                  {fixoDaSaida && (
+                    <span className="flex items-center gap-1 text-xs text-slate-500">
+                      <UserRound className="size-3" />
+                      Dirigente fixo: {nomeDe(pessoas, fixoDaSaida)}
+                    </span>
+                  )}
+                </span>
+                <span className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() => editar(s)}
+                    aria-label="Alterar saída"
+                    className="flex size-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                  >
+                    <PencilLine className="size-4" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={salvando}
+                    onClick={() => {
+                      const quais = enc.saidas.length > 1 ? `a saída de ${NOMES_DIAS[s.dia_semana].toLowerCase()} às ${horaCurta(s.horario)} (de todos os grupos)` : `a saída de ${NOMES_DIAS[s.dia_semana].toLowerCase()} às ${horaCurta(s.horario)}`;
+                      if (confirm(`Excluir ${quais}?`)) {
+                        executar(async () => {
+                          for (const x of enc.saidas) {
+                            const resposta = await excluirSaida(x.id);
+                            if (!resposta.ok) return resposta;
+                          }
+                          return { ok: true };
+                        });
+                      }
+                    }}
+                    aria-label="Excluir saída"
+                    className="flex size-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                  >
+                    <Trash2 className="size-4" />
+                  </button>
+                </span>
+              </li>
+            );
+          })}
         </ul>
       )}
 
@@ -318,6 +432,23 @@ function GerenciarSaidas({ semana, saidas, pessoas }: { semana: string; saidas: 
               />
             </label>
             <label className="space-y-1.5">
+              <span className="label">Duração</span>
+              <select
+                value={form.duracao_minutos}
+                onChange={(e) => setForm({ ...form, duracao_minutos: Number(e.target.value) })}
+                className="input px-2.5 py-1.5"
+              >
+                {[60, 90, 120, 150, 180, 240].map((m) => (
+                  <option key={m} value={m}>
+                    {m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} min`}
+                  </option>
+                ))}
+                {![60, 90, 120, 150, 180, 240].includes(form.duracao_minutos) && (
+                  <option value={form.duracao_minutos}>{form.duracao_minutos} min</option>
+                )}
+              </select>
+            </label>
+            <label className="space-y-1.5">
               <span className="label">Local de pregação</span>
               <select
                 value={form.local}
@@ -343,9 +474,43 @@ function GerenciarSaidas({ semana, saidas, pessoas }: { semana: string; saidas: 
               </select>
             </label>
           )}
+          {grupos.length > 0 && (
+            <div className="space-y-1.5">
+              <span className="label">
+                Grupos de campo <span className="font-normal text-slate-400">(opcional)</span>
+              </span>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Grupos de campo da saída">
+                {grupos.map((g) => {
+                  const marcado = (form.grupos ?? []).includes(g.id);
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      aria-pressed={marcado}
+                      onClick={() =>
+                        setForm({
+                          ...form,
+                          grupos: marcado ? (form.grupos ?? []).filter((x) => x !== g.id) : [...(form.grupos ?? []), g.id],
+                        })
+                      }
+                      className={`rounded-full border px-3 py-1 text-sm font-medium transition ${
+                        marcado ? "border-primaria-600 bg-primaria-50 text-primaria-800" : "border-slate-200 bg-white text-slate-600 hover:border-primaria-300"
+                      }`}
+                    >
+                      {g.nome}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-slate-500">
+                Sem grupo: a congregação toda. Vários grupos: é a mesma saída, e cada grupo tem o seu dirigente e o seu território.
+              </p>
+            </div>
+          )}
           <label className="block space-y-1.5">
             <span className="label">
-              Dirigente fixo <span className="font-normal text-slate-400">(opcional)</span>
+              {(form.grupos ?? []).length > 1 ? "Dirigente da saída (fixo)" : "Dirigente fixo"}{" "}
+              <span className="font-normal text-slate-400">(opcional)</span>
             </span>
             <EscolherPessoa
               pessoas={pessoas}

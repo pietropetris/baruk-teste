@@ -9,6 +9,8 @@ import { Building2, Layers, Scan, Type, Loader2, MapPin, Pencil, Plus, Trash2, T
 import { criarAderencia } from "@/lib/territorios/aderencia";
 import { interiorAEsquerda } from "@/lib/territorios/cartao";
 import { mostrarConstrucoesDoMapa } from "@/lib/territorios/camadas";
+import { COR_PONTO_TP, criarCamadaPontosTP, mostrarPontosTP, preencherPontosTP } from "@/lib/tp/camada";
+import type { PontoTP } from "@/lib/tp/tipos";
 import type { ConfigMapa } from "@/lib/territorios/config";
 import type { Candidata, FontesCasas } from "@/lib/territorios/importar";
 import { compararNumero, formatarArea, type LimiteDesenhado, type Territorio } from "@/lib/territorios/tipos";
@@ -23,6 +25,7 @@ import {
 } from "../actions";
 import { COR_TIPO, DetalheCasa, type TipoDesenhoCasa, FormCasa, PainelImportar, ResumoCasas, ROTULO_TIPO } from "./casas";
 import { AjudaMapa } from "./ajuda-mapa";
+import { GrupoDoTerritorio } from "./grupo-do-territorio";
 import { Historico } from "./historico";
 import { BotaoCartao } from "../../campo-territorio/_componentes/botao-cartao";
 import { FormDivisao, ResumoDivisoes } from "./divisoes";
@@ -74,6 +77,7 @@ function colecaoDivisoes(divisoes: Divisao[], oculta: string | null): FeatureCol
 }
 
 const VERDE = "#173D35";
+const SEM_PONTOS_TP: PontoTP[] = [];
 const DOURADO = "#D8C39A";
 const INICIAL = { status: "idle" } as TerritorioState;
 
@@ -170,6 +174,39 @@ export type LocalCongregacao = {
   caixa: number[] | null;
 };
 
+/**
+ * Coluna da direita: a partir do tablet rola sozinha e o mapa fica parado. A altura
+ * máxima é medida (o que há acima dela varia com a tela e o zoom), para o fim do
+ * conteúdo nunca ficar abaixo da borda da janela.
+ */
+function PainelLateral({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ajustar = () => {
+      if (!window.matchMedia("(min-width: 768px)").matches) {
+        el.style.maxHeight = "";
+        return;
+      }
+      const topo = Math.max(el.getBoundingClientRect().top, 16);
+      el.style.maxHeight = `${Math.max(window.innerHeight - topo - 16, 240)}px`;
+    };
+    ajustar();
+    window.addEventListener("resize", ajustar);
+    window.addEventListener("scroll", ajustar, { passive: true });
+    return () => {
+      window.removeEventListener("resize", ajustar);
+      window.removeEventListener("scroll", ajustar);
+    };
+  }, []);
+  return (
+    <div ref={ref} className="space-y-4 md:overflow-y-auto md:pb-1">
+      {children}
+    </div>
+  );
+}
+
 export function MapaTerritorios({
   territorios,
   config,
@@ -178,6 +215,9 @@ export function MapaTerritorios({
   casasPorTerritorio,
   podeNaoVisitar,
   podeEditar,
+  grupos = [],
+  grupoDosTerritorios = {},
+  pontosTp = SEM_PONTOS_TP,
 }: {
   territorios: Territorio[];
   config: ConfigMapa;
@@ -187,6 +227,11 @@ export function MapaTerritorios({
   podeNaoVisitar: boolean;
   /** false = só vê (dirigente de campo e superintendente de grupo; migração 034). */
   podeEditar: boolean;
+  /** Grupos de campo e o grupo de cada território (migração 051). */
+  grupos?: { id: number; nome: string }[];
+  grupoDosTerritorios?: Record<string, number>;
+  /** Pontos de testemunho público (azuis), com botão para esconder (migração 053). */
+  pontosTp?: PontoTP[];
 }) {
   const ordenados = useMemo(() => [...territorios].sort((a, b) => compararNumero(a.numero, b.numero)), [territorios]);
   const elemento = useRef<HTMLDivElement>(null);
@@ -196,6 +241,7 @@ export function MapaTerritorios({
   const [falhaMapa, setFalhaMapa] = useState(false);
   const [satelite, setSatelite] = useState(false);
   const [construcoes, setConstrucoes] = useState(true);
+  const [pontosVisiveis, setPontosVisiveis] = useState(true);
   const [soQuadras, setSoQuadras] = useState(true);
   const [nomes, setNomes] = useState(true);
 
@@ -514,6 +560,7 @@ export function MapaTerritorios({
           else setRascunho(f.geometry as Polygon);
         });
         desenho.current = d;
+        criarCamadaPontosTP(m);
         setPronto(true);
       });
     })().catch((e) => {
@@ -774,6 +821,14 @@ export function MapaTerritorios({
   }, [pronto, soQuadras, divisoes.length]);
 
   // Construções e lugares do mapa-base (prédios públicos, escolas…): esconder/exibir.
+  // Pontos de testemunho público (azuis); o botão esconde, se ficarem perto de alguma casa.
+  useEffect(() => {
+    const m = mapa.current;
+    if (!pronto || !m) return;
+    preencherPontosTP(m, pontosTp);
+    mostrarPontosTP(m, pontosVisiveis);
+  }, [pronto, pontosTp, pontosVisiveis]);
+
   useEffect(() => {
     if (pronto && mapa.current) mostrarConstrucoesDoMapa(mapa.current, construcoes);
   }, [pronto, construcoes]);
@@ -880,7 +935,7 @@ export function MapaTerritorios({
 
   return (
     <div className="grid gap-4 md:grid-cols-[1fr_18rem] lg:grid-cols-[1fr_22rem]">
-      <div className="relative h-[60vh] min-h-80 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 md:h-[calc(100dvh-12rem)] md:min-h-[28rem] lg:h-[calc(100dvh-8.5rem)]">
+      <div className="relative h-[60vh] min-h-80 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 md:h-[calc(100dvh-16rem)] md:min-h-[28rem] lg:h-[calc(100dvh-8.5rem)]">
         {/* h-full, não absolute: o CSS do MapLibre põe position: relative no container. */}
         <div ref={elemento} className="h-full w-full" />
         {!pronto && !falhaMapa && (
@@ -903,6 +958,17 @@ export function MapaTerritorios({
               >
                 <Layers className="size-4" />
                 {satelite ? "Mapa" : "Satélite"}
+              </button>
+            )}
+            {pontosTp.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setPontosVisiveis((v) => !v)}
+                aria-pressed={!pontosVisiveis}
+                className="flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow"
+              >
+                <MapPin className="size-4" style={{ color: COR_PONTO_TP }} />
+                {pontosVisiveis ? "Ocultar pontos de TP" : "Exibir pontos de TP"}
               </button>
             )}
             {divisoes.length > 0 && (
@@ -940,7 +1006,7 @@ export function MapaTerritorios({
       </div>
 
       {/* A partir do tablet, a lista rola sozinha e o mapa fica parado. */}
-      <div className="space-y-4 md:max-h-[calc(100dvh-12rem)] md:overflow-y-auto lg:max-h-[calc(100dvh-8.5rem)]">
+      <PainelLateral>
         {modo === "divisao" && atual && podeEditar ? (
           <FormDivisao
             territorio={atual}
@@ -1061,6 +1127,13 @@ export function MapaTerritorios({
                   </button>
                 </div>
                 {atual.observacoes && <p className="whitespace-pre-line text-sm text-slate-600">{atual.observacoes}</p>}
+                <GrupoDoTerritorio
+                  key={atual.id}
+                  territorioId={atual.id}
+                  grupoInicial={grupoDosTerritorios[atual.id] ?? null}
+                  grupos={grupos}
+                  podeEditar={podeEditar}
+                />
                 <div className={podeEditar ? "flex gap-2" : "hidden"}>
                   <button type="button" onClick={() => editar(atual)} className="btn-secondary flex-1">
                     <Pencil className="size-4" /> Editar
@@ -1197,7 +1270,7 @@ export function MapaTerritorios({
             </div>
           </form>
         )}
-      </div>
+      </PainelLateral>
     </div>
   );
 }

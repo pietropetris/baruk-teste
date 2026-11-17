@@ -4,7 +4,7 @@ import {
   CalendarRange,
   ClipboardPen,
   Map as IconeMapa,
-  MapPinCheck,
+  Megaphone,
   Server,
   ShieldCheck,
   Users,
@@ -17,6 +17,8 @@ import { abasLembretes } from "./lembretes/abas";
 import { abasDoSecretario } from "./secretario/abas";
 import { ABAS_ADMINISTRACAO } from "./administracao/abas";
 import { abasDesignacoes } from "./designacoes/abas";
+import { abasTerritorios, type AcessoTerritorios } from "./territorios/abas";
+import { ABAS_TP } from "./testemunho-publico/abas";
 
 /** O que o login atual pode ver (calculado no servidor, em layout.tsx). */
 export type MenuLateral = {
@@ -36,10 +38,8 @@ export type MenuLateral = {
   lembretes: { funcoes: boolean; manutencao: boolean } | null;
   /** Monta designações (aba Sorteio). */
   sorteioDesignacoes: boolean;
-  /** Territórios: comissão de serviço e servo de territórios (migração 028). */
-  territorios: boolean;
-  /** Dirigente com território designado ainda sem trabalho registrado (atalho para /campo-territorio). */
-  registrarTerritorio: boolean;
+  /** Área Territórios (abas Usar em campo, Análise e Editar); null = sem acesso. */
+  territorios: AcessoTerritorios | null;
 };
 
 export type Item = { rotulo: string; icone: LucideIcon } & ({ href: string } | { subitens: Aba[] });
@@ -56,8 +56,11 @@ export function itensDoMenu(m: MenuLateral): Item[] {
     });
   }
   if (m.temCadastro) itens.push({ rotulo: "Designações", icone: CalendarRange, subitens: abasDesignacoes(m.sorteioDesignacoes) });
-  if (m.territorios) itens.push({ rotulo: "Territórios", icone: IconeMapa, href: "/territorios" });
-  if (m.registrarTerritorio) itens.push({ rotulo: "Registrar território", icone: MapPinCheck, href: "/campo-territorio" });
+  if (m.territorios) {
+    const abas = abasTerritorios(m.territorios);
+    if (abas.length) itens.push({ rotulo: "Territórios", icone: IconeMapa, subitens: abas });
+  }
+  if (m.temCadastro) itens.push({ rotulo: "Testemunho público", icone: Megaphone, subitens: ABAS_TP });
   if (m.superintendente) itens.push({ rotulo: "Meu Grupo", icone: UsersRound, href: "/grupo" });
   if (m.secretario) itens.push({ rotulo: "Visão Congregacional", icone: Users, subitens: abasDoSecretario() });
   if (m.lembretes) itens.push({ rotulo: "Lembretes", icone: Bell, subitens: abasLembretes(m.lembretes.funcoes, m.lembretes.manutencao) });

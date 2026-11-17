@@ -17,11 +17,10 @@ const SECUNDARIAS: Aba[] = [
 ];
 
 /**
- * A aba Sorteio está escondida por ora (a página e o código continuam em
- * /designacoes/sorteio). Mude para true para mostrá-la de novo a quem monta as
- * designações.
+ * Mostra a aba Sorteio (/designacoes/sorteio) a quem monta as designações.
+ * Mude para false para escondê-la (a página e o código continuam).
  */
-const MOSTRAR_SORTEIO = false;
+const MOSTRAR_SORTEIO = true;
 
 /** Só para quem monta as designações. */
 const SORTEIO: Aba = { href: "/designacoes/sorteio", rotulo: "Sorteio", icone: Dices };

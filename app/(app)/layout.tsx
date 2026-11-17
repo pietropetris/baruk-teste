@@ -8,6 +8,7 @@ import { assistenteDisponivel } from "@/lib/ia/comandos";
 import { getAreasDesignacoes } from "@/lib/designacoes/dados";
 import { Assistente } from "./_assistente/assistente";
 import { getAreaLembretes } from "@/lib/notificacoes/servos";
+import { getAcessoTerritorios } from "@/lib/territorios/acesso";
 import { BarraLateral } from "./barra-lateral";
 import { MenuCelular } from "./menu-celular";
 import type { MenuLateral } from "./menu-itens";
@@ -79,8 +80,7 @@ const carregarMenu = cache(async (): Promise<MenuLateral> => {
     registros: acessos.registros,
     lembretes: await getAreaLembretes(),
     sorteioDesignacoes: (await getAreasDesignacoes()).size > 0,
-    territorios: acessos.territorios,
-    registrarTerritorio: pessoa ? await temTerritorioParaRegistrar() : false,
+    territorios: pessoa ? await getAcessoTerritorios() : null,
   };
 });
 
@@ -101,17 +101,3 @@ async function MenuUsuario() {
   return <MenuCelular menu={await carregarMenu()} />;
 }
 
-/** O login dirige uma saída com território designado e ainda sem trabalho concluído registrado. */
-async function temTerritorioParaRegistrar() {
-  const { supabase } = await getPessoa();
-  const [dirigente, capitao] = await Promise.all([
-    supabase.rpc("meu_territorio_campo"),
-    supabase.rpc("meus_compartilhamentos"),
-  ]);
-  const comoDirigente =
-    !dirigente.error &&
-    ((dirigente.data ?? []) as { trabalho: { concluida?: boolean } | null; sem_campo?: boolean }[]).some(
-      (d) => !d.trabalho?.concluida && !d.sem_campo,
-    );
-  return comoDirigente || (!capitao.error && (capitao.data ?? []).length > 0);
-}

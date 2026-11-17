@@ -90,7 +90,7 @@ export function ReuniaoFim({
         {salvas.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-slate-500">Ainda não há designações para esta semana.</p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-slate-100 pb-2">
             <Item rotulo="Presidente" nome={nomeDe(pessoas, s.presidente)} />
             <Item
               rotulo="Discurso público · 30 min"
@@ -252,8 +252,15 @@ function Item({
   prefixo?: string;
   neutro?: boolean;
 }) {
+  // Destaque da linha: hover no computador; no celular, ao tocar (toque de novo tira).
+  const [marcada, setMarcada] = useState(false);
   return (
-    <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-2.5 sm:px-5">
+    <li
+      onClick={() => setMarcada((m) => !m)}
+      className={`flex cursor-pointer flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-3 transition-colors hover:bg-primaria-50 sm:px-5 ${
+        marcada ? "bg-primaria-100/70" : ""
+      }`}
+    >
       <span className="text-sm text-slate-700">
         {rotulo}
         {detalhe && <span className="block text-slate-500">{detalhe}</span>}
