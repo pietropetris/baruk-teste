@@ -1,0 +1,81 @@
+# Instalação do Baruk
+
+Pacote de instalação com poucos cliques: o botão do README copia o repositório
+para a conta do GitHub de quem instala, cria o projeto na Vercel, o banco no
+Supabase e aplica as migrações. Cada instalação é independente (ver
+[decisoes.md](decisoes.md)).
+
+## Passo a passo
+
+1. **Botão "Instalar com a Vercel"** (README). Entre com o GitHub.
+2. Na tela da Vercel, **deixe marcada a opção de criar o repositório privado**
+   ("Create private Git Repository"). O repositório copiado é de quem instala;
+   privado evita expor o código e, mais tarde, os backups. A documentação do botão não traz parâmetro para forçar isso, então a escolha é
+   feita na tela da Vercel (opção vista no fluxo de importação; **não confirmada
+   na documentação**, confira no primeiro teste).
+3. **Supabase**: a integração da Vercel pede para criar o projeto (pode entrar
+   com o GitHub; a conta é criada ali). Ela preenche sozinha as variáveis do
+   banco na Vercel.
+4. **`INSTALACAO_SEGREDO`**: o botão pede esta variável. Invente uma senha
+   longa e guarde. Ela só serve para abrir a página `/instalar`.
+5. Aguarde o deploy. No build, `scripts/migrar.mjs` aplica todas as migrações
+   (`supabase/migrations/`) no banco novo.
+6. Abra `https://SEU-APP.vercel.app/instalar`: informe a senha de instalação, o
+   seu e-mail e uma senha. Isso cria o **administrador da instalação** e entra
+   em `/instalacao`, onde se cria a congregação e se define o coordenador
+   (ver CLAUDE.md → Administração). Depois disso `/instalar` deixa de existir
+   (404).
+
+## O que cada peça faz
+
+| Peça | Função |
+|---|---|
+| `scripts/migrar.mjs` | Roda no `prebuild`. Aplica migrações pendentes pela conexão direta ao Postgres e registra em `supabase_migrations.schema_migrations`, a mesma tabela da Supabase CLI (as duas formas convivem). Sem string de conexão no ambiente, não faz nada. Falha derruba o build. |
+| `/instalar` (`app/instalar/`) | Cria o primeiro administrador. Exige `INSTALACAO_SEGREDO`, só funciona enquanto `administradores` está vazia e não é Server Action pública (a checagem fica em `lib/instalacao.ts`). |
+| `.env.example` | Lista todas as variáveis. Só `INSTALACAO_SEGREDO` é pedida no botão. |
+
+### Variáveis que a integração Vercel + Supabase cria
+
+O código aceita os nomes dela, além dos nomes do Baruk:
+
+- `NEXT_PUBLIC_SUPABASE_URL` (igual).
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` → usada como `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (`next.config.ts`).
+- `SUPABASE_SERVICE_ROLE_KEY` → usada como `SUPABASE_SECRET_KEY` (`lib/supabase/admin.ts`).
+- `POSTGRES_URL_NON_POOLING` → conexão do `migrar.mjs`.
+
+## A confirmar no primeiro teste real
+
+Escrito a partir da documentação da Vercel, **ainda não testado de ponta a ponta**:
+
+- **Parâmetro `stores` do botão** com `integrationSlug`/`productSlug` = `supabase`.
+  Os valores exatos não constam na documentação consultada. Se a Vercel
+  recusar, remova `&stores=...` do link: a instalação segue igual, e o
+  Supabase é ligado depois em Storage → Supabase da Vercel (ou preencha as
+  variáveis de `.env.example` à mão).
+- **Migrações num banco vazio**: `000_base.sql` e as demais nunca rodaram pelo
+  `migrar.mjs` num banco novo (extensões `postgis` e `pg_cron`, por exemplo).
+  Teste primeiro num projeto Supabase descartável.
+- **Conexão**: `POSTGRES_URL_NON_POOLING` deve ser a direta (porta 5432). O
+  pooler em modo transação não aceita a trava do script.
+- **Repositório privado**: confirmar que a opção aparece e que o deploy
+  automático segue funcionando.
+
+## Depois de instalar
+
+- **Atualizar**: no GitHub do fork, "Sync fork". O push na `main` gera um
+  deploy novo, que aplica as migrações novas sozinho.
+- **Configuração do Auth do Supabase** (manual): Site URL e Redirect URLs com o
+  endereço do app (Authentication → URL Configuration); SMTP próprio para os
+  convites em volume.
+- Opcionais (IA, e-mail, notificações, mapa): ver `.env.example`.
+- **Limites dos planos gratuitos**: o Supabase pausa o projeto após cerca de
+  uma semana sem atividade, e o plano Hobby da Vercel é de uso não comercial.
+  O Baruk não gera receita, mas leia os termos de cada plano.
+- Backup automático e manter o projeto ativo: ainda não incluídos no pacote
+  (ver [roadmap.md](roadmap.md)). Modelo de backup em `docs/backup/`.
+
+## Mais tarde: site próprio com a página de instalação
+
+O botão é só um link para o repositório; o mesmo link serve em qualquer site.
+Se o repositório mudar de dono ou de nome, atualize `repository-url` (e
+`envLink`) no link.

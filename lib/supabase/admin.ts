@@ -7,7 +7,8 @@ import { createClient } from "@supabase/supabase-js";
 // Use apenas depois de conferir, com o cliente normal, que o usuário tem permissão.
 export function createAdminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const chave = process.env.SUPABASE_SECRET_KEY;
+  // SUPABASE_SERVICE_ROLE_KEY é o nome que a integração Vercel + Supabase cria.
+  const chave = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !chave) {
     throw new Error("SUPABASE_SECRET_KEY não configurada no ambiente do servidor.");
   }

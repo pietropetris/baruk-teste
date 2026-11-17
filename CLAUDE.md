@@ -132,6 +132,9 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
     `_visao/captura-voz.tsx` é a captura de voz comum aos microfones.
   - `_assistente/` — assistente de voz (microfone flutuante, no layout).
 - `app/login`, `app/auth/confirmar` (link de convite), `app/definir-senha`.
+- `app/instalar/` — primeiro acesso de uma instalação nova (cria o administrador;
+  exige `INSTALACAO_SEGREDO`; some quando já há administrador). `scripts/migrar.mjs`
+  aplica as migrações no `prebuild` quando há string de conexão no ambiente.
 - `app/privacidade` ("Como o Baruk usa seus dados") e `app/termos` (versão
   preliminar): páginas públicas, sem login (`ROTAS_PUBLICAS` em
   `lib/supabase/proxy.ts`), com link no login. **Ao mudar o que o app guarda,
@@ -171,6 +174,7 @@ Leia o arquivo do módulo **antes** de mexer nele (e atualize-o junto com o cód
 - [docs/voz.md](docs/voz.md) — relatório por voz e assistente de voz (IA).
 - [docs/diario-offline.md](docs/diario-offline.md) — Registrar horas (diário no aparelho) e modo offline.
 - [docs/2fa.md](docs/2fa.md) — segundo fator dos anciãos (TOTP): exigência por congregação, códigos de recuperação, redefinição.
+- [docs/instalacao.md](docs/instalacao.md) — pacote de instalação (botão da Vercel, migrações no build, `/instalar`).
 - [docs/territorios.md](docs/territorios.md) — Territórios (etapa 1 feita): PostGIS, VIDA, acesso pela saída de campo, IA dos cartões.
 
 ## Regras de domínio

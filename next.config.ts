@@ -3,6 +3,12 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  // A integração Vercel + Supabase cria NEXT_PUBLIC_SUPABASE_ANON_KEY (nome
+  // antigo da chave pública); aceita os dois nomes.
+  env: {
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "",
+  },
   // Permite abrir o servidor de desenvolvimento pelo IP da rede local
   // (ex.: testar no celular em http://192.168.1.6:3000). Só vale no `next dev`.
   allowedDevOrigins: ["192.168.*.*"],
