@@ -16,6 +16,9 @@ Carrinhos, displays e mesas de publicações (migração 053). Regras gerais no 
   - **uma data** (avulso, fora de saída de campo);
   - **dentro de uma saída de campo** (`saida_id` + `semana`; vários horários na mesma saída, cada um com a sua dupla);
   - **fixo** toda semana (ex.: irmãos A e B, carrinho 1, ponto 3, toda segunda das 18h às 19h), com vigência (`vigencia_desde`/`vigencia_ate`).
+- **Novo horário** (aba Horários): escolha **Uma data** (dá para adicionar outras datas avulsas de uma vez; cada uma vira um horário igual),
+  **Fixo toda semana** (recorrente, com vigência) ou **Em saída de campo** (só as saídas que valem na semana; ver `docs/designacoes.md`).
+  A aba Horários fixos continua listando e alterando os fixos.
 - **Quem designa**: quem designa territórios (`pode_designar_territorio`: editores da área Campo e quem cuida dos territórios).
   Todos da congregação veem os horários.
 - **Telas** (`/testemunho-publico`, menu "Testemunho público", abas): Horários (semana), Horários fixos, Equipamentos e Pontos.

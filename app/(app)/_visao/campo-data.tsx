@@ -73,6 +73,7 @@ export function CampoData({
   permitirFuturo = false,
   porExtenso = false,
   semDica = false,
+  aoMudar,
 }: {
   id: string;
   name: string;
@@ -84,6 +85,8 @@ export function CampoData({
   porExtenso?: boolean;
   /** Sem o "(dd/mm/aaaa)" cinza ao lado do rótulo (o campo já mostra o formato). */
   semDica?: boolean;
+  /** Avisa a data (ISO) quando fica completa e válida; nulo enquanto incompleta. */
+  aoMudar?: (iso: string | null) => void;
 }) {
   const [texto, setTexto] = useState(isoParaTexto(valorInicial));
   const [digitando, setDigitando] = useState(false);
@@ -92,6 +95,13 @@ export function CampoData({
   const idDica = useId();
 
   const iso = textoParaIso(texto);
+  const aoMudarRef = useRef(aoMudar);
+  useEffect(() => {
+    aoMudarRef.current = aoMudar;
+  });
+  useEffect(() => {
+    aoMudarRef.current?.(iso);
+  }, [iso]);
   const hoje = hojeIso();
   const invalida = texto !== "" && (iso === null || (!permitirFuturo && iso > hoje));
   const mostrarExtenso = porExtenso && !digitando && iso !== null && !invalida;

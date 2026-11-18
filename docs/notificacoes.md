@@ -42,6 +42,9 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
     início e, se ainda não houver registro, no dia seguinte às 9h) para registrar o
     território trabalhado em `/campo-territorio`. Reuniões, limpeza,
     indicadores e som ficam de fora: o dia fixo das reuniões não está cadastrado.
+  - **Visita do superintendente** (tipo `visita_campo`, migração 054): no dia em que começa a semana da visita (e enquanto não houver
+    saída avulsa), o superintendente de serviço e os editores de designações recebem o aviso para montar a programação de campo da
+    semana (as saídas normais ficam anuladas). Usa a mesma opção e o mesmo horário do aviso dos editores.
   - **Editores de Designações** (tipo `designacoes_editor`): de quinta-feira em
     diante, se a semana seguinte não tem nenhuma parte com designado (e não é
     assembleia, congresso ou reunião especial). Interruptor e hora só aparecem

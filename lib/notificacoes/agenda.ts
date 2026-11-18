@@ -1,5 +1,6 @@
 import "server-only";
 import { COLUNAS_EVENTO, horaCurta, MAX_DIAS_ANTES_EVENTO, nomeDoEvento, quandoDoEvento, type Evento } from "@/lib/eventos";
+import { saidaValeNaSemana } from "@/lib/designacoes/campo";
 import { grupoDaSemana, type GrupoLimpeza } from "@/lib/designacoes/limpeza";
 import { diaDaSemana, rotuloSemana, somarDias, segundaDe } from "@/lib/designacoes/semana";
 import { ROTULO_PARTE, type TipoParte } from "@/lib/designacoes/tipos";
@@ -18,7 +19,7 @@ import type { Aviso } from "./envio";
 // primeira execução depois disso, enquanto ainda valer. notificacoes_enviadas
 // impede repetição (tipos "evento" e "designacoes").
 
-type Pessoa = { id: string; congregacao_id: number; usuario_id: string | null };
+type Pessoa = { id: string; congregacao_id: number; usuario_id: string | null; funcoes: string[] };
 
 type Preferencia = {
   pessoa_id: string;
@@ -87,7 +88,7 @@ export async function enviarAgenda(instante: Date, origem: string): Promise<Resu
   const [pessoasRes, inscricoesRes, preferenciasRes, enviadasRes, eventosRes] = await Promise.all([
     admin
       .from("pessoas")
-      .select("id, congregacao_id, usuario_id")
+      .select("id, congregacao_id, usuario_id, funcoes")
       .eq("ativo", true)
       .not("usuario_id", "is", null)
       .overrideTypes<Pessoa[], { merge: false }>(),
@@ -101,7 +102,7 @@ export async function enviarAgenda(instante: Date, origem: string): Promise<Resu
     admin
       .from("notificacoes_enviadas")
       .select("pessoa_id, tipo, referencia, canal")
-      .in("tipo", ["evento", "designacoes", "designacoes_vespera", "designacoes_editor", "territorio_registro", "territorio_capitao"])
+      .in("tipo", ["evento", "designacoes", "designacoes_vespera", "designacoes_editor", "visita_campo", "territorio_registro", "territorio_capitao"])
       .gte("enviada_em", new Date(instante.getTime() - 45 * 86_400_000).toISOString()),
     admin
       .from("eventos_congregacao")
@@ -333,6 +334,33 @@ export async function enviarAgenda(instante: Date, origem: string): Promise<Resu
       }
     }
 
+    // SS e editores: semana da visita do superintendente sem a programação de campo ------
+    // As saídas normais ficam anuladas na semana; vale a programação específica (saídas avulsas).
+    // O aviso sai no dia em que a semana começa (e segue até a programação existir).
+    const visitas = dados.eventos.filter((e) => e.semana === semanas[0] && e.evento === "visita_superintendente");
+    if (visitas.length > 0) {
+      const editoresDe = new Set((editoresRes.data ?? []).map((e) => `${e.congregacao_id}|${e.pessoa_id}`));
+      for (const v of visitas) {
+        const comProgramacao = dados.saidas.some(
+          (x) => x.congregacao_id === v.congregacao_id && x.data && saidaValeNaSemana(x, semanas[0], v),
+        );
+        if (comProgramacao) continue;
+        for (const p of pessoas) {
+          if (p.congregacao_id !== v.congregacao_id) continue;
+          if (!p.funcoes?.includes("superintendente_servico") && !editoresDe.has(`${p.congregacao_id}|${p.id}`)) continue;
+          const pref = prefDe(p.id);
+          if (!pref.editor_ativo || hora < pref.hora_editor || !recebe(p)) continue;
+          const aviso: Aviso = {
+            titulo: "Programação de campo da visita",
+            texto: `A semana de ${rotuloSemana(semanas[0])} é a da visita do superintendente. Monte a programação de campo: as saídas normais da semana estão anuladas.`,
+            caminho: `/designacoes/campo?semana=${semanas[0]}`,
+            marca: "baruk-visita-campo",
+          };
+          await entrega.avisar(p, "visita_campo", semanas[0], aviso);
+        }
+      }
+    }
+
     // Fotos de semanas antigas não servem mais.
     await admin.from("designacoes_avisadas").delete().lt("semana", somarDias(semanas[0], -28));
   } finally {
@@ -356,6 +384,8 @@ type DadosDesignacoes = {
     /** Saídas de grupos que se reúnem juntos (migração 051). */
     encontro_id: string | null;
     encontro_dirigente_fixo_id: string | null;
+    /** Saída avulsa (migração 054). */
+    data: string | null;
   }[];
   dirigentes: { saida_id: number; semana: string; dirigente_id: string | null }[];
   /** Dirigente da semana de cada saída que reúne vários grupos. */
@@ -364,7 +394,7 @@ type DadosDesignacoes = {
   membros: { pessoa_id: string; grupo_id: number }[];
   inicios: Map<number, string>;
   excecoes: { congregacao_id: number; semana: string; grupo_id: number }[];
-  eventos: { congregacao_id: number; semana: string; evento: string }[];
+  eventos: { congregacao_id: number; semana: string; evento: string; assembleia_data: string | null }[];
   /** Território designado a cada saída/semana, com o rótulo pronto ("Território 12 · Quadra 3"). */
   territorios: Map<string, string>;
   /** Saídas/semanas que já têm trabalho registrado. */
@@ -374,14 +404,14 @@ type DadosDesignacoes = {
 async function carregarDesignacoes(admin: Admin, semanas: string[]): Promise<DadosDesignacoes> {
   const [partes, saidas, dirigentes, encontros, grupos, membros, config, excecoes, eventos, desigTerr, terrs, divs, trabs, semCampo] = await Promise.all([
     admin.from("partes_reuniao").select("congregacao_id, semana, reuniao, tipo, designado_id, ajudante_id").in("semana", semanas),
-    admin.from("saidas_campo").select("id, congregacao_id, dia_semana, horario, dirigente_fixo_id, encontro_id, encontro_dirigente_fixo_id"),
+    admin.from("saidas_campo").select("id, congregacao_id, dia_semana, horario, dirigente_fixo_id, encontro_id, encontro_dirigente_fixo_id, data"),
     admin.from("designacoes_campo").select("saida_id, semana, dirigente_id").in("semana", semanas),
     admin.from("encontros_dirigentes").select("encontro_id, semana, dirigente_id").in("semana", semanas),
     admin.from("grupos_limpeza").select("id, congregacao_id, nome, ordem"),
     admin.from("grupos_limpeza_membros").select("pessoa_id, grupo_id"),
     admin.from("limpeza_config").select("congregacao_id, semana_inicio"),
     admin.from("limpeza_semanas").select("congregacao_id, semana, grupo_id").in("semana", semanas),
-    admin.from("semanas_reuniao").select("congregacao_id, semana, evento").in("semana", semanas),
+    admin.from("semanas_reuniao").select("congregacao_id, semana, evento, assembleia_data").in("semana", semanas),
     admin.from("territorio_designacoes").select("saida_id, semana, territorio_id, divisao_id").in("semana", semanas),
     admin.from("territorios").select("id, numero"),
     admin.from("territorio_divisoes").select("id, nome"),
@@ -419,6 +449,9 @@ const REUNIAO: Record<string, string> = { meio_semana: "meio de semana", fim_sem
 function saidasDirigidas(d: DadosDesignacoes, p: Pessoa, semana: string) {
   return d.saidas.filter((s) => {
     if (s.congregacao_id !== p.congregacao_id) return false;
+    // Saída anulada na semana (visita, congresso, assembleia) ou avulsa de outra semana: sem aviso.
+    const evento = d.eventos.find((e) => e.congregacao_id === s.congregacao_id && e.semana === semana);
+    if (!saidaValeNaSemana(s, semana, evento ?? null)) return false;
     const especifica = d.dirigentes.find((x) => x.saida_id === s.id && x.semana === semana);
     // Como o banco (dirigente_efetivo): o da saída (ou da semana) e, sem ele, o dirigente da saída que reúne os grupos.
     const proprio = especifica ? especifica.dirigente_id : s.dirigente_fixo_id;

@@ -79,7 +79,7 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   trimestre): último aviso, "Me lembre de novo" e "Já fiz". O envio grava
   (chave secreta); a pessoa responde por `responder_lembrete`.
 - Designações (migração 025; ver `docs/designacoes.md`): `editores_designacoes`
-  (até 3 por congregação), `semanas_reuniao` (evento da semana),
+  (até 3 por congregação), `semanas_reuniao` (evento da semana; `assembleia_data` = dia da assembleia, 054),
   `partes_reuniao` (partes do meio e do fim de semana e o apoio: indicadores,
   som, microfone), `saidas_campo` + `designacoes_campo`, `grupos_limpeza` +
   `grupos_limpeza_membros` (pessoa em um grupo só) + `limpeza_config` (início

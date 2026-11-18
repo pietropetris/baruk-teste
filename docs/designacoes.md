@@ -35,6 +35,17 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
 - **Campo**: saídas fixas (dia, horário, urbano/rural/alternado a partir de
   uma semana de referência, dirigente fixo opcional) e dirigente por semana
   (irmão batizado).
+- **Saídas avulsas e anulação por evento** (migração 054): além das saídas fixas, "Gerenciar saídas" cria saídas **avulsas**
+  (uma data, com motivo opcional: feriado, visita do superintendente…); `saidas_campo.data` (o dia da semana vem da data; não
+  alterna). Uma avulsa só existe na semana da data. A regra de quais saídas valem numa semana é única: `saidaValeNaSemana`
+  (`lib/designacoes/campo.ts`) e `saida_vale_na_semana` (banco, usada por `sou_dirigente`, `designar_territorios_semana` e
+  `saida_em_curso`):
+  - **visita do superintendente**: as saídas normais da semana ficam anuladas; vale a programação específica (as avulsas);
+  - **congresso**: todas as saídas de sexta, sábado e domingo da semana ficam anuladas;
+  - **assembleia**: ficam anuladas as saídas do dia da assembleia (`semanas_reuniao.assembleia_data`, escolhido em "Esta semana",
+    `definir_assembleia_data`).
+  Em Campo, as anuladas aparecem riscadas com o motivo; o sorteio, o aviso de designações, o Testemunho público (saída da semana)
+  e o território da saída ignoram as anuladas.
 - **Dirigente de campo** (migração 034): o dirigente da saída (semana e fixo) precisa
   ser "dirigente de campo" (`pessoa_apta` regra `dirigente_campo`): irmão batizado,
   ligado na ficha (padrão: todos, menos idoso/limitado, repreendido e não habilitado).

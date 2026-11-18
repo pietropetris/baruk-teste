@@ -150,7 +150,7 @@ export const LEMBRETES: DefinicaoLembrete[] = [
   },
   {
     tipo: "arquivo",
-    rotulo: "Arquivo da congregação",
+    rotulo: "Conferência do arquivo da congregação",
     frequencia: "Anual",
     descricao: "Todo janeiro: conferir o arquivo da congregação. Padrão: dia 5.",
     padrao: { dia: 5, hora: 18 },
@@ -438,7 +438,7 @@ export function textoLembrete(ciclo: Pick<Ciclo, "tipo" | "referencia">, repetic
   }
   if (ciclo.tipo === "arquivo") {
     return {
-      titulo: "Arquivo da congregação",
+      titulo: "Conferência do arquivo da congregação",
       texto: repeticao
         ? "A conferência do arquivo da congregação ainda não foi marcada como feita."
         : "Lembrete anual de janeiro: confira o arquivo da congregação.",

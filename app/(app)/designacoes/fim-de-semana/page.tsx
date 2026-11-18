@@ -83,6 +83,7 @@ async function Semana({ semana, varias, base }: { semana: string; varias: boolea
           podeEditar={podeEditar || base.areas.has("meio_semana")}
           horarioMeio={dados.horarioMeio}
           horarioFim={dados.horarioFim}
+          assembleiaData={dados.assembleiaData}
           editaMeio={base.areas.has("meio_semana")}
           editaFim={podeEditar}
           parte="aviso"
@@ -111,6 +112,7 @@ async function Semana({ semana, varias, base }: { semana: string; varias: boolea
             podeEditar={podeEditar || base.areas.has("meio_semana")}
             horarioMeio={dados.horarioMeio}
             horarioFim={dados.horarioFim}
+          assembleiaData={dados.assembleiaData}
             editaMeio={base.areas.has("meio_semana")}
             editaFim={podeEditar}
             parte="edicao"

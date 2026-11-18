@@ -265,17 +265,34 @@ export function Sorteio({
 
   const semMontar = escolhidas.has("meio_semana") && base?.montadas.some((m) => !m);
 
+  // Editar e aprovar: aparecem no topo da prévia e de novo ao final dela.
+  const botoesPrevia = (
+    <div className="flex flex-wrap gap-2">
+      <button type="button" onClick={() => setEditando((e) => !e)} disabled={trabalhando} className="btn-secondary py-1.5 text-sm">
+        <Pencil className="size-4" />
+        {editando ? "Concluir edição" : "Editar"}
+      </button>
+      <button
+        type="button"
+        onClick={() => setConfirmando(true)}
+        disabled={trabalhando || semanasComReuniao.length === 0}
+        className="btn-primary py-1.5 text-sm"
+      >
+        {trabalhando ? <LoaderCircle className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}
+        {trabalhando ? "Aplicando…" : `Aprovar ${semanasComReuniao.length} ${semanasComReuniao.length === 1 ? "semana" : "semanas"}`}
+      </button>
+    </div>
+  );
+
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Sorteio das designações</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Escolha as semanas e o que sortear. Você vê uma prévia antes: nada é aplicado até aprovar.
-          </p>
-        </div>
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Sorteio das designações</h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Escolha as semanas e o que sortear. Você vê uma prévia antes: nada é aplicado até aprovar.
+        </p>
         {voz.suporte && !voz.ouvindo && (
-          <button type="button" onClick={voz.falar} className="btn-secondary shrink-0">
+          <button type="button" onClick={voz.falar} className="btn-secondary mt-3">
             <Mic className="size-4" />
             Falar o que sortear
           </button>
@@ -360,21 +377,7 @@ export function Sorteio({
         <section className="space-y-3" aria-label="Prévia do sorteio">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-semibold">Prévia (nada foi aplicado)</h2>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => setEditando((e) => !e)} disabled={trabalhando} className="btn-secondary py-1.5 text-sm">
-                <Pencil className="size-4" />
-                {editando ? "Concluir edição" : "Editar"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmando(true)}
-                disabled={trabalhando || semanasComReuniao.length === 0}
-                className="btn-primary py-1.5 text-sm"
-              >
-                {trabalhando ? <LoaderCircle className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}
-                {trabalhando ? "Aplicando…" : `Aprovar ${semanasComReuniao.length} ${semanasComReuniao.length === 1 ? "semana" : "semanas"}`}
-              </button>
-            </div>
+            {botoesPrevia}
           </div>
 
           {semMontar && (
@@ -396,6 +399,7 @@ export function Sorteio({
             aoTrocar={trocar}
           />
           <p className="text-xs text-slate-500">Em verde: o que o sorteio mudou. O discurso público não é sorteado.</p>
+          <div className="flex justify-end">{botoesPrevia}</div>
         </section>
       )}
 

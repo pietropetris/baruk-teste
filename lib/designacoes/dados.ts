@@ -33,18 +33,20 @@ export type Semana = {
   horarioMeio: string | null;
   /** O mesmo para a reunião do fim de semana. */
   horarioFim: string | null;
+  /** Dia da assembleia (migração 054); as saídas de campo desse dia ficam anuladas. */
+  assembleiaData: string | null;
   partes: Parte[];
 };
 
 /** Evento e partes (reuniões e apoio) de uma semana. */
 export const getSemana = cache(async (semana: string): Promise<Semana> => {
   const base = await getBaseDesignacoes();
-  if (!base) return { evento: "normal", superintendente: null, horarioMeio: null, horarioFim: null, partes: [] };
+  if (!base) return { evento: "normal", superintendente: null, horarioMeio: null, horarioFim: null, assembleiaData: null, partes: [] };
   const { supabase, congregacaoId } = base;
   const [semanaRes, partesRes] = await Promise.all([
     supabase
       .from("semanas_reuniao")
-      .select("evento, superintendente_nome, horario_meio, horario_fim")
+      .select("evento, superintendente_nome, horario_meio, horario_fim, assembleia_data")
       .eq("congregacao_id", congregacaoId)
       .eq("semana", semana)
       .maybeSingle<{
@@ -52,6 +54,7 @@ export const getSemana = cache(async (semana: string): Promise<Semana> => {
         superintendente_nome: string | null;
         horario_meio: string | null;
         horario_fim: string | null;
+        assembleia_data: string | null;
       }>(),
     supabase
       .from("partes_reuniao")
@@ -68,6 +71,7 @@ export const getSemana = cache(async (semana: string): Promise<Semana> => {
     superintendente: semanaRes.data?.superintendente_nome ?? null,
     horarioMeio: semanaRes.data?.horario_meio?.slice(0, 5) ?? null,
     horarioFim: semanaRes.data?.horario_fim?.slice(0, 5) ?? null,
+    assembleiaData: semanaRes.data?.assembleia_data ?? null,
     partes: partesRes.data ?? [],
   };
 });

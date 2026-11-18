@@ -140,7 +140,7 @@ export function HorariosDaSemana({ turnos, dias, ...c }: Comum & { turnos: Turno
       {editando !== null && (
         <FormTurno
           key={editando === "novo" ? "novo" : editando.id}
-          modos={["avulso", "saida"]}
+          modos={["avulso", "fixo", "saida"]}
           turno={editando === "novo" ? undefined : editando}
           aoFechar={() => setEditando(null)}
           {...c}

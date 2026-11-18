@@ -90,6 +90,21 @@ export async function definirEvento(semana: unknown, evento: unknown, superinten
   return resultado(error, "Não foi possível salvar a semana.", "Semana salva.");
 }
 
+/** Dia da assembleia (dentro da semana do evento); vazio limpa. As saídas desse dia ficam anuladas. */
+export async function definirDataAssembleia(semana: unknown, data: unknown): Promise<Resultado> {
+  if (!semanaValida(semana)) return falha("Semana inválida.");
+  const texto = typeof data === "string" ? data.trim() : "";
+  if (texto !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(texto)) return falha("Data inválida.");
+  const ctx = await contexto();
+  if (!ctx) return falha("Seu cadastro não está ativo.");
+  const { error } = await ctx.supabase.rpc("definir_assembleia_data", {
+    congregacao: ctx.congregacao,
+    semana_reuniao: semana,
+    data_nova: texto === "" ? null : texto,
+  });
+  return resultado(error, "Não foi possível salvar a data da assembleia.", "Data da assembleia salva.");
+}
+
 /** Horário personalizado de uma reunião na semana especial (vazio limpa). */
 export async function definirHorarioSemana(semana: unknown, reuniao: unknown, horario: unknown): Promise<Resultado> {
   if (!semanaValida(semana)) return falha("Semana inválida.");
@@ -140,12 +155,25 @@ export type SaidaEnviada = {
   alternancia_local: "urbano" | "rural" | null;
   /** Dirigente fixo (da saída, se ela reúne vários grupos). */
   dirigente_fixo_id: string | null;
+  /** Saída avulsa: a data (AAAA-MM-DD); o dia da semana vem dela. Nulo = saída fixa, toda semana. */
+  data?: string | null;
+  /** Motivo da saída avulsa (feriado, visita do superintendente…). */
+  descricao?: string | null;
   /** Grupos de campo da saída; vazio = a congregação toda. Vários = um encontro, uma linha por grupo. */
   grupos?: number[];
 };
 
 export async function salvarSaida(dados: SaidaEnviada): Promise<Resultado> {
-  const dia = Number(dados?.dia_semana);
+  const dataAvulsa = typeof dados?.data === "string" && dados.data !== "" ? dados.data : null;
+  if (dataAvulsa !== null) {
+    const d = new Date(`${dataAvulsa}T12:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dataAvulsa) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== dataAvulsa) {
+      return falha("Informe a data da saída avulsa (dd/mm/aaaa).");
+    }
+  }
+  const descricao = dataAvulsa ? (typeof dados?.descricao === "string" ? dados.descricao.trim().slice(0, 80) : "") || null : null;
+  if (dataAvulsa && dados.local === "alternado") return falha("Uma saída avulsa precisa ser urbana ou rural.");
+  const dia = dataAvulsa ? ((new Date(`${dataAvulsa}T12:00:00Z`).getUTCDay() + 6) % 7) + 1 : Number(dados?.dia_semana);
   if (!Number.isInteger(dia) || dia < 1 || dia > 7) return falha("Escolha o dia.");
   if (typeof dados.horario !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(dados.horario)) {
     return falha("Informe o horário (ex.: 08:30).");
@@ -203,6 +231,8 @@ export async function salvarSaida(dados: SaidaEnviada): Promise<Resultado> {
   const linhaDe = (grupo: number | null) => ({
     congregacao_id: ctx.congregacao,
     dia_semana: dia,
+    data: dataAvulsa,
+    descricao,
     horario: dados.horario,
     duracao_minutos: duracao,
     local: dados.local,

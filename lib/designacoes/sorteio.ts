@@ -253,6 +253,8 @@ export function sortear({
       const naSemana = new Set<string>();
       for (const saida of saidas) {
         if (saida.dirigente_fixo_id) continue;
+        // Saída anulada na semana (visita, congresso, assembleia) ou avulsa de outra semana: fora do sorteio.
+        if (!(saida.id in s.campo)) continue;
         if (!opcoes.manter) s.campo[saida.id] = null;
         if (!s.campo[saida.id]) {
           s.campo[saida.id] = escolher("dirigente_campo", "campo", semana, naSemana);

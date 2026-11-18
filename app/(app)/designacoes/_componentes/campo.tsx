@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CircleAlert, LoaderCircle, MapPin, PencilLine, Plus, Repeat, Save, Settings2, Trash2, UserRound } from "lucide-react";
+import { CalendarOff, CircleAlert, LoaderCircle, MapPin, PencilLine, Plus, Repeat, Save, Settings2, Trash2, UserRound } from "lucide-react";
 import {
   agruparEncontros,
   dirigenteEfetivo,
@@ -13,7 +13,8 @@ import {
 } from "@/lib/designacoes/campo";
 import { deslocarSemana, NOMES_DIAS, rotuloDia, semanaAtual } from "@/lib/designacoes/semana";
 import type { TerritorioDaSaida, TerritorioOpcao } from "@/lib/territorios/tipos";
-import type { PessoaDesignavel } from "@/lib/designacoes/tipos";
+import type { Evento, PessoaDesignavel } from "@/lib/designacoes/tipos";
+import { CampoData } from "../../_visao/campo-data";
 import { designarTerritoriosSemana, excluirSaida, salvarDirigentes, salvarSaida, type SaidaEnviada } from "../actions";
 import { CampoTerritorio } from "./campo-territorio";
 import { EscolherPessoa, nomeDe } from "./escolher-pessoa";
@@ -25,6 +26,9 @@ import { EscolherPessoa, nomeDe } from "./escolher-pessoa";
 export function Campo({
   semana,
   saidas,
+  todasSaidas,
+  anuladas = [],
+  evento = "normal",
   grupos,
   dirigentes,
   dirigentesEncontro,
@@ -37,7 +41,13 @@ export function Campo({
   varias = false,
 }: {
   semana: string;
+  /** Saídas que valem nesta semana (fixas e avulsas, sem as anuladas por evento). */
   saidas: Saida[];
+  /** Todas as saídas cadastradas (para gerenciar). */
+  todasSaidas: Saida[];
+  /** Saídas da semana anuladas por visita, congresso ou assembleia, com o motivo. */
+  anuladas?: { saida: Saida; motivo: string }[];
+  evento?: Evento;
   /** Grupos de campo (uma saída pode ser de um ou mais grupos). */
   grupos: { id: number; nome: string }[];
   /** Dirigente da semana por saída. */
@@ -96,7 +106,10 @@ export function Campo({
       <section className={`card overflow-hidden ${editando ? "ring-2 ring-primaria-200" : ""}`}>
         {saidas.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-slate-500">
-            Nenhuma saída de campo cadastrada.{podeEditar ? " Use “Gerenciar saídas” para criar." : ""}
+            {evento === "visita_superintendente"
+              ? "Semana da visita do superintendente: as saídas normais estão anuladas e ainda não há programação de campo específica."
+              : "Nenhuma saída de campo cadastrada."}
+            {podeEditar ? ` Use “Gerenciar saídas” para criar${evento === "visita_superintendente" ? " as saídas avulsas da semana" : ""}.` : ""}
           </p>
         ) : (
           <ul className="divide-y divide-slate-100">
@@ -111,6 +124,11 @@ export function Campo({
                     {rotuloDia(semana, primeira.dia_semana)} · {horaCurta(primeira.horario)}
                   </span>
                   <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
+                    {primeira.data && (
+                      <span className="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800">
+                        Avulsa{primeira.descricao ? ` · ${primeira.descricao}` : ""}
+                      </span>
+                    )}
                     <span className="flex items-center gap-1.5 text-sm">
                       <MapPin className="size-3.5" />
                       {ROTULO_LOCAL[localNaSemana(primeira, semana)]}
@@ -213,6 +231,20 @@ export function Campo({
           </ul>
         )}
 
+        {anuladas.length > 0 && (
+          <ul className="space-y-1 border-t border-slate-100 bg-slate-50/60 px-4 py-3 text-sm text-slate-500 sm:px-5" aria-label="Saídas anuladas">
+            {anuladas.map(({ saida: x, motivo }) => (
+              <li key={x.id} className="flex items-center gap-2">
+                <CalendarOff className="size-4 shrink-0" />
+                <span className="line-through">
+                  {NOMES_DIAS[x.dia_semana]} · {horaCurta(x.horario)}
+                </span>
+                <span>anulada: {motivo.toLowerCase()}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+
         {podeDesignarTerritorio && saidas.length > 0 && (
           <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 px-4 py-3 sm:px-5">
             <button type="button" onClick={designarSequencia} disabled={designando} className="btn-secondary">
@@ -269,7 +301,7 @@ export function Campo({
         )}
       </section>
 
-      {podeEditar && gerenciando && <GerenciarSaidas semana={semana} saidas={saidas} grupos={grupos} pessoas={pessoas} />}
+      {podeEditar && gerenciando && <GerenciarSaidas semana={semana} saidas={todasSaidas} grupos={grupos} pessoas={pessoas} />}
     </div>
   );
 }
@@ -283,6 +315,8 @@ const vazia = (semana: string): SaidaEnviada => ({
   alternancia_inicio: semana,
   alternancia_local: "urbano",
   dirigente_fixo_id: null,
+  data: null,
+  descricao: null,
 });
 
 /** Saídas fixas: criar, alterar e excluir. */
@@ -315,6 +349,8 @@ function GerenciarSaidas({
       alternancia_inicio: semana,
       alternancia_local: s.local === "alternado" ? localNaSemana(s, semana) : "urbano",
       dirigente_fixo_id: s.encontro_id ? (s.encontro_dirigente_fixo_id ?? null) : s.dirigente_fixo_id,
+      data: s.data ?? null,
+      descricao: s.descricao ?? null,
     });
   }
 
@@ -341,7 +377,10 @@ function GerenciarSaidas({
       {!form && (
         <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
           {saidas.length === 0 && <li className="px-4 py-3 text-sm text-slate-500">Nenhuma saída cadastrada.</li>}
-          {agruparEncontros(saidas).map((enc) => {
+          {agruparEncontros([
+            ...saidas.filter((x) => !x.data),
+            ...saidas.filter((x) => x.data).sort((a, b) => (a.data ?? "").localeCompare(b.data ?? "")),
+          ]).map((enc) => {
             const s = enc.saidas[0];
             const nomes = enc.saidas.flatMap((x) => {
               const n = grupos.find((g) => g.id === x.grupo_id)?.nome;
@@ -352,8 +391,14 @@ function GerenciarSaidas({
               <li key={enc.chave} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
                 <span>
                   <span className="font-medium">
+                    {s.data ? `${s.data.split("-").reverse().join("/")} · ` : ""}
                     {NOMES_DIAS[s.dia_semana]} · {horaCurta(s.horario)}
                   </span>{" "}
+                  {s.data && (
+                    <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+                      Avulsa{s.descricao ? ` · ${s.descricao}` : ""}
+                    </span>
+                  )}{" "}
                   <span className="text-slate-500">
                     · {s.local === "alternado" ? "Urbano e rural, alternando" : ROTULO_LOCAL[s.local]}
                   </span>
@@ -407,9 +452,57 @@ function GerenciarSaidas({
 
       {form && (
         <div className="space-y-4 rounded-xl border border-primaria-200 p-4">
+          <div className="flex w-fit flex-wrap rounded-lg border border-slate-200 p-0.5 text-sm" role="group" aria-label="Tipo de saída">
+            {([false, true] as const).map((avulsa) => (
+              <button
+                key={String(avulsa)}
+                type="button"
+                aria-pressed={(form.data !== null && form.data !== undefined) === avulsa}
+                onClick={() =>
+                  setForm({
+                    ...form,
+                    data: avulsa ? (form.data ?? "") : null,
+                    descricao: avulsa ? form.descricao : null,
+                    local: avulsa && form.local === "alternado" ? "urbano" : form.local,
+                  })
+                }
+                className={`rounded-md px-3 py-1.5 font-medium transition ${
+                  (form.data !== null && form.data !== undefined) === avulsa ? "bg-primaria-600 text-white" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {avulsa ? "Avulsa (uma data)" : "Fixa, toda semana"}
+              </button>
+            ))}
+          </div>
+          {(form.data !== null && form.data !== undefined) && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <CampoData
+                id="saida-data"
+                name="data"
+                rotulo="Data da saída"
+                valorInicial={form.data || null}
+                permitirFuturo
+                semDica
+                aoMudar={(iso) => setForm((f) => (f ? { ...f, data: iso ?? "" } : f))}
+              />
+              <label className="space-y-1.5">
+                <span className="label">
+                  Motivo <span className="font-normal text-slate-400">(opcional)</span>
+                </span>
+                <input
+                  value={form.descricao ?? ""}
+                  onChange={(e) => setForm({ ...form, descricao: e.target.value })}
+                  maxLength={80}
+                  placeholder="Feriado, visita do superintendente…"
+                  className="input px-2.5 py-1.5"
+                />
+              </label>
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-3">
-            <label className="space-y-1.5">
-              <span className="label">Dia</span>
+            {!(form.data !== null && form.data !== undefined) && (
+              <label className="space-y-1.5">
+                <span className="label">Dia</span>
               <select
                 value={form.dia_semana}
                 onChange={(e) => setForm({ ...form, dia_semana: Number(e.target.value) })}
@@ -422,6 +515,7 @@ function GerenciarSaidas({
                 ))}
               </select>
             </label>
+            )}
             <label className="space-y-1.5">
               <span className="label">Horário da saída</span>
               <input
@@ -457,7 +551,7 @@ function GerenciarSaidas({
               >
                 <option value="urbano">Urbano</option>
                 <option value="rural">Rural</option>
-                <option value="alternado">Alternado (urbano e rural)</option>
+                {!form.data && <option value="alternado">Alternado (urbano e rural)</option>}
               </select>
             </label>
           </div>

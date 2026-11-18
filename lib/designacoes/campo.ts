@@ -1,4 +1,5 @@
-import { semanasEntre } from "./semana";
+import { semanasEntre, somarDias } from "./semana";
+import type { Evento } from "./tipos";
 
 // Saídas de campo (migração 025): dia e horário fixos; o local é urbano,
 // rural ou alternado (um numa semana, o outro na seguinte, a partir de uma
@@ -16,6 +17,10 @@ export type Saida = {
   alternancia_inicio: string | null;
   alternancia_local: Local | null;
   dirigente_fixo_id: string | null;
+  /** Saída avulsa (feriado, visita, outra ocasião): só vale na semana desta data (migração 054). */
+  data?: string | null;
+  /** Motivo da saída avulsa. */
+  descricao?: string | null;
   /** Grupo de campo da saída; nulo = a congregação toda (migração 051). */
   grupo_id?: number | null;
   /** Saídas com o mesmo encontro_id são o mesmo encontro, uma linha por grupo. */
@@ -88,4 +93,32 @@ export function dirigenteEfetivo(
     s.encontro_dirigente_fixo_id ??
     null
   );
+}
+
+/** Evento da semana que muda as saídas (migração 054). */
+export type EventoDaSemana = { evento: Evento | string; assembleia_data: string | null };
+
+/**
+ * A saída vale nesta semana? Avulsa: só na semana da data. Visita do superintendente: as saídas
+ * normais ficam anuladas (valem as avulsas). Congresso: sexta, sábado e domingo anulados.
+ * Assembleia: anulada a saída do dia da assembleia. Espelha saida_vale_na_semana, do banco.
+ */
+export function saidaValeNaSemana(s: Pick<Saida, "dia_semana" | "data">, semana: string, e?: EventoDaSemana | null): boolean {
+  const dia = somarDias(semana, s.dia_semana - 1);
+  if (s.data && s.data !== dia) return false;
+  const evento = e?.evento ?? "normal";
+  if (evento === "visita_superintendente" && !s.data) return false;
+  if (evento === "congresso" && s.dia_semana >= 5) return false;
+  if (evento === "assembleia" && e?.assembleia_data && e.assembleia_data === dia) return false;
+  return true;
+}
+
+/** Por que a saída não vale na semana (para avisar na tela); nulo se vale. */
+export function motivoSaidaAnulada(s: Pick<Saida, "dia_semana" | "data">, semana: string, e?: EventoDaSemana | null): string | null {
+  if (saidaValeNaSemana(s, semana, e)) return null;
+  const evento = e?.evento ?? "normal";
+  if (evento === "visita_superintendente") return "Semana da visita do superintendente";
+  if (evento === "congresso") return "Congresso";
+  if (evento === "assembleia") return "Assembleia";
+  return null;
 }

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { getBaseDesignacoes } from "@/lib/designacoes/dados";
+import { saidaValeNaSemana } from "@/lib/designacoes/campo";
+import { getBaseDesignacoes, getSemana } from "@/lib/designacoes/dados";
 import { semanaDaUrl, somarDias } from "@/lib/designacoes/semana";
 import { getBaseTP } from "@/lib/tp/dados";
 import type { TurnoTP } from "@/lib/tp/tipos";
@@ -35,12 +36,14 @@ async function Conteudo({ semanaParam }: { semanaParam: string | string[] | unde
     tp.supabase.rpc("tp_turnos_periodo", { de: semana, ate: fim }),
     tp.supabase
       .from("saidas_campo")
-      .select("id, dia_semana, horario")
+      .select("id, dia_semana, horario, data")
       .eq("congregacao_id", tp.pessoa.congregacao_id)
       .order("dia_semana")
       .order("horario")
-      .overrideTypes<{ id: number; dia_semana: number; horario: string }[], { merge: false }>(),
+      .overrideTypes<{ id: number; dia_semana: number; horario: string; data: string | null }[], { merge: false }>(),
   ]);
+  const dadosSemana = await getSemana(semana);
+  const eventoDaSemana = { evento: dadosSemana.evento, assembleia_data: dadosSemana.assembleiaData };
   if (turnosRes.error) console.error("Erro ao carregar os horários:", turnosRes.error.message);
   const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
@@ -53,7 +56,7 @@ async function Conteudo({ semanaParam }: { semanaParam: string | string[] | unde
         pontos={tp.pontos}
         equipamentos={tp.equipamentos}
         pessoas={base.pessoas}
-        saidas={saidasRes.data ?? []}
+        saidas={(saidasRes.data ?? []).filter((x) => saidaValeNaSemana(x, semana, eventoDaSemana))}
         semana={semana}
         hoje={hoje}
         podeDesignar={tp.perm.designar}

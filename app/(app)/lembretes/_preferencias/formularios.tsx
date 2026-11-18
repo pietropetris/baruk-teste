@@ -185,7 +185,7 @@ export function AvisoEventos({ inicial }: { inicial: EscolhaEventos }) {
         <label htmlFor="avisar-eventos" className="min-w-0 flex-1 cursor-pointer text-sm">
           <span className="block font-medium text-slate-900">Avisar sobre os eventos</span>
           <span className="block text-slate-500">
-            Até {MAX_LEMBRETES_EVENTO} lembretes por evento, de “no dia” até 6 meses antes, cada um no horário que você escolher.
+            Até {MAX_LEMBRETES_EVENTO} lembretes por evento, nos horários que você escolher.
           </span>
         </label>
         <Interruptor id="avisar-eventos" ligado={valor.ativo} aoMudar={(ativo) => mudar({ ativo })} />
@@ -306,8 +306,8 @@ export function AvisoEditor({ inicial }: { inicial: EscolhaHorario }) {
   return (
     <AvisoComHorario
       id="avisar-editor"
-      titulo="Semana seguinte sem montar"
-      descricao="Para Editores de Designações: a partir de quinta-feira, se a semana seguinte ainda não tiver partes das reuniões."
+      titulo="Semana seguinte sem designações"
+      descricao="Para Editores de Designações: a partir de quinta-feira, se a semana seguinte ainda não tiver partes das reuniões. Também avisa, junto com o superintendente de serviço, no dia em que começa a semana da visita do superintendente, para montar a programação de campo."
       inicial={inicial}
       gravar={salvarAvisoEditor}
     />

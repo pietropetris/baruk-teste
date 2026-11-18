@@ -6,7 +6,7 @@ import { deslocarSemana, somarDias } from "@/lib/designacoes/semana";
 
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const ABREVIADOS = ["Jan.", "Fev.", "Mar.", "Abr.", "Mai.", "Jun.", "Jul.", "Ago.", "Set.", "Out.", "Nov.", "Dez."];
-/** 3 linhas de 4 cards; "Carregar mais" soma outras 12 semanas. */
+/** 4 linhas de 3 cards; "Carregar mais" soma outras 12 semanas. */
 const POR_PAGINA = 12;
 /** Tempo de toque parado para começar a arrastar no celular (antes disso, a página rola). */
 const PRESSAO_MS = 350;
@@ -34,7 +34,7 @@ function partesDoCard(semana: string): Partes {
 }
 
 /**
- * Cards das semanas, a partir da atual, em 3 linhas de 4 (com "Carregar mais semanas" e "Limpar seleção").
+ * Cards das semanas, a partir da atual, em 4 linhas de 3 (com "Carregar mais semanas" e "Limpar seleção").
  * Seleção múltipla: toque/clique alterna; Shift+clique escolhe o intervalo; no
  * mouse, segurar e arrastar escolhe várias; no celular e no tablet, segurar um
  * instante e arrastar (antes disso, o dedo rola a página).
@@ -158,7 +158,7 @@ export function SorteioSemanas({
         onPointerCancel={finalizar}
         onClick={aoClicar}
         onContextMenu={(e) => e.preventDefault()}
-        className="grid grid-cols-4 gap-2.5 select-none sm:gap-3"
+        className="grid grid-cols-3 gap-2.5 select-none sm:gap-3"
       >
         {semanas.map((s, i) => {
           const p = partesDoCard(s);

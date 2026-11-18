@@ -11,7 +11,7 @@ const AREAS: Record<AreaSorteio, { rotulo: string; detalhe: string; icone: Lucid
   campo: { rotulo: "Reuniões de campo", detalhe: "Dirigentes das saídas", icone: Users },
 };
 
-/** O que sortear (cards marcáveis), "Falar o que sortear" e as duas opções. */
+/** O que sortear (cards marcáveis) e as duas opções. */
 export function SorteioOpcoes({
   areas,
   escolhidas,

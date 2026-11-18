@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { ordenarSaidas, type Saida } from "@/lib/designacoes/campo";
-import { getBaseDesignacoes, type BaseDesignacoes } from "@/lib/designacoes/dados";
+import { motivoSaidaAnulada, ordenarSaidas, saidaValeNaSemana, type Saida } from "@/lib/designacoes/campo";
+import { getBaseDesignacoes, getSemana, type BaseDesignacoes } from "@/lib/designacoes/dados";
 import { quantasSemanas, semanaDaUrl } from "@/lib/designacoes/semana";
 import { getPessoa } from "@/lib/pessoa";
 import type { TerritorioDaSaida, TerritorioOpcao } from "@/lib/territorios/tipos";
@@ -45,7 +45,7 @@ async function Conteudo({
     supabase
       .from("saidas_campo")
       .select(
-        "id, dia_semana, horario, duracao_minutos, local, alternancia_inicio, alternancia_local, dirigente_fixo_id, grupo_id, encontro_id, encontro_dirigente_fixo_id",
+        "id, dia_semana, horario, duracao_minutos, local, alternancia_inicio, alternancia_local, dirigente_fixo_id, grupo_id, encontro_id, encontro_dirigente_fixo_id, data, descricao",
       )
       .eq("congregacao_id", congregacaoId)
       .overrideTypes<Saida[], { merge: false }>(),
@@ -118,6 +118,8 @@ async function Semana({
   minhaPessoa: string | null;
 }) {
   const { supabase, congregacaoId } = base;
+  const dadosSemana = await getSemana(semana);
+  const evento = { evento: dadosSemana.evento, assembleia_data: dadosSemana.assembleiaData };
   const [designacoesRes, territoriosRes, encontrosRes] = await Promise.all([
     supabase
       .from("designacoes_campo")
@@ -145,7 +147,14 @@ async function Semana({
       <Campo
         key={semana}
         semana={semana}
-        saidas={saidas}
+        saidas={saidas.filter((x) => saidaValeNaSemana(x, semana, evento))}
+        todasSaidas={saidas}
+        anuladas={saidas.flatMap((x) => {
+          // Só as que valeriam na semana se não fosse o evento.
+          const motivo = saidaValeNaSemana(x, semana, null) ? motivoSaidaAnulada(x, semana, evento) : null;
+          return motivo ? [{ saida: x, motivo }] : [];
+        })}
+        evento={dadosSemana.evento}
         grupos={grupos}
         dirigentesEncontro={Object.fromEntries((encontrosRes.data ?? []).map((e) => [e.encontro_id, e.dirigente_id]))}
         dirigentes={Object.fromEntries((designacoesRes.data ?? []).map((d) => [d.saida_id, d.dirigente_id]))}

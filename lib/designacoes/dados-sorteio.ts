@@ -1,6 +1,7 @@
 import "server-only";
 import { getBaseDesignacoes } from "./dados";
 import { estruturaFimPadrao, estruturaMeioPadrao } from "./modelos";
+import { saidaValeNaSemana } from "./campo";
 import { deslocarSemana } from "./semana";
 import { historicoDePartes, type Registro, type SemanaSorteio } from "./sorteio";
 import type { Evento, Parte } from "./tipos";
@@ -35,9 +36,9 @@ export async function carregarDadosSorteio(escolhidas: string[]): Promise<DadosS
   const [saidasRes, partesRes, semanasRes, campoRes] = await Promise.all([
     supabase
       .from("saidas_campo")
-      .select("id, dirigente_fixo_id, encontro_dirigente_fixo_id")
+      .select("id, dirigente_fixo_id, encontro_dirigente_fixo_id, dia_semana, data")
       .eq("congregacao_id", congregacaoId)
-      .overrideTypes<{ id: number; dirigente_fixo_id: string | null; encontro_dirigente_fixo_id: string | null }[], { merge: false }>(),
+      .overrideTypes<{ id: number; dirigente_fixo_id: string | null; encontro_dirigente_fixo_id: string | null; dia_semana: number; data: string | null }[], { merge: false }>(),
     supabase
       .from("partes_reuniao")
       .select("id, semana, reuniao, secao, ordem, tipo, tema, minutos, designado_id, ajudante_id, nome_externo")
@@ -48,10 +49,10 @@ export async function carregarDadosSorteio(escolhidas: string[]): Promise<DadosS
       .overrideTypes<ParteSemana[], { merge: false }>(),
     supabase
       .from("semanas_reuniao")
-      .select("semana, evento")
+      .select("semana, evento, assembleia_data")
       .eq("congregacao_id", congregacaoId)
       .in("semana", lista)
-      .overrideTypes<{ semana: string; evento: Evento }[], { merge: false }>(),
+      .overrideTypes<{ semana: string; evento: Evento; assembleia_data: string | null }[], { merge: false }>(),
     supabase
       .from("designacoes_campo")
       .select("saida_id, semana, dirigente_id")
@@ -68,6 +69,7 @@ export async function carregarDadosSorteio(escolhidas: string[]): Promise<DadosS
   const partes = partesRes.data ?? [];
   const campoSalvo = campoRes.data ?? [];
   const eventos = new Map((semanasRes.data ?? []).map((s) => [s.semana, s.evento]));
+  const assembleias = new Map((semanasRes.data ?? []).map((s) => [s.semana, s.assembleia_data]));
   const sorteadas = new Set(lista);
 
   const historico: Registro[] = [
@@ -92,7 +94,10 @@ export async function carregarDadosSorteio(escolhidas: string[]): Promise<DadosS
       apoio[`${chave}:${vaga}`] = p.designado_id!;
     }
     const campo: Record<number, string | null> = {};
+    const eventoDaSemana = { evento, assembleia_data: assembleias.get(semana) ?? null };
     for (const s of saidas.filter((x) => !x.dirigente_fixo_id)) {
+      // Só as saídas que valem na semana (avulsas na própria semana; visita, congresso e assembleia anulam).
+      if (!saidaValeNaSemana(s, semana, eventoDaSemana)) continue;
       campo[s.id] = campoSalvo.find((c) => c.saida_id === s.id && c.semana === semana)?.dirigente_id ?? null;
     }
     return {

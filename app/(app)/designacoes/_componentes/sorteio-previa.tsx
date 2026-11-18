@@ -111,7 +111,7 @@ export function SorteioPrevia({
             );
           });
 
-        const semCampoFixo = saidas.filter((x) => !x.dirigente_fixo_id);
+        const semCampoFixo = saidas.filter((x) => !x.dirigente_fixo_id && x.id in s.campo);
         return (
           <section key={s.semana} className="card space-y-2 p-3 text-xs">
             <h3 className="text-sm font-semibold">

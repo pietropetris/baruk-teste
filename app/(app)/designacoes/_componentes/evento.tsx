@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import { CalendarX2, CircleAlert, LoaderCircle, Save, Star } from "lucide-react";
 import { ROTULO_EVENTO, semReuniao, type Evento } from "@/lib/designacoes/tipos";
-import { definirEvento, definirHorarioSemana } from "../actions";
+import { CampoData } from "../../_visao/campo-data";
+import { definirDataAssembleia, definirEvento, definirHorarioSemana } from "../actions";
 
 const EVENTOS = Object.keys(ROTULO_EVENTO) as Evento[];
 
@@ -19,6 +20,7 @@ export function EventoSemana({
   podeEditar,
   horarioMeio = null,
   horarioFim = null,
+  assembleiaData = null,
   editaMeio = false,
   editaFim = false,
   parte = "tudo",
@@ -30,6 +32,8 @@ export function EventoSemana({
   /** Horário personalizado das reuniões na semana especial (migração 035). */
   horarioMeio?: string | null;
   horarioFim?: string | null;
+  /** Dia da assembleia (AAAA-MM-DD): as saídas de campo desse dia ficam anuladas. */
+  assembleiaData?: string | null;
   editaMeio?: boolean;
   editaFim?: boolean;
   /** "aviso": só o aviso do evento (topo, para todos); "edicao": só os controles de quem edita (fim da página). */
@@ -126,6 +130,17 @@ export function EventoSemana({
           Salve a semana como especial para definir o horário personalizado das reuniões.
         </p>
       )}
+      {evento === "assembleia" && escolha === "assembleia" && (
+        <div className="basis-full space-y-1.5 border-t border-slate-100 pt-3">
+          <DataAssembleia semana={semana} valor={assembleiaData} />
+          <p className="text-xs text-slate-500">As saídas de campo do dia da assembleia ficam anuladas.</p>
+        </div>
+      )}
+      {escolha === "congresso" && (
+        <p className="basis-full text-xs text-slate-500">
+          As saídas de campo de sexta, sábado e domingo desta semana ficam anuladas.
+        </p>
+      )}
       {semReuniao(escolha) && (
         <p className="basis-full text-xs text-slate-500">
           As reuniões de meio e de fim de semana ficam canceladas nesta semana.
@@ -133,6 +148,7 @@ export function EventoSemana({
       )}
       {escolha === "visita_superintendente" && (
         <p className="basis-full text-xs text-slate-500">
+          As saídas de campo normais da semana ficam anuladas: vale a programação de campo específica (saídas avulsas).
           No meio de semana, o Estudo Bíblico de Congregação dá lugar ao discurso do superintendente. No fim de semana,
           ele faz o discurso público e, depois do Estudo de A Sentinela (30 min, sem leitor), mais um discurso.
         </p>
@@ -190,6 +206,43 @@ function HorarioReuniao({
       </label>
       {erro && (
         <p role="alert" className="text-sm text-red-700">
+          {erro}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Dia da assembleia, dentro da semana (as saídas de campo desse dia ficam anuladas). */
+function DataAssembleia({ semana, valor }: { semana: string; valor: string | null }) {
+  const [data, setData] = useState<string | null>(valor);
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, iniciar] = useTransition();
+  const mudou = data !== valor;
+  return (
+    <div className="flex flex-wrap items-end gap-2">
+      <div className="w-48">
+        <CampoData id={`assembleia-${semana}`} name="assembleia" rotulo="Dia da assembleia" valorInicial={valor} opcional permitirFuturo semDica aoMudar={setData} />
+      </div>
+      {mudou && (
+        <button
+          type="button"
+          disabled={salvando}
+          onClick={() =>
+            iniciar(async () => {
+              setErro(null);
+              const r = await definirDataAssembleia(semana, data ?? "");
+              if (!r.ok) setErro(r.mensagem);
+            })
+          }
+          className="btn-primary py-1.5"
+        >
+          {salvando ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
+          Salvar
+        </button>
+      )}
+      {erro && (
+        <p role="alert" className="basis-full text-sm text-red-700">
           {erro}
         </p>
       )}

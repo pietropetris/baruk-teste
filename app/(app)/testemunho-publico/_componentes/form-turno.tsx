@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CircleAlert, CircleCheck, LoaderCircle, Save, X } from "lucide-react";
+import { CircleAlert, CircleCheck, LoaderCircle, Plus, Save, X } from "lucide-react";
 import { horaCurta } from "@/lib/designacoes/campo";
 import { NOMES_DIAS } from "@/lib/designacoes/semana";
 import type { PessoaDesignavel } from "@/lib/designacoes/tipos";
@@ -65,6 +65,9 @@ export function FormTurno({
   const [quantidade, setQuantidade] = useState(turno?.quantidade ?? 1);
   const [p1, setP1] = useState<string | null>(turno?.pessoas[0] ?? null);
   const [p2, setP2] = useState<string | null>(turno?.pessoas[1] ?? null);
+  // Datas avulsas a mais (além da primeira): cada uma vira um horário igual, de uma data.
+  const [maisDatas, setMaisDatas] = useState<number[]>([]);
+  const [proximaData, setProximaData] = useState(1);
   const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
   const [salvando, iniciar] = useTransition();
 
@@ -74,34 +77,50 @@ export function FormTurno({
   function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const data = String(f.get("data") ?? "");
+    const datas = f.getAll("data").map(String).filter((d) => d !== "");
+    const data = datas[0] ?? "";
+    const dataCompleta = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
     const desde = String(f.get("desde") ?? "");
     const ate = String(f.get("ate") ?? "");
     if (!ponto) return setMensagem({ ok: false, texto: "Cadastre e escolha um ponto de testemunho público." });
-    if (modo === "avulso" && !/^\d{4}-\d{2}-\d{2}$/.test(data)) return setMensagem({ ok: false, texto: "Informe a data completa (dd/mm/aaaa)." });
+    if (modo === "avulso" && (datas.length === 0 || !datas.every(dataCompleta)))
+      return setMensagem({ ok: false, texto: "Informe a data completa (dd/mm/aaaa)." });
+    if (modo === "avulso" && new Set(datas).size !== datas.length) return setMensagem({ ok: false, texto: "Há datas repetidas." });
     if (modo === "saida" && saida === null) return setMensagem({ ok: false, texto: "Escolha a saída de campo." });
     setMensagem(null);
     iniciar(async () => {
-      const r = await salvarTurno({
-        id: turno?.id,
-        ponto,
-        tipo,
-        fixo: modo === "fixo",
-        data: modo === "avulso" ? data : null,
-        dia: modo === "fixo" ? dia : null,
-        inicio,
-        fim,
-        desde: modo === "fixo" ? (/^\d{4}-\d{2}-\d{2}$/.test(desde) ? desde : hoje) : null,
-        ate: modo === "fixo" && /^\d{4}-\d{2}-\d{2}$/.test(ate) ? ate : null,
-        saida: modo === "saida" ? saida : null,
-        semanaSaida: modo === "saida" ? semana : null,
-        quantidade,
-        pessoas: [p1, p2].filter((x): x is string => Boolean(x)),
-      });
-      if (r.ok) {
-        setMensagem({ ok: true, texto: [r.mensagem, r.aviso].filter(Boolean).join(" ") });
-        if (!r.aviso) aoFechar();
-      } else setMensagem({ ok: false, texto: r.mensagem });
+      // Várias datas avulsas: um horário igual para cada data (só na criação).
+      const lista = modo === "avulso" && !turno ? datas : [data];
+      let aviso = "";
+      for (const [i, dataDoHorario] of lista.entries()) {
+        const r = await salvarTurno({
+          id: turno?.id,
+          ponto,
+          tipo,
+          fixo: modo === "fixo",
+          data: modo === "avulso" ? dataDoHorario : null,
+          dia: modo === "fixo" ? dia : null,
+          inicio,
+          fim,
+          desde: modo === "fixo" ? (dataCompleta(desde) ? desde : hoje) : null,
+          ate: modo === "fixo" && dataCompleta(ate) ? ate : null,
+          saida: modo === "saida" ? saida : null,
+          semanaSaida: modo === "saida" ? semana : null,
+          quantidade,
+          pessoas: [p1, p2].filter((x): x is string => Boolean(x)),
+        });
+        if (!r.ok) {
+          const [a, m, d] = dataDoHorario.split("-");
+          const quando = lista.length > 1 ? `Data ${d}/${m}/${a}: ` : "";
+          const salvas = i > 0 ? ` (${i} ${i === 1 ? "data anterior já foi salva" : "datas anteriores já foram salvas"}.)` : "";
+          setMensagem({ ok: false, texto: quando + r.mensagem + salvas });
+          return;
+        }
+        aviso = [aviso, r.aviso].filter(Boolean).join(" ");
+        if (lista.length === 1) setMensagem({ ok: true, texto: [r.mensagem, r.aviso].filter(Boolean).join(" ") });
+      }
+      if (lista.length > 1) setMensagem({ ok: true, texto: `${lista.length} datas salvas. ${aviso}`.trim() });
+      if (!aviso) aoFechar();
     });
   }
 
@@ -116,7 +135,7 @@ export function FormTurno({
         </button>
       </div>
 
-      {modos.length > 1 && (
+      {modos.length > 1 && !turno && (
         <div className="flex w-fit flex-wrap rounded-lg border border-slate-200 p-0.5 text-sm" role="group" aria-label="Tipo de horário">
           {modos.map((m) => (
             <button
@@ -209,6 +228,41 @@ export function FormTurno({
         )}
       </div>
 
+      {modo === "avulso" && !turno && (
+        <div className="space-y-3">
+          {maisDatas.length > 0 && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {maisDatas.map((n) => (
+                <div key={n} className="flex items-end gap-2">
+                  <div className="min-w-0 flex-1">
+                    <CampoData id={`tp-data-${n}`} name="data" rotulo="Outra data" valorInicial={null} permitirFuturo semDica />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMaisDatas((l) => l.filter((x) => x !== n))}
+                    aria-label="Remover esta data"
+                    className="mb-1 rounded p-1.5 text-slate-400 hover:text-slate-700"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setMaisDatas((l) => [...l, proximaData]);
+              setProximaData((n) => n + 1);
+            }}
+            className="btn-secondary py-1.5 text-sm"
+          >
+            <Plus className="size-4" />
+            Adicionar outra data
+          </button>
+        </div>
+      )}
+
       {modo === "fixo" && (
         <div className="grid gap-4 sm:grid-cols-2">
           <CampoData id="tp-desde" name="desde" rotulo="Vale a partir de" valorInicial={turno?.vigencia_desde ?? hoje} permitirFuturo semDica />
@@ -226,7 +280,9 @@ export function FormTurno({
           <input type="time" value={fim} onChange={(e) => setFim(e.target.value)} required className="input px-2.5 py-1.5" />
         </label>
         <label className="space-y-1.5">
-          <span className="label">Quantos usar</span>
+          <span className="label">
+            {tipo === "mesa" ? "Quantas mesas serão usadas" : `Quantos ${nomeTipo.plural.toLowerCase()} serão usados`}
+          </span>
           <input
             type="number"
             min={1}
