@@ -7,7 +7,10 @@ import { createClient } from "@/lib/supabase/server";
 // Localização da congregação (migração 029): o banco confere quem define
 // (coordenador da congregação ou administrador da instalação).
 
-export type LocalizacaoState = { status: "idle" | "sucesso" | "erro"; mensagem?: string };
+export type LocalizacaoState = {
+  status: "idle" | "sucesso" | "erro";
+  mensagem?: string;
+};
 
 export async function definirLocalizacao(_prev: LocalizacaoState, formData: FormData): Promise<LocalizacaoState> {
   const congregacao = Number(formData.get("congregacao"));
@@ -40,8 +43,14 @@ export async function definirLocalizacao(_prev: LocalizacaoState, formData: Form
   });
   if (error) {
     console.error("Erro ao definir a localização:", error.code, error.message);
-    return { status: "erro", mensagem: mensagemDoBanco(error, "Não foi possível salvar a localização.") };
+    return {
+      status: "erro",
+      mensagem: mensagemDoBanco(error, "Não foi possível salvar a localização."),
+    };
   }
   refresh();
-  return { status: "sucesso", mensagem: remover ? "Localização removida." : "Localização salva." };
+  return {
+    status: "sucesso",
+    mensagem: remover ? "Localização removida." : "Localização salva.",
+  };
 }

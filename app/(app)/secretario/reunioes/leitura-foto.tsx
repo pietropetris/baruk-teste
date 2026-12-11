@@ -46,8 +46,7 @@ function propostaDa(c: CelulaLida): Celula | null {
   return null;
 }
 
-const iguais = (a: Celula, b: Celula) =>
-  a.modo === b.modo && (a.modo === "nota" || a.valor.trim() === b.valor.trim());
+const iguais = (a: Celula, b: Celula) => a.modo === b.modo && (a.modo === "nota" || a.valor.trim() === b.valor.trim());
 
 export type Analise = {
   preencher: { chave: Chave; celula: Celula }[];
@@ -70,7 +69,9 @@ export function analisar(leitura: LeituraFolha, valores: ValoresMes): Analise {
         a.incertas.push({
           chave,
           rotulo,
-          texto: proposta ? `lido como ${proposta.valor} — confira` : `não deu para ler${lida.lido ? ` (${lida.lido})` : ""}`,
+          texto: proposta
+            ? `lido como ${proposta.valor} — confira`
+            : `não deu para ler${lida.lido ? ` (${lida.lido})` : ""}`,
         });
       }
       if (!proposta) continue;
@@ -84,7 +85,9 @@ export function analisar(leitura: LeituraFolha, valores: ValoresMes): Analise {
 
 /** Reduz a foto (lado maior LADO_MAXIMO, JPEG) para enviar rápido e abaixo do limite. */
 async function reduzir(arquivo: File): Promise<Blob> {
-  const imagem = await createImageBitmap(arquivo, { imageOrientation: "from-image" });
+  const imagem = await createImageBitmap(arquivo, {
+    imageOrientation: "from-image",
+  });
   const escala = Math.min(1, LADO_MAXIMO / Math.max(imagem.width, imagem.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(imagem.width * escala);
@@ -104,9 +107,12 @@ async function reduzir(arquivo: File): Promise<Blob> {
 export function BotaoLerFoto({
   onLida,
   desativado,
+  larga = false,
 }: {
   onLida: (leitura: LeituraFolha) => void;
   desativado?: boolean;
+  /** Botão de contorno, em largura total no celular (usado na edição da assistência). */
+  larga?: boolean;
 }) {
   const galeria = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
@@ -177,7 +183,15 @@ export function BotaoLerFoto({
 
   return (
     <>
-      <input ref={galeria} type="file" accept="image/*" onChange={escolher} className="sr-only" tabIndex={-1} aria-hidden />
+      <input
+        ref={galeria}
+        type="file"
+        accept="image/*"
+        onChange={escolher}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+      />
       <input
         ref={camera}
         type="file"
@@ -188,14 +202,18 @@ export function BotaoLerFoto({
         tabIndex={-1}
         aria-hidden
       />
-      <div ref={raiz} className="relative">
+      <div ref={raiz} className={`relative ${larga ? "w-full lg:w-auto" : ""}`}>
         <button
           type="button"
           onClick={abrir}
           disabled={lendo || desativado}
           aria-haspopup="menu"
           aria-expanded={menu}
-          className="btn-secondary"
+          className={
+            larga
+              ? "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-primaria-700 bg-white px-5 text-base font-bold text-primaria-900 transition hover:bg-primaria-50 disabled:cursor-not-allowed disabled:opacity-60 lg:w-auto"
+              : "btn-secondary"
+          }
         >
           {lendo ? <LoaderCircle className="size-4 animate-spin" /> : <Camera className="size-4" />}
           {lendo ? "Lendo a folha…" : "Ler foto da folha"}
@@ -203,7 +221,7 @@ export function BotaoLerFoto({
         {menu && (
           <div
             role="menu"
-            className="absolute bottom-full left-0 z-20 mb-2 w-56 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
+            className="absolute bottom-full left-0 z-20 mb-2 w-56 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
           >
             <button type="button" role="menuitem" onClick={() => escolherOrigem("camera")} className={itemMenu}>
               <Camera className="size-4" />
@@ -242,8 +260,7 @@ export function PainelLeitura({
   onDescartar: () => void;
 }) {
   const [substituir, setSubstituir] = useState<Set<Chave>>(new Set());
-  const mesDiferente =
-    leitura.mes_escrito !== null && chaveNome(leitura.mes_escrito) !== chaveNome(nomeMes);
+  const mesDiferente = leitura.mes_escrito !== null && chaveNome(leitura.mes_escrito) !== chaveNome(nomeMes);
   const nada = analise.preencher.length === 0 && analise.divergencias.length === 0;
 
   function alternar(chave: Chave) {
@@ -280,9 +297,8 @@ export function PainelLeitura({
 
       {mesDiferente && (
         <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-          A folha diz &ldquo;{leitura.mes_escrito}&rdquo;, mas o mês aberto é {nomeMes}. Confira se é a folha
-          certa antes de preencher.
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" />A folha diz &ldquo;{leitura.mes_escrito}&rdquo;, mas o mês
+          aberto é {nomeMes}. Confira se é a folha certa antes de preencher.
         </p>
       )}
 
@@ -338,12 +354,7 @@ export function PainelLeitura({
       )}
 
       <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => onPreencher(substituir)}
-          disabled={nada}
-          className="btn-primary py-2"
-        >
+        <button type="button" onClick={() => onPreencher(substituir)} disabled={nada} className="btn-primary py-2">
           Preencher
         </button>
         <button type="button" onClick={onDescartar} className="btn-secondary py-2">

@@ -19,13 +19,16 @@ export function ComissaoServos({ ligado }: { ligado: boolean }) {
   }
 
   return (
-    <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/50 p-3">
+    <div className="space-y-2 rounded-2xl bg-slate-100 p-4">
       <div className="flex items-start gap-3">
         <label htmlFor="comissao-servos" className="min-w-0 flex-1 cursor-pointer text-sm">
-          <span className="block font-medium text-slate-900">Permitir servos ministeriais na comissão de serviço</span>
+          <span className="block text-base font-bold text-slate-900">
+            Permitir servos ministeriais na comissão de serviço
+          </span>
           <span className="block text-slate-500">
-            Só para congregações com poucos anciãos: um servo ministerial pode ser designado secretário ou superintendente
-            de serviço. O coordenador continua sendo ancião. O segundo fator vale para eles como para os anciãos.
+            Só para congregações com poucos anciãos: um servo ministerial pode ser designado secretário ou
+            superintendente de serviço. O coordenador continua sendo ancião. O segundo fator vale para eles como para os
+            anciãos.
           </span>
         </label>
         <Interruptor id="comissao-servos" ligado={ligado} aoMudar={alternar} />

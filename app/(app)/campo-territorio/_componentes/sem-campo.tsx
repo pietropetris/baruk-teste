@@ -23,7 +23,10 @@ export function SemCampo({ saidas }: { saidas: SaidaDirigida[] }) {
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [motivo, setMotivo] = useState<Record<string, string>>({});
   const [aberto, setAberto] = useState<string | null>(null);
-  const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [mensagem, setMensagem] = useState<{
+    ok: boolean;
+    texto: string;
+  } | null>(null);
   const chave = (s: SaidaDirigida) => `${s.saida_id}-${s.semana}`;
 
   // Quem já registrou trabalho não precisa deste atalho.
@@ -49,7 +52,7 @@ export function SemCampo({ saidas }: { saidas: SaidaDirigida[] }) {
           Se a saída não aconteceu ou ninguém saiu, informe aqui: o território designado volta para a sequência.
         </p>
       </div>
-      <ul className="divide-y divide-slate-100 border-t border-slate-100">
+      <ul className="divide-y divide-slate-200 border-t border-slate-200">
         {lista.map((s) => (
           <li key={chave(s)} className="space-y-2 px-4 py-3 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -68,7 +71,11 @@ export function SemCampo({ saidas }: { saidas: SaidaDirigida[] }) {
                   onClick={() => agir(s, () => desfazerSemCampo(s.saida_id, s.semana))}
                   className="btn-secondary py-1.5"
                 >
-                  {ocupado === chave(s) ? <LoaderCircle className="size-4 animate-spin" /> : <Undo2 className="size-4" />}
+                  {ocupado === chave(s) ? (
+                    <LoaderCircle className="size-4 animate-spin" />
+                  ) : (
+                    <Undo2 className="size-4" />
+                  )}
                   Desfazer
                 </button>
               ) : aberto === chave(s) ? null : (
@@ -107,9 +114,13 @@ export function SemCampo({ saidas }: { saidas: SaidaDirigida[] }) {
       {mensagem && (
         <p
           role="status"
-          className={`flex items-start gap-1.5 border-t border-slate-100 px-4 py-3 text-sm ${mensagem.ok ? "text-primaria-700" : "text-red-700"}`}
+          className={`flex items-start gap-1.5 border-t border-slate-200 px-4 py-3 text-sm ${mensagem.ok ? "text-primaria-700" : "text-red-700"}`}
         >
-          {mensagem.ok ? <CircleCheck className="mt-0.5 size-4 shrink-0" /> : <CircleAlert className="mt-0.5 size-4 shrink-0" />}
+          {mensagem.ok ? (
+            <CircleCheck className="mt-0.5 size-4 shrink-0" />
+          ) : (
+            <CircleAlert className="mt-0.5 size-4 shrink-0" />
+          )}
           {mensagem.texto}
         </p>
       )}

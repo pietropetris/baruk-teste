@@ -2,8 +2,20 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BellOff, BellRing, ChevronRight, CircleAlert, CircleCheck, LoaderCircle, Mail, Send, Smartphone } from "lucide-react";
+import {
+  Bell,
+  BellOff,
+  BellRing,
+  ChevronRight,
+  CircleAlert,
+  CircleCheck,
+  LoaderCircle,
+  Mail,
+  Send,
+  Smartphone,
+} from "lucide-react";
 import { Interruptor } from "../../_visao/interruptor";
+import { TituloCartao } from "../../_administracao/titulo";
 import { removerInscricao, salvarInscricao, salvarPreferenciaEmail, testarNotificacao } from "./actions";
 import { registrarServiceWorker } from "@/lib/service-worker";
 
@@ -121,12 +133,19 @@ export function GerenciarNotificacoes({
       const teste = await testarNotificacao(nova.endpoint);
       setAviso(
         teste.ok
-          ? { tipo: "ok", texto: "Ativado! Enviamos uma notificação de teste para este aparelho." }
+          ? {
+              tipo: "ok",
+              texto: "Ativado! Enviamos uma notificação de teste para este aparelho.",
+            }
           : { tipo: "erro", texto: teste.mensagem },
       );
     } catch {
       if (Notification.permission === "denied") setEstado("bloqueado");
-      else setAviso({ tipo: "erro", texto: "Não foi possível ativar neste aparelho." });
+      else
+        setAviso({
+          tipo: "erro",
+          texto: "Não foi possível ativar neste aparelho.",
+        });
     } finally {
       setOcupado(false);
     }
@@ -141,7 +160,9 @@ export function GerenciarNotificacoes({
     const r = await removerInscricao(endpoint);
     setInscricao(null);
     setEstado("inativo");
-    setAviso(r.ok ? { tipo: "ok", texto: "Notificações desativadas neste aparelho." } : { tipo: "erro", texto: r.mensagem });
+    setAviso(
+      r.ok ? { tipo: "ok", texto: "Notificações desativadas neste aparelho." } : { tipo: "erro", texto: r.mensagem },
+    );
     setOcupado(false);
   }
 
@@ -165,21 +186,23 @@ export function GerenciarNotificacoes({
   // Só o "onde receber" (aparelho e e-mail). O "o que receber" fica na área
   // Lembretes, com link no fim do card.
   return (
-    <section id="notificacoes" className="card scroll-mt-20 overflow-hidden">
-      <div className="px-5 pt-5 sm:px-6">
-        <h2 className="font-semibold">Notificações</h2>
-        <p className="mt-1 text-sm text-slate-500">
+    <section id="notificacoes" className="card scroll-mt-20 overflow-hidden rounded-3xl">
+      <div className="space-y-3 px-6 pt-6">
+        <TituloCartao icone={Bell}>Notificações</TituloCartao>
+        <p className="text-base text-slate-500">
           Onde os seus lembretes chegam. Quais lembretes você recebe e a que horas, você escolhe em Lembretes.
         </p>
       </div>
 
-      <div className="mt-4 divide-y divide-slate-100 border-t border-slate-100">
+      <div className="mt-4 divide-y divide-slate-200 border-t border-slate-200">
         {chavePublica && (
-          <div className="space-y-3 px-5 py-4 sm:px-6">
-            <div className="flex items-start gap-3">
-              <Smartphone className="mt-0.5 size-5 shrink-0 text-primaria-600" />
+          <div className="space-y-3 px-6 py-5">
+            <div className="flex items-start gap-4">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-slate-200/70 text-slate-600">
+                <Smartphone className="size-5" />
+              </span>
               <div className="min-w-0 flex-1 text-sm">
-                <p className="font-medium text-slate-900">Neste aparelho</p>
+                <p className="text-lg font-bold text-slate-900">Neste aparelho</p>
                 <p className="text-slate-500">
                   No celular ou computador, mesmo com o Baruk fechado. Ative em cada aparelho que você usa.
                 </p>
@@ -199,21 +222,21 @@ export function GerenciarNotificacoes({
             {estado === "carregando" && <div className="skeleton h-6 w-48" />}
             {estado === "sem-suporte" && (
               <p className="text-sm text-slate-600">
-                Este navegador não recebe notificações. No celular, use o Chrome (Android) ou o Baruk
-                instalado na tela de início (iPhone).
+                Este navegador não recebe notificações. No celular, use o Chrome (Android) ou o Baruk instalado na tela
+                de início (iPhone).
               </p>
             )}
             {estado === "iphone-instalar" && (
               <p className="text-sm text-slate-600">
-                No iPhone, as notificações só funcionam com o Baruk instalado: toque em Compartilhar →
-                &ldquo;Adicionar à Tela de Início&rdquo;, abra o Baruk pelo ícone e volte a esta página.
+                No iPhone, as notificações só funcionam com o Baruk instalado: toque em Compartilhar → &ldquo;Adicionar
+                à Tela de Início&rdquo;, abra o Baruk pelo ícone e volte a esta página.
               </p>
             )}
             {estado === "bloqueado" && (
               <p className="flex items-start gap-2 text-sm text-amber-800">
                 <BellOff className="mt-0.5 size-4 shrink-0" />
-                As notificações estão bloqueadas para o Baruk neste navegador. Libere nas configurações
-                do site (ícone ao lado do endereço) e recarregue a página.
+                As notificações estão bloqueadas para o Baruk neste navegador. Libere nas configurações do site (ícone
+                ao lado do endereço) e recarregue a página.
               </p>
             )}
             {estado === "ativo" && (
@@ -223,9 +246,9 @@ export function GerenciarNotificacoes({
                   Enviar teste
                 </button>
                 <p className="text-xs text-slate-500">
-                  Chegou sem som? O som e a vibração são escolhidos no celular. No Android:
-                  Configurações → Apps → Chrome (ou Baruk) → Notificações → o site do Baruk → Padrão.
-                  No iPhone: Ajustes → Notificações → Baruk.
+                  Chegou sem som? O som e a vibração são escolhidos no celular. No Android: Configurações → Apps →
+                  Chrome (ou Baruk) → Notificações → o site do Baruk → Padrão. No iPhone: Ajustes → Notificações →
+                  Baruk.
                 </p>
               </div>
             )}
@@ -233,10 +256,12 @@ export function GerenciarNotificacoes({
         )}
 
         {emailDisponivel && (
-          <div className="flex items-start gap-3 px-5 py-4 text-sm sm:px-6">
-            <Mail className="mt-0.5 size-5 shrink-0 text-primaria-600" />
+          <div className="flex items-start gap-4 px-6 py-5 text-sm">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-slate-200/70 text-slate-600">
+              <Mail className="size-5" />
+            </span>
             <label htmlFor="notificacoes-email" className="min-w-0 flex-1 cursor-pointer">
-              <span className="block font-medium text-slate-900">Por e-mail</span>
+              <span className="block text-lg font-bold text-slate-900">Por e-mail</span>
               <span className="block text-slate-500">
                 {emailLogin ? `Enviados para ${emailLogin}.` : "Enviados para o e-mail do seu login."}
               </span>
@@ -247,20 +272,24 @@ export function GerenciarNotificacoes({
 
         <Link
           href="/lembretes"
-          className="flex items-center gap-3 px-5 py-3.5 text-sm font-medium text-primaria-700 transition hover:bg-slate-50 sm:px-6"
+          className="flex items-center gap-4 px-6 py-4 text-base font-bold text-primaria-900 transition hover:bg-slate-50"
         >
-          <BellRing className="size-4 shrink-0" />
+          <BellRing className="size-5 shrink-0 text-slate-600" />
           <span className="flex-1">Escolher meus lembretes</span>
-          <ChevronRight className="size-4 shrink-0 text-slate-300" />
+          <ChevronRight className="size-5 shrink-0 text-slate-400" />
         </Link>
       </div>
 
       {aviso && (
         <p
           role={aviso.tipo === "erro" ? "alert" : "status"}
-          className={`flex items-center gap-2 border-t border-slate-100 px-5 py-3 text-sm sm:px-6 ${aviso.tipo === "erro" ? "text-red-700" : "text-emerald-700"}`}
+          className={`flex items-center gap-2 border-t border-slate-200 px-6 py-3 text-sm ${aviso.tipo === "erro" ? "text-red-700" : "text-emerald-700"}`}
         >
-          {aviso.tipo === "erro" ? <CircleAlert className="size-4 shrink-0" /> : <CircleCheck className="size-4 shrink-0" />}
+          {aviso.tipo === "erro" ? (
+            <CircleAlert className="size-4 shrink-0" />
+          ) : (
+            <CircleCheck className="size-4 shrink-0" />
+          )}
           {aviso.texto}
         </p>
       )}

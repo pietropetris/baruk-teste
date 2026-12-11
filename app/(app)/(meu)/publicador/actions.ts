@@ -11,20 +11,23 @@ export type RelatorioState = {
   mensagem?: string;
 };
 
-export async function enviarRelatorio(
-  _prev: RelatorioState,
-  formData: FormData,
-): Promise<RelatorioState> {
+export async function enviarRelatorio(_prev: RelatorioState, formData: FormData): Promise<RelatorioState> {
   const mes = String(formData.get("mes") ?? "");
   const estudos = inteiro(formData.get("estudos"), 999);
   const observacoes = String(formData.get("observacoes") ?? "").trim() || null;
 
   // Só o mês atual e o anterior podem ser enviados (o RLS garante o mesmo).
   if (!mesesAbertos().includes(mes)) {
-    return { status: "erro", mensagem: "Este mês não está mais aberto para envio." };
+    return {
+      status: "erro",
+      mensagem: "Este mês não está mais aberto para envio.",
+    };
   }
   if (estudos === null) {
-    return { status: "erro", mensagem: "Estudos bíblicos devem ser um número inteiro." };
+    return {
+      status: "erro",
+      mensagem: "Estudos bíblicos devem ser um número inteiro.",
+    };
   }
 
   const supabase = await createClient();
@@ -49,15 +52,15 @@ export async function enviarRelatorio(
 
   if (erroPessoa || !pessoa) {
     console.error("Erro ao carregar cadastro para o relatório:", erroPessoa);
-    return { status: "erro", mensagem: "Seu cadastro não foi encontrado. Fale com o secretário." };
+    return {
+      status: "erro",
+      mensagem: "Seu cadastro não foi encontrado. Fale com o secretário.",
+    };
   }
 
   // Serviço de tempo integral vem do cadastro; senão, PA se marcado.
   const tipo: TipoServico =
-    servicoIntegral(pessoa) ??
-    (formData.get("auxiliar") === "on"
-      ? "pioneiro_auxiliar"
-      : "publicador");
+    servicoIntegral(pessoa) ?? (formData.get("auxiliar") === "on" ? "pioneiro_auxiliar" : "publicador");
 
   let horas = 0;
   let abono = 0;
@@ -66,12 +69,18 @@ export async function enviarRelatorio(
   if (ehPioneiro(tipo)) {
     const valor = inteiro(formData.get("horas"), 744);
     if (valor === null) {
-      return { status: "erro", mensagem: "Horas devem ser um número inteiro entre 0 e 744." };
+      return {
+        status: "erro",
+        mensagem: "Horas devem ser um número inteiro entre 0 e 744.",
+      };
     }
     // Abono (LDC) é só de pioneiros regulares.
     const valorAbono = tipo === "pioneiro_regular" ? inteiro(formData.get("horas_abono"), 744) : 0;
     if (valorAbono === null) {
-      return { status: "erro", mensagem: "O abono deve ser um número inteiro de horas." };
+      return {
+        status: "erro",
+        mensagem: "O abono deve ser um número inteiro de horas.",
+      };
     }
     horas = valor;
     abono = valorAbono;
@@ -98,9 +107,15 @@ export async function enviarRelatorio(
 
   if (error) {
     console.error("Erro ao enviar relatório:", error);
-    return { status: "erro", mensagem: "Não foi possível enviar. Tente novamente." };
+    return {
+      status: "erro",
+      mensagem: "Não foi possível enviar. Tente novamente.",
+    };
   }
 
   refresh();
-  return { status: "sucesso", mensagem: `Relatório de ${rotuloMes(mes)} enviado com sucesso!` };
+  return {
+    status: "sucesso",
+    mensagem: `Relatório de ${rotuloMes(mes)} enviado com sucesso!`,
+  };
 }

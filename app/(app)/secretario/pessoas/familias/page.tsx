@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Info } from "lucide-react";
 import { exigirSecretario } from "@/lib/permissoes";
 import { Familias } from "./familias";
 
@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Famílias" };
 
 export default function FamiliasPage() {
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
+    <div className="mx-auto max-w-5xl space-y-5">
       <Link
         href="/secretario/pessoas"
         className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-900"
@@ -18,12 +18,13 @@ export default function FamiliasPage() {
         Pessoas da Congregação
       </Link>
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Famílias</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Cônjuges, pais, filhos, irmãos… Nas partes do ministério, irmão e irmã só fazem uma parte juntos se forem da
-          mesma família.
-        </p>
+        <h1 className="text-3xl font-bold tracking-tight">Famílias</h1>
       </div>
+      <p className="flex items-start gap-3 rounded-2xl bg-slate-200/60 px-5 py-4 text-base text-slate-600">
+        <Info className="mt-0.5 size-5 shrink-0" />
+        Cônjuges, pais, filhos, irmãos… Nas partes do ministério, irmão e irmã só fazem uma parte juntos se forem da
+        mesma família.
+      </p>
       <Suspense fallback={<div className="skeleton h-64 rounded-2xl" />}>
         <Conteudo />
       </Suspense>
@@ -40,10 +41,10 @@ async function Conteudo() {
       .eq("congregacao_id", pessoa.congregacao_id)
       .order("nome")
       .overrideTypes<{ id: number; nome: string }[], { merge: false }>(),
-    supabase.from("familias_membros").select("pessoa_id, familia_id").overrideTypes<
-      { pessoa_id: string; familia_id: number }[],
-      { merge: false }
-    >(),
+    supabase
+      .from("familias_membros")
+      .select("pessoa_id, familia_id")
+      .overrideTypes<{ pessoa_id: string; familia_id: number }[], { merge: false }>(),
     supabase
       .from("pessoas")
       .select("id, nome")

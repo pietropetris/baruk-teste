@@ -17,7 +17,7 @@ export default function Pagina() {
   return (
     <div data-tela-cheia className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Territórios</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Territórios</h1>
         <p className="mt-1 text-sm text-slate-500">Limites, quadras e casas de cada território no mapa.</p>
       </div>
       <Suspense fallback={<div className="skeleton h-[32rem] w-full rounded-xl" />}>
@@ -32,7 +32,15 @@ async function Conteudo() {
   const { territorios: temAcesso, territoriosEditar } = await getAcessos();
   if (!pessoa || !temAcesso) redirect("/");
 
-  const [{ data, error }, { data: congregacao }, { data: contagem }, { data: podeNaoVisitar }, gruposRes, gruposTerrRes, pontosTpRes] = await Promise.all([
+  const [
+    { data, error },
+    { data: congregacao },
+    { data: contagem },
+    { data: podeNaoVisitar },
+    gruposRes,
+    gruposTerrRes,
+    pontosTpRes,
+  ] = await Promise.all([
     supabase.rpc("territorios_mapa"),
     supabase
       .from("congregacoes")
@@ -53,7 +61,12 @@ async function Conteudo() {
   const pontosTp = (pontosTpRes.data ?? []) as PontoTP[];
   const grupos = (gruposRes.data ?? []) as { id: number; nome: string }[];
   const grupoDosTerritorios = Object.fromEntries(
-    ((gruposTerrRes.data ?? []) as { territorio_id: string; grupo_id: number }[]).map((g) => [g.territorio_id, g.grupo_id]),
+    (
+      (gruposTerrRes.data ?? []) as {
+        territorio_id: string;
+        grupo_id: number;
+      }[]
+    ).map((g) => [g.territorio_id, g.grupo_id]),
   );
   const casasPorTerritorio = Object.fromEntries(
     ((contagem ?? []) as { territorio_id: string; casas: number }[]).map((c) => [c.territorio_id, c.casas]),
@@ -90,18 +103,18 @@ async function Conteudo() {
           </Link>
         </p>
       )}
-    <MapaTerritorios
-      territorios={(data ?? []) as Territorio[]}
-      config={configMapa()}
-      local={local}
-      fontes={fontesCasas()}
-      casasPorTerritorio={casasPorTerritorio}
-      podeNaoVisitar={podeNaoVisitar === true}
-      podeEditar={territoriosEditar}
-      grupos={grupos}
-      grupoDosTerritorios={grupoDosTerritorios}
-      pontosTp={pontosTp}
-    />
+      <MapaTerritorios
+        territorios={(data ?? []) as Territorio[]}
+        config={configMapa()}
+        local={local}
+        fontes={fontesCasas()}
+        casasPorTerritorio={casasPorTerritorio}
+        podeNaoVisitar={podeNaoVisitar === true}
+        podeEditar={territoriosEditar}
+        grupos={grupos}
+        grupoDosTerritorios={grupoDosTerritorios}
+        pontosTp={pontosTp}
+      />
     </>
   );
 }

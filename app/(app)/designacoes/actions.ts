@@ -36,8 +36,7 @@ function resultado(error: { code?: string; message: string } | null, padrao: str
 }
 
 const idOuNulo = (v: unknown) => (typeof v === "string" && UUID.test(v) ? v : null);
-const textoOuNulo = (v: unknown, max: number) =>
-  typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null;
+const textoOuNulo = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 
 // Reuniões -----------------------------------------------------------------
 
@@ -157,21 +156,32 @@ export type SaidaEnviada = {
   dirigente_fixo_id: string | null;
   /** Saída avulsa: a data (AAAA-MM-DD); o dia da semana vem dela. Nulo = saída fixa, toda semana. */
   data?: string | null;
-  /** Motivo da saída avulsa (feriado, visita do superintendente…). */
+  /** Ocasião da saída avulsa (campanha, evento, feriado…). */
   descricao?: string | null;
+  /** A saída avulsa é da programação da visita do superintendente. */
+  visita?: boolean;
   /** Grupos de campo da saída; vazio = a congregação toda. Vários = um encontro, uma linha por grupo. */
   grupos?: number[];
 };
 
-export async function salvarSaida(dados: SaidaEnviada): Promise<Resultado> {
+/** Resultado de salvarSaida: com o id da saída (a linha de menor id, que fica ligada ao testemunho público). */
+export type ResultadoSaida = Resultado & { id?: number };
+
+export async function salvarSaida(dados: SaidaEnviada): Promise<ResultadoSaida> {
   const dataAvulsa = typeof dados?.data === "string" && dados.data !== "" ? dados.data : null;
   if (dataAvulsa !== null) {
     const d = new Date(`${dataAvulsa}T12:00:00Z`);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dataAvulsa) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== dataAvulsa) {
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(dataAvulsa) ||
+      Number.isNaN(d.getTime()) ||
+      d.toISOString().slice(0, 10) !== dataAvulsa
+    ) {
       return falha("Informe a data da saída avulsa (dd/mm/aaaa).");
     }
   }
-  const descricao = dataAvulsa ? (typeof dados?.descricao === "string" ? dados.descricao.trim().slice(0, 80) : "") || null : null;
+  const descricao = dataAvulsa
+    ? (typeof dados?.descricao === "string" ? dados.descricao.trim().slice(0, 80) : "") || null
+    : null;
   if (dataAvulsa && dados.local === "alternado") return falha("Uma saída avulsa precisa ser urbana ou rural.");
   const dia = dataAvulsa ? ((new Date(`${dataAvulsa}T12:00:00Z`).getUTCDay() + 6) % 7) + 1 : Number(dados?.dia_semana);
   if (!Number.isInteger(dia) || dia < 1 || dia > 7) return falha("Escolha o dia.");
@@ -179,16 +189,22 @@ export async function salvarSaida(dados: SaidaEnviada): Promise<Resultado> {
     return falha("Informe o horário (ex.: 08:30).");
   }
   const duracao = Number(dados?.duracao_minutos ?? 120);
-  if (!Number.isInteger(duracao) || duracao < 15 || duracao > 480) return falha("Informe a duração da saída (de 15 minutos a 8 horas).");
+  if (!Number.isInteger(duracao) || duracao < 15 || duracao > 480)
+    return falha("Informe a duração da saída (de 15 minutos a 8 horas).");
   if (!["urbano", "rural", "alternado"].includes(dados.local)) return falha("Escolha o local.");
   const alternado = dados.local === "alternado";
-  if (alternado && (!semanaValida(dados.alternancia_inicio) || !["urbano", "rural"].includes(dados.alternancia_local ?? ""))) {
+  if (
+    alternado &&
+    (!semanaValida(dados.alternancia_inicio) || !["urbano", "rural"].includes(dados.alternancia_local ?? ""))
+  ) {
     return falha("Na saída alternada, diga o local desta semana.");
   }
   const ctx = await contexto();
   if (!ctx) return falha("Seu cadastro não está ativo.");
 
-  const grupos = [...new Set((Array.isArray(dados.grupos) ? dados.grupos : []).filter((g) => Number.isInteger(g)))] as number[];
+  const grupos = [
+    ...new Set((Array.isArray(dados.grupos) ? dados.grupos : []).filter((g) => Number.isInteger(g))),
+  ] as number[];
   if (grupos.length > 12) return falha("Escolha até 12 grupos.");
   if (grupos.length > 0) {
     const { data: validos, error: erroGrupos } = await ctx.supabase
@@ -200,7 +216,11 @@ export async function salvarSaida(dados: SaidaEnviada): Promise<Resultado> {
   }
 
   // Linhas que já existem desta saída (se ela reúne grupos, todas as do encontro).
-  type Linha = { id: number; grupo_id: number | null; encontro_id: string | null };
+  type Linha = {
+    id: number;
+    grupo_id: number | null;
+    encontro_id: string | null;
+  };
   let existentes: Linha[] = [];
   if (Number.isInteger(dados.id)) {
     const { data: base, error: erroBase } = await ctx.supabase
@@ -233,6 +253,7 @@ export async function salvarSaida(dados: SaidaEnviada): Promise<Resultado> {
     dia_semana: dia,
     data: dataAvulsa,
     descricao,
+    visita: Boolean(dataAvulsa && dados.visita),
     horario: dados.horario,
     duracao_minutos: duracao,
     local: dados.local,
@@ -257,23 +278,34 @@ export async function salvarSaida(dados: SaidaEnviada): Promise<Resultado> {
   for (const p of pares) {
     if (p.id === null && livres.length > 0) p.id = livres.shift()!.id;
   }
+  const ids: number[] = [];
   for (const p of pares) {
     const q = ctx.supabase.from("saidas_campo");
-    const { error } =
-      p.id === null
-        ? await q.insert(linhaDe(p.alvo))
-        : await q.update(linhaDe(p.alvo)).eq("id", p.id).eq("congregacao_id", ctx.congregacao);
-    if (error) return resultado(error, "Não foi possível salvar a saída.");
+    if (p.id === null) {
+      const { data: nova, error } = await q.insert(linhaDe(p.alvo)).select("id").single<{ id: number }>();
+      if (error) return resultado(error, "Não foi possível salvar a saída.");
+      ids.push(nova.id);
+    } else {
+      const { error } = await q.update(linhaDe(p.alvo)).eq("id", p.id).eq("congregacao_id", ctx.congregacao);
+      if (error) return resultado(error, "Não foi possível salvar a saída.");
+      ids.push(p.id);
+    }
   }
   if (livres.length > 0) {
     const { error } = await ctx.supabase
       .from("saidas_campo")
       .delete()
-      .in("id", livres.map((l) => l.id))
+      .in(
+        "id",
+        livres.map((l) => l.id),
+      )
       .eq("congregacao_id", ctx.congregacao);
     if (error) return resultado(error, "Não foi possível salvar a saída.");
   }
-  return resultado(null, "Não foi possível salvar a saída.", "Saída salva.");
+  return {
+    ...resultado(null, "Não foi possível salvar a saída.", "Saída salva."),
+    id: Math.min(...ids),
+  };
 }
 
 export async function excluirSaida(id: unknown): Promise<Resultado> {
@@ -289,7 +321,11 @@ export async function excluirSaida(id: unknown): Promise<Resultado> {
 }
 
 /** Dirigentes da semana: [{saida_id, dirigente_id}] (vazio = sem dirigente). */
-export async function salvarDirigentes(semana: unknown, dirigentes: unknown, encontros: unknown = []): Promise<Resultado> {
+export async function salvarDirigentes(
+  semana: unknown,
+  dirigentes: unknown,
+  encontros: unknown = [],
+): Promise<Resultado> {
   if (!semanaValida(semana)) return falha("Semana inválida.");
   if (!Array.isArray(dirigentes) || dirigentes.length > 50) return falha("Dirigentes inválidos.");
   const ctx = await contexto();
@@ -313,7 +349,9 @@ export async function salvarDirigentes(semana: unknown, dirigentes: unknown, enc
     }));
   if (linhas.length === 0 && doEncontro.length === 0) return { ok: true };
   if (doEncontro.length > 0) {
-    const { error } = await ctx.supabase.from("encontros_dirigentes").upsert(doEncontro, { onConflict: "encontro_id,semana" });
+    const { error } = await ctx.supabase
+      .from("encontros_dirigentes")
+      .upsert(doEncontro, { onConflict: "encontro_id,semana" });
     if (error) return resultado(error, "Não foi possível salvar os dirigentes.");
   }
   if (linhas.length > 0) {
@@ -337,9 +375,11 @@ export async function criarGrupoLimpeza(nome: unknown): Promise<Resultado> {
     .order("ordem", { ascending: false })
     .limit(1)
     .maybeSingle<{ ordem: number }>();
-  const { error } = await ctx.supabase
-    .from("grupos_limpeza")
-    .insert({ congregacao_id: ctx.congregacao, nome: texto, ordem: (ultimo?.ordem ?? 0) + 1 });
+  const { error } = await ctx.supabase.from("grupos_limpeza").insert({
+    congregacao_id: ctx.congregacao,
+    nome: texto,
+    ordem: (ultimo?.ordem ?? 0) + 1,
+  });
   return resultado(error, "Não foi possível criar o grupo.", "Grupo criado.");
 }
 
@@ -430,9 +470,14 @@ export async function definirExcecaoLimpeza(semana: unknown, grupoId: unknown): 
     grupoId === null
       ? await ctx.supabase.from("limpeza_semanas").delete().eq("congregacao_id", ctx.congregacao).eq("semana", semana)
       : Number.isInteger(grupoId)
-        ? await ctx.supabase
-            .from("limpeza_semanas")
-            .upsert({ congregacao_id: ctx.congregacao, semana, grupo_id: grupoId as number }, { onConflict: "congregacao_id,semana" })
+        ? await ctx.supabase.from("limpeza_semanas").upsert(
+            {
+              congregacao_id: ctx.congregacao,
+              semana,
+              grupo_id: grupoId as number,
+            },
+            { onConflict: "congregacao_id,semana" },
+          )
         : { error: { message: "Grupo inválido." } };
   return resultado(error, "Não foi possível salvar a semana.", "Semana salva.");
 }
@@ -471,7 +516,11 @@ export async function designarTerritoriosSemana(semana: unknown): Promise<Result
     r.sem_unidade > 0
       ? ` ${r.sem_unidade} ${r.sem_unidade === 1 ? "saída ficou" : "saídas ficaram"} sem território disponível (todos cobertos ou já designados, ou sem território cadastrado deste tipo).`
       : "";
-  return resultado(null, "", `${r.designadas} ${r.designadas === 1 ? "saída designada" : "saídas designadas"}.${aviso}`);
+  return resultado(
+    null,
+    "",
+    `${r.designadas} ${r.designadas === 1 ? "saída designada" : "saídas designadas"}.${aviso}`,
+  );
 }
 
 export async function removerDesignacaoTerritorio(semana: unknown, saidaId: unknown): Promise<Resultado> {
@@ -541,10 +590,15 @@ const MAXIMO_SEMANAS_SORTEIO = 12;
 const erroSorteio = (mensagem: string) => ({ ok: false as const, mensagem });
 
 /** Dados para sortear as semanas escolhidas (a tela sorteia e mostra a prévia; nada é salvo). */
-export async function carregarSorteio(semanas: unknown): Promise<
-  { ok: true; dados: Awaited<ReturnType<typeof carregarDadosSorteio>> } | { ok: false; mensagem: string }
-> {
-  if (!Array.isArray(semanas) || semanas.length === 0 || semanas.length > MAXIMO_SEMANAS_SORTEIO || !semanas.every(semanaValida)) {
+export async function carregarSorteio(
+  semanas: unknown,
+): Promise<{ ok: true; dados: Awaited<ReturnType<typeof carregarDadosSorteio>> } | { ok: false; mensagem: string }> {
+  if (
+    !Array.isArray(semanas) ||
+    semanas.length === 0 ||
+    semanas.length > MAXIMO_SEMANAS_SORTEIO ||
+    !semanas.every(semanaValida)
+  ) {
     return erroSorteio("Escolha de 1 a 12 semanas.");
   }
   const ctx = await contexto();
@@ -567,23 +621,37 @@ export type DecisaoSorteio = {
   conferiu: boolean;
   editado: boolean;
   resultado: "aplicado" | "parcial" | "nao_aplicado";
-  resumo: { semanasAplicadas: number; semanasComFalha: number; designacoesEditadas: number };
+  resumo: {
+    semanasAplicadas: number;
+    semanasComFalha: number;
+    designacoesEditadas: number;
+  };
 };
 
 /** Guarda no log a decisão sobre a prévia (migração 047). */
 export async function registrarAprovacaoSorteio(d: DecisaoSorteio): Promise<Resultado> {
-  if (!Array.isArray(d?.semanas) || d.semanas.length < 1 || d.semanas.length > MAXIMO_SEMANAS_SORTEIO || !d.semanas.every(semanaValida)) {
+  if (
+    !Array.isArray(d?.semanas) ||
+    d.semanas.length < 1 ||
+    d.semanas.length > MAXIMO_SEMANAS_SORTEIO ||
+    !d.semanas.every(semanaValida)
+  ) {
     return falha("Semanas inválidas.");
   }
-  if (!Array.isArray(d.areas) || d.areas.length < 1 || !d.areas.every((a) => AREAS_SORTEIO.includes(a))) return falha("Áreas inválidas.");
+  if (!Array.isArray(d.areas) || d.areas.length < 1 || !d.areas.every((a) => AREAS_SORTEIO.includes(a)))
+    return falha("Áreas inválidas.");
   if (!["aplicado", "parcial", "nao_aplicado"].includes(d.resultado)) return falha("Resultado inválido.");
   const ctx = await contexto();
   if (!ctx) return falha("Seu cadastro não está ativo.");
-  const inteiro = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < 10_000 ? (v as number) : 0);
+  const inteiro = (v: unknown) =>
+    Number.isInteger(v) && (v as number) >= 0 && (v as number) < 10_000 ? (v as number) : 0;
   const { error } = await ctx.supabase.rpc("registrar_aprovacao_sorteio", {
     semanas_sorteadas: d.semanas,
     areas_sorteadas: d.areas,
-    opcoes_usadas: { manter: d.manter === true, incluir_irmas: d.incluirIrmas === true },
+    opcoes_usadas: {
+      manter: d.manter === true,
+      incluir_irmas: d.incluirIrmas === true,
+    },
     conferiu_previa: d.conferiu === true,
     previa_editada: d.editado === true,
     resultado_final: d.resultado,

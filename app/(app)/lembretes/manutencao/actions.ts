@@ -9,12 +9,15 @@ import { mensagemDoBanco } from "@/lib/permissoes";
 // confere de novo: as policies de manutencao_lembretes só deixam o contato da
 // congregação ler e mexer.
 
-export type Valores = { objeto: string; servico: string; vencimento: string; lembrarEm: string };
+export type Valores = {
+  objeto: string;
+  servico: string;
+  vencimento: string;
+  lembrarEm: string;
+};
 
 export type ManutencaoState =
-  | { status: "idle" }
-  | { status: "sucesso"; mensagem: string }
-  | { status: "erro"; mensagem: string; valores: Valores };
+  { status: "idle" } | { status: "sucesso"; mensagem: string } | { status: "erro"; mensagem: string; valores: Valores };
 
 const texto = (f: FormData, campo: string) => String(f.get(campo) ?? "").trim();
 
@@ -25,7 +28,11 @@ export async function criarManutencao(_anterior: ManutencaoState, formData: Form
     vencimento: texto(formData, "vencimento"),
     lembrarEm: texto(formData, "lembrar_em"),
   };
-  const erro = (mensagem: string): ManutencaoState => ({ status: "erro", mensagem, valores });
+  const erro = (mensagem: string): ManutencaoState => ({
+    status: "erro",
+    mensagem,
+    valores,
+  });
 
   if (!valores.objeto || valores.objeto.length > 120) return erro("Informe o objeto ou alvo (até 120 caracteres).");
   if (!valores.servico || valores.servico.length > 200) return erro("Informe o serviço (até 200 caracteres).");
@@ -67,7 +74,10 @@ export async function concluirManutencao(id: unknown, concluido: unknown): Promi
     .eq("id", id);
   if (error) {
     console.error("Erro ao atualizar manutenção:", error);
-    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível atualizar.") };
+    return {
+      ok: false,
+      mensagem: mensagemDoBanco(error, "Não foi possível atualizar."),
+    };
   }
   refresh();
   return { ok: true };
@@ -79,7 +89,10 @@ export async function excluirManutencao(id: unknown): Promise<Resultado> {
   const { error } = await supabase.from("manutencao_lembretes").delete().eq("id", id);
   if (error) {
     console.error("Erro ao excluir manutenção:", error);
-    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível excluir.") };
+    return {
+      ok: false,
+      mensagem: mensagemDoBanco(error, "Não foi possível excluir."),
+    };
   }
   refresh();
   return { ok: true };

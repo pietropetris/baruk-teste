@@ -3,14 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarDays, CircleCheck, CircleDashed } from "lucide-react";
 import { getPessoa } from "@/lib/pessoa";
-import {
-  deslocarMes,
-  formatarDataHora,
-  mesEmAndamento,
-  mesesAbertos,
-  paraData,
-  rotuloMesTitulo,
-} from "@/lib/mes";
+import { deslocarMes, formatarDataHora, mesEmAndamento, mesesAbertos, paraData, rotuloMesTitulo } from "@/lib/mes";
 import { servicoIntegral, SIGLA_SERVICO, type Relatorio } from "@/lib/types";
 import { canaisNotificacao } from "@/lib/notificacoes/config";
 import { relatorioFaladoDisponivel } from "@/lib/ia/relatorio-falado";
@@ -29,11 +22,7 @@ export default function PublicadorPage({ searchParams }: PageProps<"/publicador"
   );
 }
 
-async function PainelPublicador({
-  searchParams,
-}: {
-  searchParams: PageProps<"/publicador">["searchParams"];
-}) {
+async function PainelPublicador({ searchParams }: { searchParams: PageProps<"/publicador">["searchParams"] }) {
   const { supabase, userId, pessoa, erroPessoa } = await getPessoa();
   if (erroPessoa || !pessoa) {
     return <CadastroIndisponivel userId={userId} erro={erroPessoa?.message} />;
@@ -61,7 +50,11 @@ async function PainelPublicador({
   if (canais.push || canais.email) {
     const [aparelhos, preferencia] = await Promise.all([
       supabase.from("push_inscricoes").select("id", { count: "exact", head: true }).eq("pessoa_id", pessoa.id),
-      supabase.from("notificacoes_preferencias").select("email").eq("pessoa_id", pessoa.id).maybeSingle<{ email: boolean }>(),
+      supabase
+        .from("notificacoes_preferencias")
+        .select("email")
+        .eq("pessoa_id", pessoa.id)
+        .maybeSingle<{ email: boolean }>(),
     ]);
     convidarLembretes = !aparelhos.error && (aparelhos.count ?? 0) === 0 && !preferencia.data?.email;
   }
@@ -78,15 +71,13 @@ async function PainelPublicador({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          Meu relatório
-        </h1>
+        <h1 className="text-3xl font-bold tracking-tight">Meu relatório</h1>
       </div>
 
       <SeletorMes abertos={abertos} selecionado={mes} enviados={abertos.filter(doMes)} />
 
       <section className="card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-4 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/60 px-5 py-4 sm:px-6">
           <div className="flex items-center gap-3">
             <span className="flex size-10 items-center justify-center rounded-xl bg-primaria-50 text-primaria-600">
               <CalendarDays className="size-5" />
@@ -130,15 +121,10 @@ async function PainelPublicador({
 
       {historico.length > 0 && (
         <section className="card">
-          <h2 className="border-b border-slate-100 px-5 py-4 text-sm font-semibold sm:px-6">
-            Relatórios anteriores
-          </h2>
-          <ul className="divide-y divide-slate-100">
+          <h2 className="border-b border-slate-200 px-5 py-4 text-sm font-semibold sm:px-6">Relatórios anteriores</h2>
+          <ul className="divide-y divide-slate-200">
             {historico.map((r) => (
-              <li
-                key={r.id}
-                className="flex items-center justify-between gap-4 px-5 py-3 text-sm sm:px-6"
-              >
+              <li key={r.id} className="flex items-center justify-between gap-4 px-5 py-3 text-sm sm:px-6">
                 <span className="flex items-center gap-2">
                   <span>{rotuloMesTitulo(r.mes.slice(0, 7))}</span>
                   {r.tipo_servico !== "publicador" && (
@@ -152,10 +138,7 @@ async function PainelPublicador({
                     <>
                       <Horas horas={r.horas} />
                       {r.horas_abono > 0 && (
-                        <span className="text-xs font-medium text-primaria-600">
-                          {" "}
-                          + {r.horas_abono} LDC
-                        </span>
+                        <span className="text-xs font-medium text-primaria-600"> + {r.horas_abono} LDC</span>
                       )}
                     </>
                   ) : r.participou_ministerio ? (
@@ -194,9 +177,7 @@ function SeletorMes({
             href={`/publicador?mes=${m}`}
             aria-current={ativo ? "page" : undefined}
             className={`flex items-center justify-center gap-2 rounded-2xl px-3 py-2 text-sm font-medium transition ${
-              ativo
-                ? "bg-primaria-600 text-white shadow-sm"
-                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              ativo ? "bg-primaria-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             }`}
           >
             {enviado ? (

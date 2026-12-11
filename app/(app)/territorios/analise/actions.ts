@@ -12,16 +12,17 @@ const DATA = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type PedidoAnalise =
-  | { modo: "registro"; de: string; ate: string }
-  | { modo: "ultima" }
-  | { modo: "medias"; meses: 3 | 6 | 12 };
+  { modo: "registro"; de: string; ate: string } | { modo: "ultima" } | { modo: "medias"; meses: 3 | 6 | 12 };
 
 export type ResultadoAtividades = { ok: true; atividades: AtividadeBruta[] } | { ok: false; mensagem: string };
 
 const hojeBrasilia = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(
-    new Date(),
-  );
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 
 function mesesAtras(hoje: string, meses: number): string {
   const [a, m, d] = hoje.split("-").map(Number);
@@ -52,10 +53,17 @@ export async function carregarAtividades(pedido: PedidoAnalise): Promise<Resulta
     return { ok: false, mensagem: "Pedido inválido." };
   }
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("analise_atividades", { desde, ate, so_ultimas: ultimas });
+  const { data, error } = await supabase.rpc("analise_atividades", {
+    desde,
+    ate,
+    so_ultimas: ultimas,
+  });
   if (error) {
     console.error("Erro na análise dos territórios:", error.code, error.message);
-    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível carregar a análise.") };
+    return {
+      ok: false,
+      mensagem: mensagemDoBanco(error, "Não foi possível carregar a análise."),
+    };
   }
   return { ok: true, atividades: (data ?? []) as AtividadeBruta[] };
 }
@@ -66,9 +74,20 @@ export type MapaAnalise = {
     numero: string;
     nome: string | null;
     limite: MultiPolygon;
-    divisoes: { id: string; nome: string; ordem: number; contorno: MultiPolygon }[];
+    divisoes: {
+      id: string;
+      nome: string;
+      ordem: number;
+      contorno: MultiPolygon;
+    }[];
   }[];
-  casas: { atividade: string; id: string; tipo: string; estado: "feito" | "nao_encontrado" | "pendente" | "nao_visitar"; contorno: Polygon }[];
+  casas: {
+    atividade: string;
+    id: string;
+    tipo: string;
+    estado: "feito" | "nao_encontrado" | "pendente" | "nao_visitar";
+    contorno: Polygon;
+  }[];
 };
 
 export async function carregarMapaAnalise(
@@ -81,7 +100,10 @@ export async function carregarMapaAnalise(
   const { data, error } = await supabase.rpc("analise_mapa", { atividades });
   if (error) {
     console.error("Erro no mapa da análise:", error.code, error.message);
-    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível carregar o mapa.") };
+    return {
+      ok: false,
+      mensagem: mensagemDoBanco(error, "Não foi possível carregar o mapa."),
+    };
   }
   return { ok: true, mapa: data as MapaAnalise };
 }

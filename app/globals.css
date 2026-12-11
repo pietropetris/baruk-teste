@@ -65,10 +65,26 @@
   --color-primaria-950: #eef7f4;
 
   /* Cores de status: fundos com um toque da cor, textos nos tons claros. */
-  --color-amber-50: color-mix(in oklab, oklch(76.9% 0.188 70.08) 12%, var(--escuro-superficie));
-  --color-amber-100: color-mix(in oklab, oklch(76.9% 0.188 70.08) 18%, var(--escuro-superficie));
-  --color-amber-200: color-mix(in oklab, oklch(76.9% 0.188 70.08) 30%, var(--escuro-superficie));
-  --color-amber-300: color-mix(in oklab, oklch(76.9% 0.188 70.08) 42%, var(--escuro-superficie));
+  --color-amber-50: color-mix(
+    in oklab,
+    oklch(76.9% 0.188 70.08) 12%,
+    var(--escuro-superficie)
+  );
+  --color-amber-100: color-mix(
+    in oklab,
+    oklch(76.9% 0.188 70.08) 18%,
+    var(--escuro-superficie)
+  );
+  --color-amber-200: color-mix(
+    in oklab,
+    oklch(76.9% 0.188 70.08) 30%,
+    var(--escuro-superficie)
+  );
+  --color-amber-300: color-mix(
+    in oklab,
+    oklch(76.9% 0.188 70.08) 42%,
+    var(--escuro-superficie)
+  );
   --color-amber-400: oklch(82.8% 0.189 84.429);
   --color-amber-500: oklch(76.9% 0.188 70.08);
   --color-amber-600: oklch(76.9% 0.188 70.08);
@@ -76,10 +92,26 @@
   --color-amber-800: oklch(92.4% 0.12 95.746);
   --color-amber-900: oklch(96.2% 0.059 95.617);
   --color-amber-950: oklch(98.7% 0.022 95.277);
-  --color-emerald-50: color-mix(in oklab, oklch(69.6% 0.17 162.48) 12%, var(--escuro-superficie));
-  --color-emerald-100: color-mix(in oklab, oklch(69.6% 0.17 162.48) 18%, var(--escuro-superficie));
-  --color-emerald-200: color-mix(in oklab, oklch(69.6% 0.17 162.48) 30%, var(--escuro-superficie));
-  --color-emerald-300: color-mix(in oklab, oklch(69.6% 0.17 162.48) 42%, var(--escuro-superficie));
+  --color-emerald-50: color-mix(
+    in oklab,
+    oklch(69.6% 0.17 162.48) 12%,
+    var(--escuro-superficie)
+  );
+  --color-emerald-100: color-mix(
+    in oklab,
+    oklch(69.6% 0.17 162.48) 18%,
+    var(--escuro-superficie)
+  );
+  --color-emerald-200: color-mix(
+    in oklab,
+    oklch(69.6% 0.17 162.48) 30%,
+    var(--escuro-superficie)
+  );
+  --color-emerald-300: color-mix(
+    in oklab,
+    oklch(69.6% 0.17 162.48) 42%,
+    var(--escuro-superficie)
+  );
   --color-emerald-400: oklch(76.5% 0.177 163.223);
   --color-emerald-500: oklch(69.6% 0.17 162.48);
   --color-emerald-600: oklch(69.6% 0.17 162.48);
@@ -87,10 +119,26 @@
   --color-emerald-800: oklch(90.5% 0.093 164.15);
   --color-emerald-900: oklch(95% 0.052 163.051);
   --color-emerald-950: oklch(97.9% 0.021 166.113);
-  --color-red-50: color-mix(in oklab, oklch(63.7% 0.237 25.331) 12%, var(--escuro-superficie));
-  --color-red-100: color-mix(in oklab, oklch(63.7% 0.237 25.331) 18%, var(--escuro-superficie));
-  --color-red-200: color-mix(in oklab, oklch(63.7% 0.237 25.331) 30%, var(--escuro-superficie));
-  --color-red-300: color-mix(in oklab, oklch(63.7% 0.237 25.331) 42%, var(--escuro-superficie));
+  --color-red-50: color-mix(
+    in oklab,
+    oklch(63.7% 0.237 25.331) 12%,
+    var(--escuro-superficie)
+  );
+  --color-red-100: color-mix(
+    in oklab,
+    oklch(63.7% 0.237 25.331) 18%,
+    var(--escuro-superficie)
+  );
+  --color-red-200: color-mix(
+    in oklab,
+    oklch(63.7% 0.237 25.331) 30%,
+    var(--escuro-superficie)
+  );
+  --color-red-300: color-mix(
+    in oklab,
+    oklch(63.7% 0.237 25.331) 42%,
+    var(--escuro-superficie)
+  );
   --color-red-400: oklch(70.4% 0.191 22.216);
   --color-red-500: oklch(63.7% 0.237 25.331);
   --color-red-600: oklch(63.7% 0.237 25.331);
@@ -98,10 +146,26 @@
   --color-red-800: oklch(88.5% 0.062 18.334);
   --color-red-900: oklch(93.6% 0.032 17.717);
   --color-red-950: oklch(97.1% 0.013 17.38);
-  --color-violet-50: color-mix(in oklab, oklch(60.6% 0.25 292.717) 12%, var(--escuro-superficie));
-  --color-violet-100: color-mix(in oklab, oklch(60.6% 0.25 292.717) 18%, var(--escuro-superficie));
-  --color-violet-200: color-mix(in oklab, oklch(60.6% 0.25 292.717) 30%, var(--escuro-superficie));
-  --color-violet-300: color-mix(in oklab, oklch(60.6% 0.25 292.717) 42%, var(--escuro-superficie));
+  --color-violet-50: color-mix(
+    in oklab,
+    oklch(60.6% 0.25 292.717) 12%,
+    var(--escuro-superficie)
+  );
+  --color-violet-100: color-mix(
+    in oklab,
+    oklch(60.6% 0.25 292.717) 18%,
+    var(--escuro-superficie)
+  );
+  --color-violet-200: color-mix(
+    in oklab,
+    oklch(60.6% 0.25 292.717) 30%,
+    var(--escuro-superficie)
+  );
+  --color-violet-300: color-mix(
+    in oklab,
+    oklch(60.6% 0.25 292.717) 42%,
+    var(--escuro-superficie)
+  );
   --color-violet-400: oklch(70.2% 0.183 293.541);
   --color-violet-500: oklch(60.6% 0.25 292.717);
   --color-violet-600: oklch(60.6% 0.25 292.717);
@@ -109,10 +173,26 @@
   --color-violet-800: oklch(89.4% 0.057 293.283);
   --color-violet-900: oklch(94.3% 0.029 294.588);
   --color-violet-950: oklch(96.9% 0.016 293.756);
-  --color-rose-50: color-mix(in oklab, oklch(64.5% 0.246 16.439) 12%, var(--escuro-superficie));
-  --color-rose-100: color-mix(in oklab, oklch(64.5% 0.246 16.439) 18%, var(--escuro-superficie));
-  --color-rose-200: color-mix(in oklab, oklch(64.5% 0.246 16.439) 30%, var(--escuro-superficie));
-  --color-rose-300: color-mix(in oklab, oklch(64.5% 0.246 16.439) 42%, var(--escuro-superficie));
+  --color-rose-50: color-mix(
+    in oklab,
+    oklch(64.5% 0.246 16.439) 12%,
+    var(--escuro-superficie)
+  );
+  --color-rose-100: color-mix(
+    in oklab,
+    oklch(64.5% 0.246 16.439) 18%,
+    var(--escuro-superficie)
+  );
+  --color-rose-200: color-mix(
+    in oklab,
+    oklch(64.5% 0.246 16.439) 30%,
+    var(--escuro-superficie)
+  );
+  --color-rose-300: color-mix(
+    in oklab,
+    oklch(64.5% 0.246 16.439) 42%,
+    var(--escuro-superficie)
+  );
   --color-rose-400: oklch(71.2% 0.194 13.428);
   --color-rose-500: oklch(64.5% 0.246 16.439);
   --color-rose-600: oklch(64.5% 0.246 16.439);
@@ -163,19 +243,19 @@ body {
 
 @layer components {
   .input {
-    @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-xs transition placeholder:text-slate-400 focus:border-primaria-500 focus:ring-4 focus:ring-primaria-500/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50;
+    @apply block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 shadow-xs transition placeholder:text-slate-400 focus:border-primaria-500 focus:ring-4 focus:ring-primaria-500/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50;
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-transparent bg-primaria-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primaria-500 focus-visible:ring-4 focus-visible:ring-primaria-500/30 focus-visible:outline-none active:bg-primaria-700 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-transparent bg-primaria-600 px-5 py-3 text-base font-bold text-white shadow-sm transition hover:bg-primaria-500 focus-visible:ring-4 focus-visible:ring-primaria-500/30 focus-visible:outline-none active:bg-primaria-700 disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 hover:text-slate-900 focus-visible:ring-4 focus-visible:ring-primaria-500/20 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border-2 border-primaria-700 bg-white px-5 py-3 text-base font-bold text-primaria-900 transition hover:bg-primaria-50 focus-visible:ring-4 focus-visible:ring-primaria-500/20 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-4 py-2.5 text-sm font-semibold text-red-700 shadow-xs transition hover:bg-red-50 focus-visible:ring-4 focus-visible:ring-red-500/20 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-transparent bg-white px-5 py-3 text-base font-bold text-red-700 shadow-sm transition hover:bg-red-50 focus-visible:ring-4 focus-visible:ring-red-500/20 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .label {
@@ -183,7 +263,7 @@ body {
   }
 
   .card {
-    @apply rounded-2xl border border-slate-200 bg-white shadow-sm;
+    @apply rounded-3xl bg-white shadow-sm;
   }
 
   .skeleton {

@@ -76,7 +76,10 @@ export function DiarioHoras({
 
   function salvar(novo: Diario): boolean {
     if (!gravarDiario(pessoaId, novo)) {
-      setAviso({ tipo: "erro", texto: "Não foi possível guardar neste aparelho (sem espaço ou navegação privada)." });
+      setAviso({
+        tipo: "erro",
+        texto: "Não foi possível guardar neste aparelho (sem espaço ou navegação privada).",
+      });
       return false;
     }
     setDiario(novo);
@@ -103,7 +106,9 @@ export function DiarioHoras({
     pedirArmazenamentoPersistente();
     setAviso({
       tipo: "ok",
-      texto: editando ? "Lançamento alterado." : `${formatarDuracao(dados.minutos)} lançadas em ${dataCurta(dados.data)}.`,
+      texto: editando
+        ? "Lançamento alterado."
+        : `${formatarDuracao(dados.minutos)} lançadas em ${dataCurta(dados.data)}.`,
     });
     setEditando(null);
     if (dados.data.slice(0, 7) !== mes) setMes(dados.data.slice(0, 7));
@@ -112,12 +117,19 @@ export function DiarioHoras({
 
   function excluir(l: Lancamento) {
     if (!confirm(`Excluir ${formatarDuracao(l.minutos)} de ${dataCurta(l.data)}?`)) return;
-    salvar({ ...diario, lancamentos: diario.lancamentos.filter((x) => x.id !== l.id) });
+    salvar({
+      ...diario,
+      lancamentos: diario.lancamentos.filter((x) => x.id !== l.id),
+    });
     if (editando?.id === l.id) setEditando(null);
   }
 
   function exportar() {
-    const copia = { formato: FORMATO_COPIA, ...diario, exportadoEm: new Date().toISOString() };
+    const copia = {
+      formato: FORMATO_COPIA,
+      ...diario,
+      exportadoEm: new Date().toISOString(),
+    };
     const url = URL.createObjectURL(new Blob([JSON.stringify(copia, null, 2)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url;
@@ -131,14 +143,19 @@ export function DiarioHoras({
       const dados = JSON.parse(await arquivoEscolhido.text());
       const copia = dados?.formato === FORMATO_COPIA ? normalizar(dados) : null;
       if (!copia) {
-        setAviso({ tipo: "erro", texto: "Este arquivo não é uma cópia das horas registradas no Baruk." });
+        setAviso({
+          tipo: "erro",
+          texto: "Este arquivo não é uma cópia das horas registradas no Baruk.",
+        });
         return;
       }
       const { diario: junto, novos } = juntarDiarios(diario, copia);
       if (salvar(junto)) {
         setAviso({
           tipo: "ok",
-          texto: novos ? `${novos} ${novos === 1 ? "lançamento importado" : "lançamentos importados"}.` : "Nada novo: todos os lançamentos já estavam aqui.",
+          texto: novos
+            ? `${novos} ${novos === 1 ? "lançamento importado" : "lançamentos importados"}.`
+            : "Nada novo: todos os lançamentos já estavam aqui.",
         });
       }
     } catch {
@@ -152,14 +169,18 @@ export function DiarioHoras({
           "sm": título, ⋮ e seletor na mesma linha (seletor no canto direito). */}
       <div className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-4 sm:grid-cols-[1fr_auto_auto] sm:gap-x-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Registrar horas</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Registrar horas</h1>
           <p className="mt-1 text-sm text-slate-500">As horas registradas ficam apenas neste aparelho.</p>
         </div>
         <MenuAcoes
           rotulo="Cópia das horas"
           itens={[
             { rotulo: "Exportar cópia", icone: Download, onSelect: exportar },
-            { rotulo: "Importar cópia", icone: Upload, onSelect: () => arquivo.current?.click() },
+            {
+              rotulo: "Importar cópia",
+              icone: Upload,
+              onSelect: () => arquivo.current?.click(),
+            },
           ]}
         />
         <input
@@ -186,7 +207,6 @@ export function DiarioHoras({
         </div>
       </div>
 
-
       {aviso && (
         <div
           role={aviso.tipo === "erro" ? "alert" : "status"}
@@ -200,8 +220,6 @@ export function DiarioHoras({
           {aviso.texto}
         </div>
       )}
-
-
 
       {carregado && podeLancar && (
         <FormLancamento
@@ -233,8 +251,10 @@ export function DiarioHoras({
 
       {carregado && doMes.length > 0 && (
         <section className="card overflow-hidden">
-          <h2 className="border-b border-slate-100 px-5 py-3.5 text-sm font-semibold">Lançamentos de {rotuloMes(mes)}</h2>
-          <ul className="divide-y divide-slate-100">
+          <h2 className="border-b border-slate-200 px-5 py-3.5 text-sm font-semibold">
+            Lançamentos de {rotuloMes(mes)}
+          </h2>
+          <ul className="divide-y divide-slate-200">
             {doMes.map((l) => (
               <li
                 key={l.id}
@@ -290,9 +310,9 @@ export function DiarioHoras({
       )}
 
       <p className="text-xs text-slate-500">
-        O secretário não vê estes lançamentos: ele recebe só o relatório do mês, em horas inteiras. Os minutos
-        que sobram passam para o mês seguinte. Como tudo fica neste aparelho, exporte uma cópia (menu ⋮) de vez
-        em quando, ou para levar a outro aparelho.
+        O secretário não vê estes lançamentos: ele recebe só o relatório do mês, em horas inteiras. Os minutos que
+        sobram passam para o mês seguinte. Como tudo fica neste aparelho, exporte uma cópia (menu ⋮) de vez em quando,
+        ou para levar a outro aparelho.
       </p>
     </div>
   );
@@ -569,9 +589,10 @@ function SeletorMesLocal({
 /** "2026-10-13" → "seg., 13/10" */
 function dataCurta(data: string): string {
   const [a, m, d] = data.split("-").map(Number);
-  const semana = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" }).format(
-    new Date(Date.UTC(a, m - 1, d)),
-  );
+  const semana = new Intl.DateTimeFormat("pt-BR", {
+    weekday: "short",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(a, m - 1, d)));
   return `${semana}, ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
 }
 

@@ -4,8 +4,18 @@ import { useEffect, useId, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 
 const MESES = [
-  "janeiro", "fevereiro", "março", "abril", "maio", "junho",
-  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+  "janeiro",
+  "fevereiro",
+  "março",
+  "abril",
+  "maio",
+  "junho",
+  "julho",
+  "agosto",
+  "setembro",
+  "outubro",
+  "novembro",
+  "dezembro",
 ];
 const DIAS_SEMANA = ["D", "S", "T", "Q", "Q", "S", "S"];
 const NOMES_DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
@@ -108,7 +118,10 @@ export function CampoData({
 
   // Mês exibido no calendário: o da data escolhida ou o atual.
   const base = iso ?? hoje;
-  const [visivel, setVisivel] = useState({ ano: Number(base.slice(0, 4)), mes: Number(base.slice(5, 7)) - 1 });
+  const [visivel, setVisivel] = useState({
+    ano: Number(base.slice(0, 4)),
+    mes: Number(base.slice(5, 7)) - 1,
+  });
 
   useEffect(() => {
     if (!aberto) return;
@@ -128,7 +141,10 @@ export function CampoData({
 
   function abrir() {
     const ref = iso ?? hoje;
-    setVisivel({ ano: Number(ref.slice(0, 4)), mes: Number(ref.slice(5, 7)) - 1 });
+    setVisivel({
+      ano: Number(ref.slice(0, 4)),
+      mes: Number(ref.slice(5, 7)) - 1,
+    });
     setAberto((a) => !a);
   }
 
@@ -156,9 +172,7 @@ export function CampoData({
       <label htmlFor={id} className="label">
         {rotulo}{" "}
         {!porExtenso && !semDica && (
-          <span className="font-normal text-slate-400">
-            (dd/mm/aaaa{opcional ? ", opcional" : ""})
-          </span>
+          <span className="font-normal text-slate-400">(dd/mm/aaaa{opcional ? ", opcional" : ""})</span>
         )}
       </label>
       <div className="relative">
@@ -283,7 +297,7 @@ export function CampoData({
             })}
           </div>
 
-          <div className="mt-2 flex justify-between border-t border-slate-100 pt-2 text-sm font-medium">
+          <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-sm font-medium">
             <button
               type="button"
               onClick={() => {

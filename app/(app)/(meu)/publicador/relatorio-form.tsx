@@ -50,7 +50,13 @@ type Props = {
 };
 
 /** Valores dos campos (iniciais ou preenchidos pela voz). */
-type Valores = { horas?: number; abono?: number; estudos?: number; participou?: boolean; observacoes: string };
+type Valores = {
+  horas?: number;
+  abono?: number;
+  estudos?: number;
+  participou?: boolean;
+  observacoes: string;
+};
 
 /** Resultado da voz mostrado acima do formulário. */
 type AvisoVoz = {
@@ -100,7 +106,10 @@ export function RelatorioForm({
   // No celular, rola até os campos preenchidos pela voz.
   useEffect(() => {
     if (versao === 0 || window.innerWidth >= 640) return;
-    dadosPreenchidos.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    dadosPreenchidos.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
   }, [versao]);
 
   function aplicarVoz(r: InterpretacaoRelatorio) {
@@ -154,7 +163,10 @@ export function RelatorioForm({
     }
     if (r.observacoes) {
       const atual = novos.observacoes.trim();
-      novos.observacoes = (atual && !atual.includes(r.observacoes) ? `${atual} ${r.observacoes}` : r.observacoes).slice(0, 500);
+      novos.observacoes = (atual && !atual.includes(r.observacoes) ? `${atual} ${r.observacoes}` : r.observacoes).slice(
+        0,
+        500,
+      );
     }
     avisos.push(...r.duvidas);
 
@@ -240,7 +252,6 @@ export function RelatorioForm({
             max={999}
           />
         </div>
-
       </div>
 
       {pioneiro && diario && (
@@ -324,11 +335,7 @@ export function RelatorioForm({
       )}
 
       <button type="submit" disabled={pending} className="btn-primary w-full sm:w-auto">
-        {pending ? (
-          <LoaderCircle className="size-4 animate-spin" />
-        ) : (
-          <Send className="size-4" />
-        )}
+        {pending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
         {pending ? "Enviando…" : jaEnviado ? "Atualizar relatório" : "Enviar relatório"}
       </button>
     </form>
@@ -402,9 +409,7 @@ function Participacao({ defaultChecked }: { defaultChecked?: boolean }) {
         <span className="flex size-7 shrink-0 items-center justify-center rounded-md border-2 border-slate-300 bg-white text-transparent transition peer-checked:border-emerald-600 peer-checked:bg-emerald-600 peer-checked:text-white">
           <Check className="size-4" strokeWidth={3} />
         </span>
-        <span className="text-lg font-semibold text-slate-900">
-          Participei no ministério
-        </span>
+        <span className="text-lg font-semibold text-slate-900">Participei no ministério</span>
       </span>
       <span className="mt-1 block text-xs text-slate-500">
         Marque se participou em alguma forma de pregação este mês
@@ -428,12 +433,17 @@ function AvisoDaVoz({
   if (aviso.outroMes !== undefined) {
     const outro = aviso.outroMes;
     return (
-      <div role="alert" className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+      <div
+        role="alert"
+        className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800"
+      >
         <p className="flex items-start gap-2">
           <CircleAlert className="mt-0.5 size-4 shrink-0" />
           <span>
-            {outro ? `Você falou do relatório de ${rotuloMes(outro)}` : "Você falou de um mês que não pode mais ser enviado"},
-            mas este formulário é de {rotuloMes(mes)}. Nada foi preenchido.{" "}
+            {outro
+              ? `Você falou do relatório de ${rotuloMes(outro)}`
+              : "Você falou de um mês que não pode mais ser enviado"}
+            , mas este formulário é de {rotuloMes(mes)}. Nada foi preenchido.{" "}
             {outro && (
               <Link href={`/publicador?mes=${outro}`} className="font-medium underline">
                 Abrir {rotuloMes(outro).split(" ")[0]}
@@ -455,8 +465,8 @@ function AvisoDaVoz({
       {aviso.confirmarPA !== null && (
         <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-900">
           <p>
-            Você falou em {aviso.confirmarPA} {aviso.confirmarPA === 1 ? "hora" : "horas"}. Publicadores relatam horas só
-            como pioneiro auxiliar, então marquei <strong>Fui pioneiro auxiliar neste mês</strong>. Está certo?
+            Você falou em {aviso.confirmarPA} {aviso.confirmarPA === 1 ? "hora" : "horas"}. Publicadores relatam horas
+            só como pioneiro auxiliar, então marquei <strong>Fui pioneiro auxiliar neste mês</strong>. Está certo?
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => onConfirmarPA(true)} className="btn-primary py-1.5">

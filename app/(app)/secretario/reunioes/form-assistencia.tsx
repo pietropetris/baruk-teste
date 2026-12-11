@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { CircleAlert, CircleCheck, Hash, LoaderCircle, Mic, PencilLine, Save, StickyNote } from "lucide-react";
+import { CircleAlert, CircleCheck, Hash, LoaderCircle, Mic, PencilLine, Save, StickyNote, X } from "lucide-react";
 import { EVENTO_ENTREGA, tomarAssistencia } from "@/lib/comandos/entrega";
 import { REUNIOES, resumir, SEMANAS, type Assistencia, type Reuniao } from "@/lib/assistencia";
 import type { LeituraFolha } from "@/lib/ia/folha-assistencia";
@@ -46,6 +46,8 @@ export function FormAssistencia({
 }) {
   const [valores, setValores] = useState<ValoresMes>(() => valoresIniciais(lancadas));
   const [editando, setEditando] = useState(lancadas.length === 0);
+  // Celular e tablet: a edição aberta pelo botão cobre a tela inteira.
+  const [cheia, setCheia] = useState(false);
   const [leitura, setLeitura] = useState<LeituraFolha | null>(null);
   // Campos preenchidos pela leitura, destacados até serem editados ou salvos.
   const [lidas, setLidas] = useState<Set<string>>(new Set());
@@ -61,6 +63,7 @@ export function FormAssistencia({
       // Volta para leitura, a não ser que o mês tenha ficado sem nenhum lançamento.
       const preenchido = [...fd.entries()].some(([k, v]) => k.startsWith("valor_") && String(v).trim() !== "");
       setEditando(!preenchido);
+      setCheia(false);
     }
     return r;
   }, inicial);
@@ -70,6 +73,7 @@ export function FormAssistencia({
     setValores(valoresIniciais(lancadas));
     setLidas(new Set());
     setEditando(false);
+    setCheia(false);
   }
 
   function alterar(chave: keyof ValoresMes, celula: Celula) {
@@ -94,17 +98,32 @@ export function FormAssistencia({
       if (!a) return;
       const chave = `${a.reuniao}_${a.semana}` as keyof ValoresMes;
       const antes = valoresAtuais.current[chave];
-      setValores((v) => ({ ...v, [chave]: { modo: "numero", valor: String(a.assistencia) } }));
+      setValores((v) => ({
+        ...v,
+        [chave]: { modo: "numero", valor: String(a.assistencia) },
+      }));
       setLidas(new Set([chave]));
       setEditando(true);
       const rotulo = REUNIOES.find((r) => r.valor === a.reuniao)!.rotulo;
       const anterior = antes.valor && antes.valor !== String(a.assistencia) ? ` (antes: ${antes.valor})` : "";
-      setPorVoz(`Pelo assistente: ${rotulo.toLowerCase()}, semana ${a.semana}, ${a.assistencia}${anterior}. Confira e toque em Salvar mês.`);
+      setPorVoz(
+        `Pelo assistente: ${rotulo.toLowerCase()}, semana ${a.semana}, ${a.assistencia}${anterior}. Confira e toque em Salvar mês.`,
+      );
     };
     receber();
     window.addEventListener(EVENTO_ENTREGA, receber);
     return () => window.removeEventListener(EVENTO_ENTREGA, receber);
   }, [mes]);
+
+  // Tela cheia (abaixo de "lg"): a página de trás não rola.
+  useEffect(() => {
+    if (!cheia || !window.matchMedia("(max-width: 1023px)").matches) return;
+    const anterior = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = anterior;
+    };
+  }, [cheia]);
 
   const analise = leitura ? analisar(leitura, valores) : null;
 
@@ -134,133 +153,202 @@ export function FormAssistencia({
       }),
     );
 
-  return (
-    <form action={salvar} className="card overflow-hidden">
-      <input type="hidden" name="mes" value={mes} />
-      {leitura && analise && (
-        <PainelLeitura
-          leitura={leitura}
-          analise={analise}
-          nomeMes={rotuloMes.split(" ")[0].toLowerCase()}
-          onPreencher={preencher}
-          onDescartar={() => setLeitura(null)}
-        />
-      )}
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium tracking-wide text-slate-500 uppercase">
-              <th className="w-20 px-3 py-2.5 sm:w-28 sm:px-5">{rotuloMes}</th>
-              {REUNIOES.map((r) => (
-                <th key={r.valor} className="px-1.5 py-2.5 sm:px-3">
-                  {r.rotulo}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {SEMANAS.map((semana) => (
-              <tr key={semana}>
-                <th scope="row" className="px-3 py-2 text-left font-medium whitespace-nowrap text-slate-700 sm:px-5">
-                  Semana {semana}
-                </th>
-                {REUNIOES.map((r) => {
-                  const chave = `${r.valor}_${semana}` as const;
-                  return (
-                    <td key={r.valor} className="px-1.5 py-2 sm:px-3">
-                      {editando ? (
-                        <CampoSemana
-                          chave={chave}
-                          rotulo={`${r.rotulo}, semana ${semana}`}
-                          celula={valores[chave]}
-                          lida={lidas.has(chave)}
-                          onChange={(c) => alterar(chave, c)}
-                        />
-                      ) : (
-                        <CelulaLeitura celula={valores[chave]} />
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-          <tfoot className="border-t border-slate-200 bg-slate-50 text-slate-600">
-            {(
-              [
-                ["Reuniões", (r: Reuniao) => resumoDe(r).reunioes],
-                ["Total", (r: Reuniao) => resumoDe(r).total.toLocaleString("pt-BR")],
-                ["Média", (r: Reuniao) => resumoDe(r).media ?? "—"],
-              ] as const
-            ).map(([rotulo, valor]) => (
-              <tr key={rotulo}>
-                <th scope="row" className="px-3 py-1.5 text-left font-medium sm:px-5">
-                  {rotulo}
-                </th>
-                {REUNIOES.map((r) => (
-                  <td
-                    key={r.valor}
-                    className={`px-1.5 py-1.5 tabular-nums sm:px-3 ${rotulo === "Média" ? "font-semibold text-slate-900" : ""}`}
-                  >
-                    {valor(r.valor)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tfoot>
-        </table>
-      </div>
+  // Barras: a escala é 30 (ou o maior número lançado, se passar disso).
+  const maior = Math.max(
+    30,
+    ...REUNIOES.flatMap((r) => SEMANAS.map((s) => valores[`${r.valor}_${s}`])).map((c) =>
+      c.modo === "numero" && /^\d+$/.test(c.valor) ? Number(c.valor) : 0,
+    ),
+  );
+  const cor: Record<Reuniao, string> = {
+    meio_semana: "bg-primaria-500",
+    fim_semana: "bg-primaria-600",
+  };
+  const botaoContorno =
+    "inline-flex h-12 items-center justify-center gap-2 rounded-xl border-2 border-primaria-700 bg-white px-5 text-base font-bold text-primaria-900 transition hover:bg-primaria-50 disabled:cursor-not-allowed disabled:opacity-60";
+  const botaoPrimario = "btn-primary h-12 px-5 text-base font-bold";
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 px-4 py-3 sm:px-5">
-        {editando ? (
-          <>
-            <button type="submit" disabled={salvando} className="btn-primary">
-              {salvando ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
-              {salvando ? "Salvando…" : "Salvar mês"}
-            </button>
-            {lancadas.length > 0 && (
-              <button type="button" onClick={cancelar} disabled={salvando} className="btn-secondary">
-                Cancelar
-              </button>
-            )}
-          </>
-        ) : (
-          <button type="button" onClick={() => setEditando(true)} className="btn-secondary">
-            <PencilLine className="size-4" />
-            Editar assistência
-          </button>
-        )}
-        {porVoz && editando && (
-          <p role="status" className="flex basis-full items-start gap-2 text-sm text-primaria-800">
-            <Mic className="mt-0.5 size-4 shrink-0" />
-            {porVoz}
-          </p>
-        )}
-        {leituraIa && <BotaoLerFoto onLida={setLeitura} desativado={salvando} />}
-        {estado.status !== "idle" && estado.mensagem && (
-          <p
-            role={estado.status === "erro" ? "alert" : "status"}
-            className={`flex items-center gap-2 text-sm ${estado.status === "erro" ? "text-red-700" : "text-emerald-700"}`}
+  return (
+    <div
+      className={
+        cheia
+          ? "fixed top-0 right-0 bottom-0 left-0 z-50 flex flex-col overflow-y-auto overscroll-contain bg-marfim px-4 pt-5 lg:static lg:z-auto lg:block lg:overflow-visible lg:bg-transparent lg:p-0"
+          : ""
+      }
+    >
+      {cheia && (
+        <div className="mb-4 flex items-start justify-between gap-3 lg:hidden">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight">Editar assistência</h2>
+            <p className="text-sm text-slate-500">{rotuloMes}</p>
+          </div>
+          <button
+            type="button"
+            onClick={cancelar}
+            aria-label="Fechar a edição"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/60"
           >
-            {estado.status === "erro" ? (
-              <CircleAlert className="size-4 shrink-0" />
-            ) : (
-              <CircleCheck className="size-4 shrink-0" />
-            )}
-            {estado.mensagem}
-          </p>
+            <X className="size-6" />
+          </button>
+        </div>
+      )}
+      <form
+        action={salvar}
+        className={cheia ? "flex flex-1 flex-col lg:card lg:block lg:overflow-hidden" : "card overflow-hidden"}
+      >
+        <input type="hidden" name="mes" value={mes} />
+        {leitura && analise && (
+          <PainelLeitura
+            leitura={leitura}
+            analise={analise}
+            nomeMes={rotuloMes.split(" ")[0].toLowerCase()}
+            onPreencher={preencher}
+            onDescartar={() => setLeitura(null)}
+          />
         )}
-      </div>
-    </form>
+        <div className={cheia ? "card overflow-hidden lg:rounded-none lg:shadow-none" : ""}>
+          <h2 className="px-5 pt-5 pb-3 text-xl font-bold">Relatório de Assistência</h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                  <th className="w-20 px-3 py-3 sm:w-36 sm:px-5">{rotuloMes}</th>
+                  {REUNIOES.map((r) => (
+                    <th key={r.valor} className="px-1.5 py-3 sm:px-3">
+                      {r.rotulo}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {SEMANAS.map((semana) => (
+                  <tr key={semana}>
+                    <th
+                      scope="row"
+                      className="px-3 py-3.5 text-left text-base font-medium text-slate-900 sm:px-5 sm:whitespace-nowrap"
+                    >
+                      Semana {semana}
+                    </th>
+                    {REUNIOES.map((r) => {
+                      const chave = `${r.valor}_${semana}` as const;
+                      return (
+                        <td key={r.valor} className="px-1.5 py-3 sm:px-3">
+                          {editando ? (
+                            <CampoSemana
+                              chave={chave}
+                              rotulo={`${r.rotulo}, semana ${semana}`}
+                              celula={valores[chave]}
+                              lida={lidas.has(chave)}
+                              onChange={(c) => alterar(chave, c)}
+                            />
+                          ) : (
+                            <CelulaLeitura celula={valores[chave]} maior={maior} cor={cor[r.valor]} />
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="bg-slate-200/50 text-slate-600">
+                {(
+                  [
+                    ["Reuniões", (r: Reuniao) => resumoDe(r).reunioes],
+                    ["Total", (r: Reuniao) => resumoDe(r).total.toLocaleString("pt-BR")],
+                    ["Média", (r: Reuniao) => resumoDe(r).media ?? "—"],
+                  ] as const
+                ).map(([rotulo, valor], i) => (
+                  <tr key={rotulo}>
+                    <th
+                      scope="row"
+                      className={`px-3 py-1.5 text-left font-medium sm:px-5 ${i === 0 ? "pt-4" : ""} ${i === 2 ? "pb-4" : ""}`}
+                    >
+                      {rotulo}
+                    </th>
+                    {REUNIOES.map((r) => (
+                      <td
+                        key={r.valor}
+                        className={`px-1.5 py-1.5 tabular-nums sm:px-3 ${i === 0 ? "pt-4" : ""} ${i === 2 ? "pb-4 font-bold text-slate-900" : ""}`}
+                      >
+                        {valor(r.valor)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
+        <div
+          className={`flex flex-wrap items-center gap-3 ${
+            cheia
+              ? "sticky bottom-0 z-10 -mx-4 mt-auto border-t border-slate-200 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:static lg:mx-0 lg:mt-0 lg:border-t-0 lg:bg-transparent lg:p-5"
+              : "p-5"
+          }`}
+        >
+          {editando ? (
+            <>
+              <button type="submit" disabled={salvando} className={`${botaoPrimario} flex-1 lg:flex-none`}>
+                {salvando ? <LoaderCircle className="size-5 animate-spin" /> : <Save className="size-5" />}
+                {salvando ? "Salvando…" : "Salvar mês"}
+              </button>
+              {lancadas.length > 0 && (
+                <button
+                  type="button"
+                  onClick={cancelar}
+                  disabled={salvando}
+                  className={`${botaoContorno} flex-1 lg:flex-none`}
+                >
+                  Cancelar
+                </button>
+              )}
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setEditando(true);
+                setCheia(true);
+              }}
+              className={botaoPrimario}
+            >
+              <PencilLine className="size-5" />
+              Editar assistência
+            </button>
+          )}
+          {leituraIa && <BotaoLerFoto onLida={setLeitura} desativado={salvando} larga />}
+          {porVoz && editando && (
+            <p role="status" className="flex basis-full items-start gap-2 text-sm text-primaria-800">
+              <Mic className="mt-0.5 size-4 shrink-0" />
+              {porVoz}
+            </p>
+          )}
+          {estado.status !== "idle" && estado.mensagem && (
+            <p
+              role={estado.status === "erro" ? "alert" : "status"}
+              className={`flex items-center gap-2 text-sm ${estado.status === "erro" ? "text-red-700" : "text-emerald-700"}`}
+            >
+              {estado.status === "erro" ? (
+                <CircleAlert className="size-4 shrink-0" />
+              ) : (
+                <CircleCheck className="size-4 shrink-0" />
+              )}
+              {estado.mensagem}
+            </p>
+          )}
+        </div>
+      </form>
+    </div>
   );
 }
 
-/** Semana fora da edição: o número, a nota (não houve reunião) ou um traço. */
-function CelulaLeitura({ celula }: { celula: Celula }) {
-  if (celula.valor === "") return <span className="flex h-10 items-center px-3 text-slate-300">—</span>;
+/** Semana fora da edição: o número com uma barra (proporcional a 30), a nota (não houve reunião) ou um traço. */
+function CelulaLeitura({ celula, maior, cor }: { celula: Celula; maior: number; cor: string }) {
+  if (celula.valor === "") return <span className="flex h-10 items-center text-slate-300">—</span>;
   if (celula.modo === "nota") {
     return (
-      <span className="flex h-10 items-center px-3">
+      <span className="flex h-10 items-center">
         <span
           title={celula.valor}
           className="truncate rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 ring-1 ring-amber-600/20"
@@ -270,7 +358,18 @@ function CelulaLeitura({ celula }: { celula: Celula }) {
       </span>
     );
   }
-  return <span className="flex h-10 items-center px-3 font-medium text-slate-900 tabular-nums">{celula.valor}</span>;
+  const n = /^\d+$/.test(celula.valor) ? Number(celula.valor) : 0;
+  return (
+    <span className="block space-y-1.5">
+      <span className="block text-2xl leading-none font-bold text-slate-900 tabular-nums">{celula.valor}</span>
+      <span className="block h-1.5 overflow-hidden rounded-full bg-slate-200" role="presentation">
+        <span
+          className={`block h-full rounded-full ${cor}`}
+          style={{ width: `${Math.min(100, (n / maior) * 100)}%` }}
+        />
+      </span>
+    </span>
+  );
 }
 
 /** Campo de uma semana: número de assistentes ou nota (não houve reunião). */
@@ -302,7 +401,7 @@ function CampoSemana({
         placeholder={nota ? "Ex.: Semana do congresso" : ""}
         title={lida ? "Lido da foto — confira" : nota && celula.valor ? celula.valor : undefined}
         autoComplete="off"
-        className={`input py-2 pr-10 ${lida ? "ring-2 ring-primaria-300" : ""} ${nota ? "border-amber-300 bg-amber-50 text-amber-900 placeholder:text-amber-700/50" : "tabular-nums"}`}
+        className={`input h-11 rounded-xl py-2 pr-10 ${lida ? "ring-2 ring-primaria-300" : ""} ${nota ? "border-amber-300 bg-amber-50 text-amber-900 placeholder:text-amber-700/50" : "tabular-nums"}`}
       />
       <button
         type="button"

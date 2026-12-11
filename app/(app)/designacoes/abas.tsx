@@ -1,19 +1,28 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { BookOpen, Brush, CalendarDays, Dices, Mic2, Users } from "lucide-react";
+import { BookOpen, Brush, Dices, Mic2, Users } from "lucide-react";
 import { AbasArea, type Aba } from "../_visao/abas-area";
 
 const PRINCIPAIS: Aba[] = [
-  { href: "/designacoes", rotulo: "Meio de semana", icone: BookOpen, exato: true },
-  { href: "/designacoes/fim-de-semana", rotulo: "Fim de semana", icone: CalendarDays },
+  {
+    href: "/designacoes",
+    rotulo: "Reunião",
+    icone: BookOpen,
+    exato: true,
+    tambem: ["/designacoes/fim-de-semana"],
+  },
   { href: "/designacoes/campo", rotulo: "Campo", icone: Users },
 ];
 
 /** No celular, ficam no menu "Mais" (⋮) da barra inferior. */
 const SECUNDARIAS: Aba[] = [
   { href: "/designacoes/limpeza", rotulo: "Limpeza", icone: Brush },
-  { href: "/designacoes/indicadores", rotulo: "Indicadores e som", icone: Mic2 },
+  {
+    href: "/designacoes/indicadores",
+    rotulo: "Indicadores e som",
+    icone: Mic2,
+  },
 ];
 
 /**
@@ -23,7 +32,11 @@ const SECUNDARIAS: Aba[] = [
 const MOSTRAR_SORTEIO = true;
 
 /** Só para quem monta as designações. */
-const SORTEIO: Aba = { href: "/designacoes/sorteio", rotulo: "Sorteio", icone: Dices };
+const SORTEIO: Aba = {
+  href: "/designacoes/sorteio",
+  rotulo: "Sorteio",
+  icone: Dices,
+};
 
 /** Todas as abas, na ordem (subitens da barra lateral no desktop). */
 export function abasDesignacoes(sorteio: boolean): Aba[] {

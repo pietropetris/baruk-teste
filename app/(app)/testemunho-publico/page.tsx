@@ -7,8 +7,8 @@ import { getBaseTP } from "@/lib/tp/dados";
 import type { TurnoTP } from "@/lib/tp/tipos";
 import { getPessoa } from "@/lib/pessoa";
 import { CadastroIndisponivel } from "../_visao/cadastro-indisponivel";
-import { Cabecalho } from "../designacoes/_componentes/cabecalho";
-import { HorariosDaSemana } from "./_componentes/painel-turnos";
+import { CabecalhoSemana } from "./_componentes/cabecalho-semana";
+import { HorariosSemana } from "./_componentes/horarios-semana";
 
 export const metadata: Metadata = { title: "Testemunho público" };
 
@@ -40,17 +40,33 @@ async function Conteudo({ semanaParam }: { semanaParam: string | string[] | unde
       .eq("congregacao_id", tp.pessoa.congregacao_id)
       .order("dia_semana")
       .order("horario")
-      .overrideTypes<{ id: number; dia_semana: number; horario: string; data: string | null }[], { merge: false }>(),
+      .overrideTypes<
+        {
+          id: number;
+          dia_semana: number;
+          horario: string;
+          data: string | null;
+        }[],
+        { merge: false }
+      >(),
   ]);
   const dadosSemana = await getSemana(semana);
-  const eventoDaSemana = { evento: dadosSemana.evento, assembleia_data: dadosSemana.assembleiaData };
+  const eventoDaSemana = {
+    evento: dadosSemana.evento,
+    assembleia_data: dadosSemana.assembleiaData,
+  };
   if (turnosRes.error) console.error("Erro ao carregar os horários:", turnosRes.error.message);
-  const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const hoje = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 
   return (
     <div className="space-y-5">
-      <Cabecalho titulo="Testemunho público" caminho={CAMINHO} semana={semana} />
-      <HorariosDaSemana
+      <CabecalhoSemana titulo="Testemunho público" caminho={CAMINHO} semana={semana} />
+      <HorariosSemana
         turnos={(turnosRes.data ?? []) as TurnoTP[]}
         dias={Array.from({ length: 7 }, (_, i) => somarDias(semana, i))}
         pontos={tp.pontos}

@@ -3,7 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Check, ChevronRight, CircleAlert, CircleCheck, LoaderCircle, Mic, MessageCircleQuestion, Square, X } from "lucide-react";
+import {
+  Check,
+  ChevronRight,
+  CircleAlert,
+  CircleCheck,
+  LoaderCircle,
+  Mic,
+  MessageCircleQuestion,
+  Square,
+  X,
+} from "lucide-react";
 import { gravarDiario, lerDiario, novoId, pedirArmazenamentoPersistente, EVENTO_DIARIO } from "@/lib/diario";
 import { entregarAssistencia, entregarRelatorioFalado } from "@/lib/comandos/entrega";
 import type { Execucao, RespostaAssistente } from "@/lib/comandos/tipos";
@@ -21,7 +31,11 @@ type Estado =
   | { fase: "pensando"; fala: string }
   | { fase: "resposta"; resposta: RespostaAssistente }
   | { fase: "executando"; mensagem: string }
-  | { fase: "feito"; mensagem: string; link?: { href: string; rotulo: string } };
+  | {
+      fase: "feito";
+      mensagem: string;
+      link?: { href: string; rotulo: string };
+    };
 
 /**
  * Assistente de voz: microfone flutuante no canto inferior direito. A pessoa
@@ -36,7 +50,11 @@ export function AssistenteVoz({ exemplos }: { exemplos: string[] }) {
   const conversa = useRef<{ fala: string; pergunta: string } | null>(null);
   /** Fala completa do pedido atual (com a resposta à pergunta, se houve). */
   const falaPedido = useRef("");
-  const voz = useCapturaVoz({ silencioMs: SILENCIO_MS, maximoMs: MAXIMO_MS, onTerminar: entender });
+  const voz = useCapturaVoz({
+    silencioMs: SILENCIO_MS,
+    maximoMs: MAXIMO_MS,
+    onTerminar: entender,
+  });
 
   const aberto = estado.fase !== "fechado";
 
@@ -74,7 +92,10 @@ export function AssistenteVoz({ exemplos }: { exemplos: string[] }) {
     if (!fala) {
       setEstado({
         fase: "resposta",
-        resposta: { tipo: "erro", mensagem: erro ?? "Não ouvi nada. Toque no microfone e fale de novo." },
+        resposta: {
+          tipo: "erro",
+          mensagem: erro ?? "Não ouvi nada. Toque no microfone e fale de novo.",
+        },
       });
       return;
     }
@@ -86,7 +107,10 @@ export function AssistenteVoz({ exemplos }: { exemplos: string[] }) {
     try {
       resposta = await interpretarPedido(fala, anterior ?? undefined);
     } catch {
-      resposta = { tipo: "erro", mensagem: "Sem conexão. O assistente precisa de internet." };
+      resposta = {
+        tipo: "erro",
+        mensagem: "Sem conexão. O assistente precisa de internet.",
+      };
     }
     mostrar(resposta);
   }
@@ -136,11 +160,24 @@ export function AssistenteVoz({ exemplos }: { exemplos: string[] }) {
           ...diario,
           lancamentos: [
             ...diario.lancamentos,
-            { id: novoId(), data, minutos, ldc, nota: nota || undefined, criadoEm: new Date().toISOString() },
+            {
+              id: novoId(),
+              data,
+              minutos,
+              ldc,
+              nota: nota || undefined,
+              criadoEm: new Date().toISOString(),
+            },
           ],
         });
         if (!ok) {
-          setEstado({ fase: "resposta", resposta: { tipo: "erro", mensagem: "O navegador não deixou salvar neste aparelho." } });
+          setEstado({
+            fase: "resposta",
+            resposta: {
+              tipo: "erro",
+              mensagem: "O navegador não deixou salvar neste aparelho.",
+            },
+          });
           return;
         }
         pedirArmazenamentoPersistente();
@@ -160,14 +197,20 @@ export function AssistenteVoz({ exemplos }: { exemplos: string[] }) {
             const texto = resposta.headers.get("Content-Type")?.startsWith("text/plain") ? await resposta.text() : "";
             setEstado({
               fase: "resposta",
-              resposta: { tipo: "erro", mensagem: texto || "Não foi possível gerar o arquivo." },
+              resposta: {
+                tipo: "erro",
+                mensagem: texto || "Não foi possível gerar o arquivo.",
+              },
             });
             return;
           }
           baixar(await resposta.blob(), nomeDoArquivo(resposta.headers.get("Content-Disposition")));
           setEstado({ fase: "feito", mensagem: "Arquivo baixado." });
         } catch {
-          setEstado({ fase: "resposta", resposta: { tipo: "erro", mensagem: "Sem conexão. Tente de novo." } });
+          setEstado({
+            fase: "resposta",
+            resposta: { tipo: "erro", mensagem: "Sem conexão. Tente de novo." },
+          });
         }
         return;
       }
@@ -292,7 +335,11 @@ function Painel({
           {estado.mensagem}
         </p>
         {estado.link && (
-          <Link href={estado.link.href} onClick={onFechar} className="inline-flex items-center gap-1 text-sm font-medium text-primaria-700 underline">
+          <Link
+            href={estado.link.href}
+            onClick={onFechar}
+            className="inline-flex items-center gap-1 text-sm font-medium text-primaria-700 underline"
+          >
             {estado.link.rotulo}
           </Link>
         )}
@@ -338,7 +385,7 @@ function Painel({
       return (
         <div className="space-y-2">
           <p className="font-medium text-slate-900">{r.pergunta}</p>
-          <ul className="-mx-1 divide-y divide-slate-100">
+          <ul className="-mx-1 divide-y divide-slate-200">
             {r.opcoes.map((o) => (
               <li key={o.rotulo + (o.detalhe ?? "")}>
                 <button

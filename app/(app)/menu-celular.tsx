@@ -90,10 +90,12 @@ export function MenuCelular({ menu }: { menu: MenuLateral }) {
             role="menu"
             className="absolute top-full right-0 z-30 mt-2 max-h-[calc(100dvh-5rem)] w-64 overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white shadow-lg"
           >
-            <p className="flex items-center gap-2.5 border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+            <p className="flex items-center gap-2.5 border-b border-slate-200 bg-slate-50/70 px-4 py-3">
               <UserRound className="size-4 shrink-0 text-slate-400" />
               <span className="min-w-0 text-sm leading-tight">
-                <span className={`block truncate font-medium ${menu.temCadastro || menu.adminInstalacao ? "text-slate-900" : "text-amber-600"}`}>
+                <span
+                  className={`block truncate font-medium ${menu.temCadastro || menu.adminInstalacao ? "text-slate-900" : "text-amber-600"}`}
+                >
                   {menu.usuario}
                 </span>
                 {menu.congregacao && (
@@ -115,7 +117,9 @@ export function MenuCelular({ menu }: { menu: MenuLateral }) {
                       role="menuitem"
                       aria-current={atual ? "page" : undefined}
                       className={`flex items-center gap-3 px-4 py-3 text-sm font-medium transition hover:bg-slate-50 ${
-                        atual ? "bg-primaria-50 text-primaria-700 [&_svg]:text-primaria-500" : "text-slate-700 [&_svg]:text-slate-400"
+                        atual
+                          ? "bg-primaria-50 text-primaria-700 [&_svg]:text-primaria-500"
+                          : "text-slate-700 [&_svg]:text-slate-400"
                       }`}
                     >
                       <Icone className="size-5 shrink-0" />
@@ -126,14 +130,16 @@ export function MenuCelular({ menu }: { menu: MenuLateral }) {
               })}
             </ul>
 
-            <ul className="border-t border-slate-100 py-1">
+            <ul className="border-t border-slate-200 py-1">
               <li>
                 <Link
                   href="/configuracoes"
                   role="menuitem"
                   aria-current={configAtual ? "page" : undefined}
                   className={`flex items-center gap-3 px-4 py-3 text-sm font-medium transition hover:bg-slate-50 ${
-                    configAtual ? "bg-primaria-50 text-primaria-700 [&_svg]:text-primaria-500" : "text-slate-700 [&_svg]:text-slate-400"
+                    configAtual
+                      ? "bg-primaria-50 text-primaria-700 [&_svg]:text-primaria-500"
+                      : "text-slate-700 [&_svg]:text-slate-400"
                   }`}
                 >
                   <Settings className="size-5 shrink-0" />

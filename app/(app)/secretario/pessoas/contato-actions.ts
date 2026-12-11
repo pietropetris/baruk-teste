@@ -22,7 +22,9 @@ const CAMPOS = [
 ] as const;
 type Campo = (typeof CAMPOS)[number];
 
-export type ValoresContato = Record<Campo, string> & { emergencia_testemunha: boolean };
+export type ValoresContato = Record<Campo, string> & {
+  emergencia_testemunha: boolean;
+};
 
 export type ContatoState = {
   status: "idle" | "sucesso" | "erro";
@@ -57,12 +59,21 @@ export async function salvarContato(_prev: ContatoState, formData: FormData): Pr
   const pessoaId = String(formData.get("pessoa_id") ?? "");
   const valores = {
     ...(Object.fromEntries(
-      CAMPOS.map((c) => [c, String(formData.get(c) ?? "").trim().replace(/\s+/g, " ")]),
+      CAMPOS.map((c) => [
+        c,
+        String(formData.get(c) ?? "")
+          .trim()
+          .replace(/\s+/g, " "),
+      ]),
     ) as Record<Campo, string>),
     emergencia_testemunha: formData.get("emergencia_testemunha") === "on",
   };
   valores.uf = valores.uf.toUpperCase();
-  const falha = (mensagem: string): ContatoState => ({ status: "erro", mensagem, valores });
+  const falha = (mensagem: string): ContatoState => ({
+    status: "erro",
+    mensagem,
+    valores,
+  });
   const v = valores;
 
   if (!UUID.test(pessoaId)) return falha("Pessoa inválida.");

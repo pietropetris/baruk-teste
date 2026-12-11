@@ -5,7 +5,12 @@ import { BookUser, CalendarCheck, ClipboardList, Network, ShieldCheck, UserRound
 import { AbasArea, type Aba } from "../_visao/abas-area";
 
 const PRINCIPAIS: Aba[] = [
-  { href: "/secretario", rotulo: "Relatórios", icone: ClipboardList, exato: true },
+  {
+    href: "/secretario",
+    rotulo: "Relatórios",
+    icone: ClipboardList,
+    exato: true,
+  },
   { href: "/secretario/reunioes", rotulo: "Reuniões", icone: CalendarCheck },
   { href: "/secretario/registros", rotulo: "Registros", icone: BookUser },
 ];

@@ -51,7 +51,7 @@ export function ResumoDivisoes({
   }
 
   return (
-    <div className="space-y-2 border-t border-slate-100 pt-3">
+    <div className="space-y-2 border-t border-slate-200 pt-3">
       <p className="flex items-center gap-2 text-sm text-slate-700">
         <Grid2x2 className="size-4 text-slate-400" />
         {carregando ? (
@@ -59,7 +59,11 @@ export function ResumoDivisoes({
         ) : divisoes.length === 0 ? (
           <span className="text-slate-500">
             Sem {r.plural}
-            {somenteLeitura ? "" : territorio.tipo === "rural" ? " (opcional: divida em partes internas)" : " (opcional)"}
+            {somenteLeitura
+              ? ""
+              : territorio.tipo === "rural"
+                ? " (opcional: divida em partes internas)"
+                : " (opcional)"}
           </span>
         ) : (
           <span>
@@ -72,7 +76,7 @@ export function ResumoDivisoes({
 
       {divisoes.length > 0 && (
         <>
-          <ol className="divide-y divide-slate-100 rounded-lg border border-slate-100">
+          <ol className="divide-y divide-slate-200 rounded-lg border border-slate-200">
             {divisoes.map((d, i) => (
               <li key={d.id} className="flex items-center gap-1 pr-1">
                 <button
@@ -88,32 +92,33 @@ export function ResumoDivisoes({
                   </span>
                 </button>
                 {!somenteLeitura && (
-                <>
-                <button
-                  type="button"
-                  onClick={() => mover(i, -1)}
-                  disabled={pendente || i === 0}
-                  className="rounded p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30"
-                  aria-label={`Subir ${d.nome}`}
-                >
-                  <ArrowUp className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => mover(i, 1)}
-                  disabled={pendente || i === divisoes.length - 1}
-                  className="rounded p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30"
-                  aria-label={`Descer ${d.nome}`}
-                >
-                  <ArrowDown className="size-4" />
-                </button>
-                </>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => mover(i, -1)}
+                      disabled={pendente || i === 0}
+                      className="rounded p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30"
+                      aria-label={`Subir ${d.nome}`}
+                    >
+                      <ArrowUp className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => mover(i, 1)}
+                      disabled={pendente || i === divisoes.length - 1}
+                      className="rounded p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30"
+                      aria-label={`Descer ${d.nome}`}
+                    >
+                      <ArrowDown className="size-4" />
+                    </button>
+                  </>
                 )}
               </li>
             ))}
           </ol>
           <p className="text-xs text-slate-500">
-            {somenteLeitura ? "Toque numa para ver no mapa. " : ""}A ordem é a sequência em que as designações passam pelas {r.plural}.
+            {somenteLeitura ? "Toque numa para ver no mapa. " : ""}A ordem é a sequência em que as designações passam
+            pelas {r.plural}.
             {semDivisao > 0 &&
               ` ${semDivisao} ${semDivisao === 1 ? "casa está" : "casas estão"} fora de qualquer ${r.singular}.`}
           </p>
@@ -176,7 +181,7 @@ export function FormDivisao({
 
   return (
     <form action={acao} key={divisao?.id ?? "nova"} className="card space-y-4 p-4">
-      <h2 className="font-semibold">
+      <h2 className="text-xl font-bold">
         {divisao ? divisao.nome : r.nova} · Território {territorio.numero}
       </h2>
       <input type="hidden" name="territorio" value={territorio.id} />
@@ -197,10 +202,16 @@ export function FormDivisao({
       </label>
       <label className="block space-y-1 text-sm">
         <span className="label">Observações</span>
-        <textarea name="observacoes" rows={2} maxLength={1000} defaultValue={divisao?.observacoes ?? ""} className="input" />
+        <textarea
+          name="observacoes"
+          rows={2}
+          maxLength={1000}
+          defaultValue={divisao?.observacoes ?? ""}
+          className="input"
+        />
         <span className="block text-xs text-amber-700">
-          Não inclua informações pessoais de moradores (nomes, telefones, situação das pessoas): escreva só referências do
-          lugar, como ruas, pontos de referência e acessos.
+          Não inclua informações pessoais de moradores (nomes, telefones, situação das pessoas): escreva só referências
+          do lugar, como ruas, pontos de referência e acessos.
         </span>
       </label>
 
@@ -213,7 +224,11 @@ export function FormDivisao({
               ? "Arraste os pontos para ajustar; toque entre dois pontos para criar outro."
               : "Desenhe no mapa. O que ficar fora do território é cortado."}
         {!desenhando && (
-          <button type="button" onClick={onRedesenhar} className="mt-2 flex items-center gap-1 font-medium text-primaria-700">
+          <button
+            type="button"
+            onClick={onRedesenhar}
+            className="mt-2 flex items-center gap-1 font-medium text-primaria-700"
+          >
             <Undo2 className="size-3.5" /> Desenhar de novo
           </button>
         )}

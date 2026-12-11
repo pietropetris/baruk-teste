@@ -21,9 +21,7 @@ export type Valores = {
 };
 
 export type EventoState =
-  | { status: "idle" }
-  | { status: "sucesso"; mensagem: string }
-  | { status: "erro"; mensagem: string; valores: Valores };
+  { status: "idle" } | { status: "sucesso"; mensagem: string } | { status: "erro"; mensagem: string; valores: Valores };
 
 const texto = (f: FormData, campo: string) => String(f.get(campo) ?? "").trim();
 
@@ -38,7 +36,11 @@ export async function salvarEvento(_anterior: EventoState, formData: FormData): 
     horaFim: texto(formData, "hora_fim"),
     observacao: texto(formData, "observacao"),
   };
-  const erro = (mensagem: string): EventoState => ({ status: "erro", mensagem, valores });
+  const erro = (mensagem: string): EventoState => ({
+    status: "erro",
+    mensagem,
+    valores,
+  });
 
   if (!tipoEventoValido(valores.tipo)) return erro("Escolha o tipo do evento.");
   if (valores.tipo === "outro" && !valores.titulo) return erro("Dê um nome ao evento (tipo “Outro”).");
@@ -69,15 +71,20 @@ export async function salvarEvento(_anterior: EventoState, formData: FormData): 
   };
   const { error } = valores.id
     ? await supabase.from("eventos_congregacao").update(linha).eq("id", Number(valores.id))
-    : await supabase
-        .from("eventos_congregacao")
-        .insert({ ...linha, congregacao_id: pessoa.congregacao_id, criado_por: pessoa.id });
+    : await supabase.from("eventos_congregacao").insert({
+        ...linha,
+        congregacao_id: pessoa.congregacao_id,
+        criado_por: pessoa.id,
+      });
   if (error) {
     console.error("Erro ao salvar evento:", error);
     return erro(mensagemDoBanco(error, "Não foi possível salvar o evento."));
   }
   refresh();
-  return { status: "sucesso", mensagem: valores.id ? "Evento atualizado." : "Evento adicionado." };
+  return {
+    status: "sucesso",
+    mensagem: valores.id ? "Evento atualizado." : "Evento adicionado.",
+  };
 }
 
 export async function excluirEvento(id: number): Promise<{ ok: true } | { ok: false; mensagem: string }> {

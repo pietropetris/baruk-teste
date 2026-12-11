@@ -38,7 +38,12 @@ const TIPOS_ESCOLHA: Imovel["tipo"][] = ["casa", "predio", "condominio", "moradi
 export type TipoDesenhoCasa = "rectangle" | "angled-rectangle" | "polygon";
 
 // Azul cheio = casa de irmão; roxo = Salão do Reino; prédio = borda azul e condomínio = borda verde-água, ambos com o interior normal.
-export const COR_TIPO = { moradia_irmao: "#2563EB", salao: "#7C3AED", predio: "#2563EB", condominio: "#14B8A6" } as const;
+export const COR_TIPO = {
+  moradia_irmao: "#2563EB",
+  salao: "#7C3AED",
+  predio: "#2563EB",
+  condominio: "#14B8A6",
+} as const;
 
 export const ROTULO_ORIGEM: Record<Imovel["origem"], string> = {
   manual: "Desenhada à mão",
@@ -73,7 +78,7 @@ export function ResumoCasas({
   const unidades = imoveis.filter((i) => i.tipo === "unidade").length;
   const condominios = imoveis.filter((i) => i.tipo === "condominio").length;
   return (
-    <div className="space-y-2 border-t border-slate-100 pt-3">
+    <div className="space-y-2 border-t border-slate-200 pt-3">
       <p className="flex items-center gap-2 text-sm text-slate-700">
         <House className="size-4 text-slate-400" />
         {carregando ? (
@@ -87,7 +92,8 @@ export function ResumoCasas({
       </p>
       {(predios > 0 || condominios > 0) && (
         <p className="text-xs text-slate-600">
-          {predios > 0 && `${predios} ${predios === 1 ? "prédio" : "prédios"} (${unidades} ${unidades === 1 ? "unidade" : "unidades"})`}
+          {predios > 0 &&
+            `${predios} ${predios === 1 ? "prédio" : "prédios"} (${unidades} ${unidades === 1 ? "unidade" : "unidades"})`}
           {predios > 0 && condominios > 0 && " · "}
           {condominios > 0 && `${condominios} ${condominios === 1 ? "condomínio" : "condomínios"}`}
         </p>
@@ -117,7 +123,9 @@ export function ResumoCasas({
           <Download className="size-4" /> Importar
         </button>
       </div>
-      {casas.length > 0 && <p className="text-xs text-slate-500">Toque numa casa no mapa para {somenteLeitura ? "ver" : "editar"}.</p>}
+      {casas.length > 0 && (
+        <p className="text-xs text-slate-500">Toque numa casa no mapa para {somenteLeitura ? "ver" : "editar"}.</p>
+      )}
     </div>
   );
 }
@@ -156,7 +164,7 @@ export function DetalheCasa({
 
   return (
     <div className="card space-y-3 p-4">
-      <h2 className="font-semibold">{ROTULO_TIPO[casa.tipo]}</h2>
+      <h2 className="text-xl font-bold">{ROTULO_TIPO[casa.tipo]}</h2>
       <p className="text-sm text-slate-600">
         {casa.numero ? `Número ${casa.numero}` : "Sem número"}
         {divisao && ` · ${divisao}`}
@@ -213,20 +221,27 @@ export function FormCasa({
 }) {
   const [tipo, setTipo] = useState<Imovel["tipo"]>(casa?.tipo ?? "casa");
   const unidadesRef = useRef<{ itens: ItemUnidade[]; problema: string | null }>({ itens: [], problema: null });
-  const [estado, acao, salvando] = useActionState(async (anterior: ImovelState, dados: FormData) => {
-    const { itens, problema } = unidadesRef.current;
-    const ehPredio = dados.get("tipo") === "predio";
-    if (ehPredio && problema) return { status: "erro", mensagem: problema } as ImovelState;
-    const r = await salvarImovel(anterior, dados);
-    if (r.status !== "sucesso") return r;
-    // Prédio: as unidades vão junto, sem precisar abrir o prédio de novo.
-    if (ehPredio && r.id && (itens.length > 0 || unidades.some((u) => u.pai_id === r.id))) {
-      const u = await salvarUnidades(r.id, itens);
-      if (u.erro) return { status: "erro", mensagem: `Prédio salvo, mas as unidades não: ${u.erro}` } as ImovelState;
-    }
-    onSalvo();
-    return r;
-  }, { status: "idle" } as ImovelState);
+  const [estado, acao, salvando] = useActionState(
+    async (anterior: ImovelState, dados: FormData) => {
+      const { itens, problema } = unidadesRef.current;
+      const ehPredio = dados.get("tipo") === "predio";
+      if (ehPredio && problema) return { status: "erro", mensagem: problema } as ImovelState;
+      const r = await salvarImovel(anterior, dados);
+      if (r.status !== "sucesso") return r;
+      // Prédio: as unidades vão junto, sem precisar abrir o prédio de novo.
+      if (ehPredio && r.id && (itens.length > 0 || unidades.some((u) => u.pai_id === r.id))) {
+        const u = await salvarUnidades(r.id, itens);
+        if (u.erro)
+          return {
+            status: "erro",
+            mensagem: `Prédio salvo, mas as unidades não: ${u.erro}`,
+          } as ImovelState;
+      }
+      onSalvo();
+      return r;
+    },
+    { status: "idle" } as ImovelState,
+  );
   const [excluindo, iniciar] = useTransition();
   const [erro, setErro] = useState<string | null>(null);
 
@@ -241,7 +256,7 @@ export function FormCasa({
 
   return (
     <form action={acao} key={casa?.id ?? "nova"} className="card space-y-4 p-4">
-      <h2 className="font-semibold">{casa ? ROTULO_TIPO[casa.tipo] : "Nova casa"}</h2>
+      <h2 className="text-xl font-bold">{casa ? ROTULO_TIPO[casa.tipo] : "Nova casa"}</h2>
       <input type="hidden" name="territorio" value={territorio} />
       <input type="hidden" name="id" value={casa?.id ?? ""} />
       <input type="hidden" name="contorno" value={!casa && contorno ? JSON.stringify(contorno) : ""} />
@@ -279,8 +294,8 @@ export function FormCasa({
               : tipoDesenho === "rectangle"
                 ? "Toque num canto da casa e depois no canto oposto."
                 : tipoDesenho === "polygon"
-  ? "Para formas complexas: toque nos cantos, um por um, e feche tocando de novo no primeiro ponto."
-  : "Toque em dois cantos da frente da casa e depois no fundo dela."}
+                  ? "Para formas complexas: toque nos cantos, um por um, e feche tocando de novo no primeiro ponto."
+                  : "Toque em dois cantos da frente da casa e depois no fundo dela."}
           </p>
         </div>
       )}
@@ -296,12 +311,22 @@ export function FormCasa({
         </select>
       </label>
       {tipo === "condominio" && (
-        <p className="-mt-2 text-xs text-slate-500">Condomínio: só o contorno; as casas dentro dele ficam ligadas a ele sozinhas.</p>
+        <p className="-mt-2 text-xs text-slate-500">
+          Condomínio: só o contorno; as casas dentro dele ficam ligadas a ele sozinhas.
+        </p>
       )}
       {(tipo === "predio" || tipo === "condominio") && (
         <label className="block space-y-1 text-sm">
-          <span className="label">{tipo === "predio" ? "Nome do prédio (opcional)" : "Nome do condomínio (opcional)"}</span>
-          <input name="nome" maxLength={60} defaultValue={casa?.nome ?? ""} placeholder="Ex.: Residencial das Flores" className="input" />
+          <span className="label">
+            {tipo === "predio" ? "Nome do prédio (opcional)" : "Nome do condomínio (opcional)"}
+          </span>
+          <input
+            name="nome"
+            maxLength={60}
+            defaultValue={casa?.nome ?? ""}
+            placeholder="Ex.: Residencial das Flores"
+            className="input"
+          />
         </label>
       )}
       <label className="block space-y-1 text-sm">
@@ -380,7 +405,12 @@ export function PainelImportar({
     setFase("buscando");
     onPrevia(null);
     try {
-      const lista = await (fonte === "vida" ? buscarVida : buscarOsm)(territorio.limite, fontes, areaMinima, setProgresso);
+      const lista = await (fonte === "vida" ? buscarVida : buscarOsm)(
+        territorio.limite,
+        fontes,
+        areaMinima,
+        setProgresso,
+      );
       setCandidatas(lista);
       onPrevia(lista);
       setFase("previa");
@@ -394,7 +424,12 @@ export function PainelImportar({
   async function gravar() {
     setErro(null);
     setFase("gravando");
-    const soma: ResultadoLote = { inseridos: 0, repetidos: 0, fora: 0, invalidos: 0 };
+    const soma: ResultadoLote = {
+      inseridos: 0,
+      repetidos: 0,
+      fora: 0,
+      invalidos: 0,
+    };
     const tamanho = 500;
     for (let i = 0; i < candidatas.length; i += tamanho) {
       setProgresso(`Gravando ${Math.min(i + tamanho, candidatas.length)} de ${candidatas.length}…`);
@@ -419,7 +454,7 @@ export function PainelImportar({
 
   return (
     <div className="card space-y-4 p-4">
-      <h2 className="font-semibold">Importar casas · Território {territorio.numero}</h2>
+      <h2 className="text-xl font-bold">Importar casas · Território {territorio.numero}</h2>
 
       {fase === "escolher" && (
         <>
@@ -480,7 +515,9 @@ export function PainelImportar({
           <p className="text-primaria-700">{total.inseridos} casas importadas.</p>
           {total.repetidos > 0 && <p className="text-xs text-slate-500">{total.repetidos} já estavam cadastradas.</p>}
           {total.fora + total.invalidos > 0 && (
-            <p className="text-xs text-slate-500">{total.fora + total.invalidos} ignoradas (fora do território ou inválidas).</p>
+            <p className="text-xs text-slate-500">
+              {total.fora + total.invalidos} ignoradas (fora do território ou inválidas).
+            </p>
           )}
         </div>
       )}

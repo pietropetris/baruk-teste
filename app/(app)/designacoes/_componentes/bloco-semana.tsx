@@ -18,7 +18,9 @@ export function BlocoSemana({
 }) {
   return (
     <section className="space-y-5">
-      {varias && <h2 className="border-b border-slate-200 pb-2 text-lg font-semibold">Semana de {rotuloSemana(semana)}</h2>}
+      {varias && (
+        <h2 className="border-b border-slate-200 pb-2 text-lg font-semibold">Semana de {rotuloSemana(semana)}</h2>
+      )}
       {children}
     </section>
   );

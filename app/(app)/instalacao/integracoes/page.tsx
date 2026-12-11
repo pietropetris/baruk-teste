@@ -52,8 +52,18 @@ async function Integracoes() {
       detalhe: ia
         ? `Provedor: ${ia.provedor} · modelo principal: ${ia.modeloPrincipal}${ia.modeloReserva ? ` · reserva: ${ia.modeloReserva}` : ""}`
         : "Nenhum provedor configurado; os recursos de IA ficam escondidos.",
-      descricao: "Leitura da folha de assistência, relatório por voz e assistente de voz. Claude, OpenAI, Gemini ou compatível.",
-      variaveis: ["IA_PROVEDOR", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "IA_COMPATIVEL_URL", "IA_COMPATIVEL_CHAVE", "IA_MODELO_PRINCIPAL", "IA_MODELO_RESERVA"],
+      descricao:
+        "Leitura da folha de assistência, relatório por voz e assistente de voz. Claude, OpenAI, Gemini ou compatível.",
+      variaveis: [
+        "IA_PROVEDOR",
+        "ANTHROPIC_API_KEY",
+        "OPENAI_API_KEY",
+        "GOOGLE_GENERATIVE_AI_API_KEY",
+        "IA_COMPATIVEL_URL",
+        "IA_COMPATIVEL_CHAVE",
+        "IA_MODELO_PRINCIPAL",
+        "IA_MODELO_RESERVA",
+      ],
     },
     {
       id: "email",
@@ -89,22 +99,25 @@ async function Integracoes() {
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <div>
-        <Link href="/instalacao" className="mb-2 inline-flex items-center gap-1 text-sm text-primaria-700 hover:underline">
+        <Link
+          href="/instalacao"
+          className="mb-2 inline-flex items-center gap-1 text-sm text-primaria-700 hover:underline"
+        >
           <ChevronLeft className="size-4" /> Instalação
         </Link>
-        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+        <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight">
           <Plug className="size-6 text-primaria-700" /> Integrações
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Serviços externos desta instalação. Cada um é opcional: sem credencial, o recurso fica desligado e escondido, e
-          o resto do Baruk funciona normalmente.
+          Serviços externos desta instalação. Cada um é opcional: sem credencial, o recurso fica desligado e escondido,
+          e o resto do Baruk funciona normalmente.
         </p>
       </div>
 
       <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
         Esqueleto do painel: por enquanto as credenciais são definidas nas variáveis de ambiente da hospedagem (veja o
-        arquivo <code>.env.example</code>) e esta tela só mostra o que está ligado. Conectar e trocar credenciais por aqui
-        virá numa próxima etapa.
+        arquivo <code>.env.example</code>) e esta tela só mostra o que está ligado. Conectar e trocar credenciais por
+        aqui virá numa próxima etapa.
       </p>
 
       {integracoes.map((i) => (

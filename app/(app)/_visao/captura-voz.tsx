@@ -98,7 +98,17 @@ export function useCapturaVoz({ silencioMs, maximoMs, onTerminar }: OpcoesCaptur
     setOuvindo(false);
   }
 
-  return { suporte, ouvindo, texto, erro, setErro, alturas, falar, parar, cancelar };
+  return {
+    suporte,
+    ouvindo,
+    texto,
+    erro,
+    setErro,
+    alturas,
+    falar,
+    parar,
+    cancelar,
+  };
 }
 
 /** Ondas da gravação (ponto vermelho piscando + barras). */

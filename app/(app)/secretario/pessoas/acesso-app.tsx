@@ -1,16 +1,7 @@
 "use client";
 
 import { useActionState, useRef } from "react";
-import {
-  CircleAlert,
-  CircleCheck,
-  KeyRound,
-  LoaderCircle,
-  Mail,
-  MailCheck,
-  Send,
-  UserX,
-} from "lucide-react";
+import { CircleAlert, CircleCheck, KeyRound, LoaderCircle, Mail, MailCheck, Send, UserX } from "lucide-react";
 import type { EstadoAcesso } from "@/lib/types";
 import { convidarPessoa, removerAcesso, type AcessoState } from "./acesso-actions";
 
@@ -60,8 +51,7 @@ export function AcessoApp({
           )}
           {estado.tipo === "convite-pendente" && (
             <p className="text-slate-500">
-              Convite enviado para{" "}
-              <span className="font-medium text-slate-700">{estado.email}</span>
+              Convite enviado para <span className="font-medium text-slate-700">{estado.email}</span>
               {estado.convidadoEm && <> em {estado.convidadoEm}</>}. Aguardando o primeiro acesso.
             </p>
           )}
@@ -118,11 +108,7 @@ export function AcessoApp({
               }
               className="btn-danger px-3 py-1.5 text-xs"
             >
-              {removendo ? (
-                <LoaderCircle className="size-3.5 animate-spin" />
-              ) : (
-                <UserX className="size-3.5" />
-              )}
+              {removendo ? <LoaderCircle className="size-3.5 animate-spin" /> : <UserX className="size-3.5" />}
               {estado.tipo === "convite-pendente" ? "Cancelar convite" : "Remover acesso"}
             </button>
           )}

@@ -2,15 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Copy, CopyCheck, FileUp, MapPin, Phone, Siren } from "lucide-react";
-import {
-  linhaEmergencia,
-  linhasEndereco,
-  temEmergencia,
-  textoPessoa,
-  type PessoaContato,
-} from "@/lib/contatos/lista";
+import { Check, Copy, CopyCheck, FileUp, MapPin, Phone, Search, Siren } from "lucide-react";
+import { linhaEmergencia, linhasEndereco, temEmergencia, textoPessoa, type PessoaContato } from "@/lib/contatos/lista";
 import { CopiarBotao } from "../../../_visao/copiar-botao";
+import { Interruptor } from "../../../_visao/interruptor";
 import { MenuAcoes } from "../../../_visao/menu-acoes";
 import { ExportarContatos } from "./exportar-contatos";
 
@@ -26,6 +21,7 @@ export function ListaContatos({ pessoas }: { pessoas: PessoaContato[] }) {
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
   const [copiadas, setCopiadas] = useState(false);
   const [exportando, setExportando] = useState(false);
+  const [busca, setBusca] = useState("");
 
   // Preferência do aparelho: lembra se os contatos de emergência ficam ocultos.
   useEffect(() => {
@@ -75,29 +71,49 @@ export function ListaContatos({ pessoas }: { pessoas: PessoaContato[] }) {
     setSelecionadas(new Set());
   }
 
+  const termo = busca.trim().toLowerCase();
+  const visiveis = termo ? pessoas.filter((p) => p.nome.toLowerCase().includes(termo)) : pessoas;
   const comContato = pessoas.filter((p) => p.contato?.telefone || linhasEndereco(p.contato).length > 0).length;
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Lista de contatos</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {pessoas.length} {pessoas.length === 1 ? "pessoa ativa" : "pessoas ativas"} · {comContato} com
-            telefone ou endereço
+          <h1 className="text-3xl font-bold tracking-tight">Lista de contatos</h1>
+          <p className="mt-1 text-base text-slate-500">
+            {pessoas.length} {pessoas.length === 1 ? "pessoa ativa" : "pessoas ativas"} · {comContato} com telefone ou
+            endereço
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setExportando(true)} className="btn-secondary">
-            <FileUp className="size-4" />
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setExportando(true)}
+            className="hidden h-12 items-center gap-2 rounded-xl border-2 border-primaria-700 bg-white px-5 text-base font-bold text-primaria-900 transition hover:bg-primaria-50 sm:inline-flex"
+          >
+            <FileUp className="size-5" />
             Exportar lista
           </button>
           <MenuAcoes
             rotulo="Ações da lista de contatos"
-            itens={[{ rotulo: "Copiar múltiplos", icone: CopyCheck, onSelect: () => setSelecionando(true) }]}
+            itens={[
+              {
+                rotulo: "Copiar múltiplos",
+                icone: CopyCheck,
+                onSelect: () => setSelecionando(true),
+              },
+            ]}
           />
         </div>
       </div>
+      <button
+        type="button"
+        onClick={() => setExportando(true)}
+        className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-primaria-700 bg-white text-base font-bold text-primaria-900 transition hover:bg-primaria-50 sm:hidden"
+      >
+        <FileUp className="size-5" />
+        Exportar lista
+      </button>
 
       {exportando && (
         <ExportarContatos
@@ -107,15 +123,23 @@ export function ListaContatos({ pessoas }: { pessoas: PessoaContato[] }) {
         />
       )}
 
-      <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm text-slate-700 select-none">
-        <input
-          type="checkbox"
-          checked={ocultarEmergencia}
-          onChange={(e) => alternarOcultar(e.target.checked)}
-          className="size-4 accent-primaria-600"
-        />
-        Ocultar contatos de emergência
-      </label>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <label className="flex cursor-pointer items-center gap-3 text-base font-medium text-slate-800 select-none">
+          <Interruptor ligado={ocultarEmergencia} aoMudar={alternarOcultar} rotulo="Ocultar contatos de emergência" />
+          Ocultar contatos de emergência
+        </label>
+        <div className="relative w-full sm:w-72 lg:w-80">
+          <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-slate-500" />
+          <input
+            type="search"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder="Buscar pessoa"
+            aria-label="Buscar pessoa"
+            className="input h-12 rounded-xl pl-12 text-base"
+          />
+        </div>
+      </div>
 
       {selecionando && (
         <div className="sticky top-[4.25rem] z-10 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-primaria-200 bg-primaria-50 px-4 py-2.5 text-sm text-primaria-900 shadow-sm">
@@ -154,9 +178,19 @@ export function ListaContatos({ pessoas }: { pessoas: PessoaContato[] }) {
       {pessoas.length === 0 ? (
         <div className="card p-10 text-center text-sm text-slate-500">Nenhuma pessoa ativa.</div>
       ) : (
-        <ul className="card divide-y divide-slate-100 overflow-hidden">
-          {pessoas.map((p) => (
-            <li key={p.id}>
+        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {visiveis.length === 0 && (
+            <li className="card p-8 text-center text-sm text-slate-500 md:col-span-2 xl:col-span-3">
+              Ninguém encontrado.
+            </li>
+          )}
+          {visiveis.map((p) => (
+            <li
+              key={p.id}
+              className={`card overflow-hidden rounded-3xl ${
+                p.contato?.telefone || linhasEndereco(p.contato).length > 0 ? "md:col-span-2 xl:col-span-3" : ""
+              }`}
+            >
               <Cartao
                 pessoa={p}
                 comEmergencia={!ocultarEmergencia}
@@ -190,8 +224,8 @@ function Cartao({
   const vazio = !c?.telefone && endereco.length === 0;
 
   const conteudo = (
-    <div className="min-w-0 flex-1 space-y-1.5 text-sm">
-      <p className="font-medium text-slate-900">
+    <div className="min-w-0 flex-1 space-y-2 text-base">
+      <p className="text-lg leading-tight font-bold text-slate-900">
         {selecionando ? (
           p.nome
         ) : (
@@ -199,19 +233,19 @@ function Cartao({
             {p.nome}
           </Link>
         )}
-        {p.grupo && <span className="ml-2 text-xs font-normal text-slate-400">{p.grupo}</span>}
       </p>
+      {p.grupo && <p className="text-base text-slate-500">{p.grupo}</p>}
       {c?.telefone && (
-        <p className="flex items-center gap-2 text-slate-700">
-          <Phone className="size-3.5 shrink-0 text-slate-400" />
+        <p className="flex items-center gap-3 text-slate-800">
+          <Phone className="size-5 shrink-0 text-slate-600" />
           <a href={`tel:${c.telefone.replace(/[^\d+]/g, "")}`} className="hover:underline">
             {c.telefone}
           </a>
         </p>
       )}
       {endereco.length > 0 && (
-        <p className="flex items-start gap-2 text-slate-700">
-          <MapPin className="mt-0.5 size-3.5 shrink-0 text-slate-400" />
+        <p className="flex items-start gap-3 text-slate-800">
+          <MapPin className="mt-0.5 size-5 shrink-0 text-slate-600" />
           <span>
             {endereco.map((l) => (
               <span key={l} className="block">
@@ -221,10 +255,10 @@ function Cartao({
           </span>
         </p>
       )}
-      {vazio && <p className="text-slate-400">Sem telefone nem endereço cadastrados.</p>}
+      {vazio && <p className="pt-1 text-slate-400">Sem telefone nem endereço cadastrados.</p>}
       {comEmergencia && temEmergencia(c) && (
-        <p className="flex items-start gap-2 rounded-lg bg-rose-50/70 px-2.5 py-1.5 text-rose-900">
-          <Siren className="mt-0.5 size-3.5 shrink-0 text-rose-500" />
+        <p className="flex items-start gap-3 rounded-xl bg-rose-100 px-4 py-3 text-rose-900">
+          <Siren className="mt-0.5 size-5 shrink-0 text-rose-600" />
           <span>
             <span className="font-medium">Emergência:</span> {linhaEmergencia(c)}
           </span>
@@ -236,7 +270,7 @@ function Cartao({
   if (selecionando) {
     return (
       <label
-        className={`flex cursor-pointer items-start gap-3 px-4 py-3.5 transition sm:px-5 ${
+        className={`flex cursor-pointer items-start gap-3 p-5 transition ${
           selecionada ? "bg-primaria-50/60" : "hover:bg-slate-50"
         }`}
       >
@@ -252,10 +286,10 @@ function Cartao({
   }
 
   return (
-    <div className="flex items-start gap-3 px-4 py-3.5 sm:px-5">
+    <div className="flex items-start gap-3 p-5">
       {conteudo}
-      <span className="pt-0.5">
-        <CopiarBotao valor={textoPessoa(p, comEmergencia)} rotulo={`contatos de ${p.nome}`} />
+      <span>
+        <CopiarBotao caixa valor={textoPessoa(p, comEmergencia)} rotulo={`contatos de ${p.nome}`} />
       </span>
     </div>
   );

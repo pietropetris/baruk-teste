@@ -39,13 +39,27 @@ async function Conteudo({
   // Depois de carregar o cadastro (leitura dinâmica): a semana padrão usa a data de hoje.
   const semana = semanaDaUrl(semanaParam);
   const quantas = quantasSemanas(semanasParam);
+  const partesAgora = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const pa = (t: string) => partesAgora.find((x) => x.type === t)?.value ?? "00";
+  const agora = {
+    hoje: `${pa("year")}-${pa("month")}-${pa("day")}`,
+    minutos: Number(pa("hour")) * 60 + Number(pa("minute")),
+  };
   const { supabase, congregacaoId } = base;
 
   const [saidasRes, podeRes, { pessoa }, gruposRes] = await Promise.all([
     supabase
       .from("saidas_campo")
       .select(
-        "id, dia_semana, horario, duracao_minutos, local, alternancia_inicio, alternancia_local, dirigente_fixo_id, grupo_id, encontro_id, encontro_dirigente_fixo_id, data, descricao",
+        "id, dia_semana, horario, duracao_minutos, local, alternancia_inicio, alternancia_local, dirigente_fixo_id, grupo_id, encontro_id, encontro_dirigente_fixo_id, data, descricao, visita",
       )
       .eq("congregacao_id", congregacaoId)
       .overrideTypes<Saida[], { merge: false }>(),
@@ -73,12 +87,7 @@ async function Conteudo({
 
   return (
     <div className="space-y-5">
-      <Cabecalho
-        titulo="Reuniões de campo"
-        caminho={CAMINHO}
-        semana={semana}
-        semanas={quantas}
-      />
+      <Cabecalho titulo="Reuniões de campo" caminho={CAMINHO} semana={semana} semanas={quantas} />
       {listaSemanas(semana, quantas).map((s) => (
         <Semana
           key={s}
@@ -90,10 +99,13 @@ async function Conteudo({
           opcoes={opcoes}
           podeDesignarTerritorio={podeDesignarTerritorio}
           minhaPessoa={pessoa?.id ?? null}
+          agora={agora}
         />
       ))}
       {quantas > 1 && <MaisSemanas caminho={CAMINHO} semana={semana} quantas={quantas} />}
-      <RodapeAcoes caminho={CAMINHO} semana={semana} semanas={quantas} podeMultiplas={base.areas.has("campo")} />
+      <div className={quantas === 1 ? "lg:hidden" : undefined}>
+        <RodapeAcoes caminho={CAMINHO} semana={semana} semanas={quantas} podeMultiplas={base.areas.has("campo")} />
+      </div>
     </div>
   );
 }
@@ -107,6 +119,7 @@ async function Semana({
   opcoes,
   podeDesignarTerritorio,
   minhaPessoa,
+  agora,
 }: {
   semana: string;
   varias: boolean;
@@ -116,10 +129,14 @@ async function Semana({
   opcoes: TerritorioOpcao[];
   podeDesignarTerritorio: boolean;
   minhaPessoa: string | null;
+  agora: { hoje: string; minutos: number };
 }) {
   const { supabase, congregacaoId } = base;
   const dadosSemana = await getSemana(semana);
-  const evento = { evento: dadosSemana.evento, assembleia_data: dadosSemana.assembleiaData };
+  const evento = {
+    evento: dadosSemana.evento,
+    assembleia_data: dadosSemana.assembleiaData,
+  };
   const [designacoesRes, territoriosRes, encontrosRes] = await Promise.all([
     supabase
       .from("designacoes_campo")
@@ -148,7 +165,6 @@ async function Semana({
         key={semana}
         semana={semana}
         saidas={saidas.filter((x) => saidaValeNaSemana(x, semana, evento))}
-        todasSaidas={saidas}
         anuladas={saidas.flatMap((x) => {
           // Só as que valeriam na semana se não fosse o evento.
           const motivo = saidaValeNaSemana(x, semana, null) ? motivoSaidaAnulada(x, semana, evento) : null;
@@ -164,6 +180,7 @@ async function Semana({
         opcoesTerritorio={opcoes}
         podeDesignarTerritorio={podeDesignarTerritorio}
         minhaPessoa={minhaPessoa}
+        agora={agora}
         varias={varias}
       />
     </BlocoSemana>

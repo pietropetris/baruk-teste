@@ -1,7 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, CircleAlert, CircleCheck, Clock, LoaderCircle, Plus, X } from "lucide-react";
+import {
+  BookUser,
+  CalendarDays,
+  ChevronDown,
+  CircleAlert,
+  CircleCheck,
+  Clock,
+  Landmark,
+  LoaderCircle,
+  Plus,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { TituloCartao } from "../../_administracao/titulo";
 import { Interruptor } from "../../_visao/interruptor";
 import {
   HORAS_LEMBRETE,
@@ -38,14 +51,22 @@ export type ItemLembrete = {
 };
 
 /** Os lembretes agrupados por assunto, um card por assunto. */
+const ICONE_ASSUNTO: Record<string, LucideIcon> = {
+  Contas: CalendarDays,
+  Secretaria: BookUser,
+  Publicações: Landmark,
+};
+
 export function GruposLembretes({ itens }: { itens: ItemLembrete[] }) {
   const assuntos = [...new Set(itens.map((i) => i.assunto))];
   return (
     <>
       {assuntos.map((assunto) => (
-        <section key={assunto} className="card overflow-hidden">
-          <h2 className="px-5 pt-4 pb-2 text-sm font-semibold text-slate-900 sm:px-6">{assunto}</h2>
-          <div className="divide-y divide-slate-100 border-t border-slate-100">
+        <section key={assunto} className="card overflow-hidden rounded-3xl">
+          <div className="px-6 py-5">
+            <TituloCartao icone={ICONE_ASSUNTO[assunto] ?? CalendarDays}>{assunto}</TituloCartao>
+          </div>
+          <div className="divide-y divide-slate-200 border-t border-slate-200">
             {itens
               .filter((i) => i.assunto === assunto)
               .map((item) => (
@@ -89,7 +110,9 @@ function Lembrete({ item }: { item: ItemLembrete }) {
   }
 
   function mudarExtra(i: number, mudanca: Partial<Horario>) {
-    alterar({ extras: config.extras.map((h, j) => (j === i ? { ...h, ...mudanca } : h)) });
+    alterar({
+      extras: config.extras.map((h, j) => (j === i ? { ...h, ...mudanca } : h)),
+    });
   }
 
   function removerExtra(i: number) {
@@ -107,12 +130,14 @@ function Lembrete({ item }: { item: ItemLembrete }) {
   }
 
   return (
-    <div className="space-y-3 px-5 py-4 sm:px-6">
-      <div className="flex items-start gap-3">
-        <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer text-sm">
-          <span className={`flex flex-wrap items-center gap-2 font-medium ${config.ativo ? "text-slate-900" : "text-slate-500"}`}>
+    <div className="space-y-4 px-6 py-5">
+      <div className="flex items-start gap-4">
+        <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer text-base">
+          <span
+            className={`flex flex-wrap items-center gap-2 text-lg font-bold ${config.ativo ? "text-slate-900" : "text-slate-500"}`}
+          >
             {def.rotulo}
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-normal text-slate-600">
+            <span className="rounded-md bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">
               {def.frequencia}
             </span>
           </span>
@@ -130,18 +155,28 @@ function Lembrete({ item }: { item: ItemLembrete }) {
       {config.ativo && (
         <>
           {item.pendente && (
-            <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-900">
+            <div className="space-y-3 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50 px-4 py-4 text-base text-amber-900">
               <p className="flex items-start gap-2">
                 <Clock className="mt-0.5 size-4 shrink-0" />
                 Lembrete {item.ciclo.rotulo} pendente.
               </p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => responder("feito")} disabled={respondendo} className="btn-primary">
+                <button
+                  type="button"
+                  onClick={() => responder("feito")}
+                  disabled={respondendo}
+                  className="btn-primary h-12 rounded-xl px-5 text-base font-bold"
+                >
                   {respondendo ? <LoaderCircle className="size-4 animate-spin" /> : <CircleCheck className="size-4" />}
                   {def.feito}
                 </button>
                 {config.insistir && (
-                  <button type="button" onClick={() => responder("adiar")} disabled={respondendo} className="btn-secondary">
+                  <button
+                    type="button"
+                    onClick={() => responder("adiar")}
+                    disabled={respondendo}
+                    className="btn-secondary h-12 rounded-xl px-5 text-base font-bold"
+                  >
                     Me lembre de novo
                   </button>
                 )}
@@ -160,7 +195,7 @@ function Lembrete({ item }: { item: ItemLembrete }) {
             onClick={() => setAberto((a) => !a)}
             aria-expanded={aberto}
             aria-controls={`${id}-ajustes`}
-            className="flex items-center gap-1 text-sm font-medium text-primaria-700 hover:underline"
+            className="flex items-center gap-1.5 text-base font-bold text-slate-600 hover:text-slate-900"
           >
             Ajustar horários
             <ChevronDown className={`size-4 transition ${aberto ? "rotate-180" : ""}`} />
@@ -185,7 +220,7 @@ function Lembrete({ item }: { item: ItemLembrete }) {
                 value={config.mes ?? 9}
                 onChange={(e) => alterar({ mes: Number(e.target.value) })}
                 aria-label="Mês do pedido anual"
-                className="input w-auto py-1.5"
+                className="input h-12 w-auto rounded-xl px-4 text-base"
               >
                 {NOMES_MESES.map((nome, i) => (
                   <option key={nome} value={i + 1}>
@@ -199,7 +234,10 @@ function Lembrete({ item }: { item: ItemLembrete }) {
           {completo && (
             <div className="space-y-3 rounded-lg bg-slate-50/80 px-3 py-3">
               <div className="flex items-center gap-3">
-                <label htmlFor={`${id}-repeticoes`} className="min-w-0 flex-1 cursor-pointer text-sm font-medium text-slate-800">
+                <label
+                  htmlFor={`${id}-repeticoes`}
+                  className="min-w-0 flex-1 cursor-pointer text-sm font-medium text-slate-800"
+                >
                   Adicionar repetições de lembrete
                 </label>
                 <Interruptor id={`${id}-repeticoes`} ligado={repeticoes} aoMudar={alternarRepeticoes} />
@@ -220,7 +258,11 @@ function Lembrete({ item }: { item: ItemLembrete }) {
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
-                      onClick={() => alterar({ extras: [...config.extras, novaRepeticao(config)] })}
+                      onClick={() =>
+                        alterar({
+                          extras: [...config.extras, novaRepeticao(config)],
+                        })
+                      }
                       disabled={config.extras.length >= MAX_EXTRAS}
                       className="btn-secondary px-3 py-1.5 text-xs"
                     >
@@ -235,10 +277,17 @@ function Lembrete({ item }: { item: ItemLembrete }) {
               )}
 
               <div className="flex items-center gap-3 border-t border-slate-200/70 pt-3">
-                <label htmlFor={`${id}-insistir`} className="min-w-0 flex-1 cursor-pointer text-sm font-medium text-slate-800">
+                <label
+                  htmlFor={`${id}-insistir`}
+                  className="min-w-0 flex-1 cursor-pointer text-sm font-medium text-slate-800"
+                >
                   Continuar me lembrando até {def.ate}
                 </label>
-                <Interruptor id={`${id}-insistir`} ligado={config.insistir} aoMudar={(insistir) => alterar({ insistir })} />
+                <Interruptor
+                  id={`${id}-insistir`}
+                  ligado={config.insistir}
+                  aoMudar={(insistir) => alterar({ insistir })}
+                />
               </div>
               {config.insistir && (
                 <div className="space-y-2">
@@ -247,7 +296,7 @@ function Lembrete({ item }: { item: ItemLembrete }) {
                     <select
                       value={config.insistencia}
                       onChange={(e) => alterar({ insistencia: e.target.value as Insistencia })}
-                      className="input w-auto py-1.5"
+                      className="input h-12 w-auto rounded-xl px-4 text-base"
                     >
                       {(Object.keys(INTERVALO_HORAS) as Insistencia[]).map((n) => (
                         <option key={n} value={n}>
@@ -257,10 +306,15 @@ function Lembrete({ item }: { item: ItemLembrete }) {
                     </select>
                   </label>
                   <p className="text-xs text-slate-500">
-                    O aviso traz os botões &ldquo;{def.feitoCurto}&rdquo; e &ldquo;Me lembre de novo&rdquo; (no
-                    iPhone, use os botões aqui). Sem resposta, ele volta no intervalo escolhido, nunca entre 21h e
-                    8h. Ao responder &ldquo;{def.feitoCurto}&rdquo;, só volta no próximo{" "}
-                    {item.tipo === "deposito" ? "horário da semana seguinte" : item.tipo === "auditoria" ? "trimestre" : "mês"}.
+                    O aviso traz os botões &ldquo;{def.feitoCurto}&rdquo; e &ldquo;Me lembre de novo&rdquo; (no iPhone,
+                    use os botões aqui). Sem resposta, ele volta no intervalo escolhido, nunca entre 21h e 8h. Ao
+                    responder &ldquo;{def.feitoCurto}&rdquo;, só volta no próximo{" "}
+                    {item.tipo === "deposito"
+                      ? "horário da semana seguinte"
+                      : item.tipo === "auditoria"
+                        ? "trimestre"
+                        : "mês"}
+                    .
                   </p>
                 </div>
               )}
@@ -331,7 +385,7 @@ function Horarios({
           value={horario.dia}
           onChange={(e) => aoMudar({ dia: Number(e.target.value) })}
           aria-label={`${rotulo}: dia`}
-          className="input w-auto py-1.5"
+          className="input h-12 w-auto rounded-xl px-4 text-base"
         >
           {dias.map((d) => (
             <option key={d} value={d}>
@@ -347,7 +401,7 @@ function Horarios({
         value={horario.hora}
         onChange={(e) => aoMudar({ hora: Number(e.target.value) })}
         aria-label={`${rotulo}: horário`}
-        className="input w-auto py-1.5"
+        className="input h-12 w-auto rounded-xl px-4 text-base"
       >
         {HORAS_LEMBRETE.map((h) => (
           <option key={h} value={h}>

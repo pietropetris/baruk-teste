@@ -2,7 +2,8 @@
 
 import { useEditando } from "./edicao-semana";
 import { useState, useTransition } from "react";
-import { CircleAlert, LoaderCircle, PencilLine, Plus, Save, TriangleAlert, X } from "lucide-react";
+import Link from "next/link";
+import { CircleAlert, LoaderCircle, PencilLine, Plus, Save, Sparkles, TriangleAlert, User, X } from "lucide-react";
 import {
   comAjudante,
   podemFazerPar,
@@ -21,6 +22,7 @@ import {
 import { estruturaMeioPadrao } from "@/lib/designacoes/modelos";
 import { salvarReuniao } from "../actions";
 import { EscolherPessoa, nomeDe } from "./escolher-pessoa";
+import { CartaoParte, ICONE_PARTE, LinhaPapel, SecaoColorida } from "./reuniao-visual";
 
 // Reunião do meio de semana: Tesouros (Tesouros 10, Joias 10, Leitura 4),
 // Faça seu melhor no ministério (3 a 5 partes de 1 a 5 min, com ajudante,
@@ -98,11 +100,13 @@ export function ReuniaoMeio({
 
   function adicionar(secao: "ministerio" | "vida_crista") {
     setLinhas((ls) => {
-      const linha = secao === "ministerio" ? nova("ministerio", "iniciando_conversas", 3) : nova("vida_crista", "consideracao", 10);
+      const linha =
+        secao === "ministerio" ? nova("ministerio", "iniciando_conversas", 3) : nova("vida_crista", "consideracao", 10);
       // Antes do estudo, em Nossa vida cristã; no fim do ministério.
-      const ultima = secao === "ministerio"
-        ? ls.findLastIndex((l) => l.secao === "ministerio")
-        : ls.findIndex((l) => l.secao === "vida_crista" && ehEstudo(l.tipo)) - 1;
+      const ultima =
+        secao === "ministerio"
+          ? ls.findLastIndex((l) => l.secao === "ministerio")
+          : ls.findIndex((l) => l.secao === "vida_crista" && ehEstudo(l.tipo)) - 1;
       return [...ls.slice(0, ultima + 1), linha, ...ls.slice(ultima + 1)];
     });
   }
@@ -135,15 +139,28 @@ export function ReuniaoMeio({
   const repetidos = [...contagem].filter(([, n]) => n > 1).map(([id]) => nomeDe(pessoas, id));
 
   if (!editando) {
+    const abrirEdicao = podeEditar
+      ? () => {
+          setLinhas(inicial());
+          setEditando(true);
+        }
+      : undefined;
     return (
-      <section className="card overflow-hidden">
+      <section className="space-y-4">
         {salvas.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-slate-500">Ainda não há designações para esta semana.</p>
+          <p className="card px-5 py-8 text-center text-sm text-slate-500">
+            Ainda não há designações para esta semana.
+          </p>
         ) : (
-          <Visao linhas={salvas.map(deParte)} pessoas={pessoas} superintendente={superintendente} />
+          <Visao
+            linhas={salvas.map(deParte)}
+            pessoas={pessoas}
+            superintendente={superintendente}
+            aoEditar={abrirEdicao}
+          />
         )}
         {podeEditar && (salvas.length === 0 || varias) && (
-          <div className="border-t border-slate-100 px-4 py-3 sm:px-5">
+          <div className="px-1 py-1">
             <button
               type="button"
               onClick={() => {
@@ -195,15 +212,15 @@ export function ReuniaoMeio({
         (!designado || !comAjudante(l.tipo) || podemFazerPar(designado, p) || p.id === l.ajudante_id),
     );
     return (
-    <EscolherPessoa
-      pessoas={pares}
-      regra={regraAjudante(l.tipo)}
-      valor={l.ajudante_id}
-      aoMudar={(id) => alterar(l.chave, { ajudante_id: id })}
-      rotulo={`${rotulo}: ${ROTULO_PARTE[l.tipo]}`}
-      vazio={rotulo}
-      className="w-full sm:w-56"
-    />
+      <EscolherPessoa
+        pessoas={pares}
+        regra={regraAjudante(l.tipo)}
+        valor={l.ajudante_id}
+        aoMudar={(id) => alterar(l.chave, { ajudante_id: id })}
+        rotulo={`${rotulo}: ${ROTULO_PARTE[l.tipo]}`}
+        vazio={rotulo}
+        className="w-full sm:w-56"
+      />
     );
   };
   const remover = (l: Linha, pode: boolean) =>
@@ -242,9 +259,7 @@ export function ReuniaoMeio({
         <Grupo
           titulo={ROTULO_SECAO.ministerio!}
           acao={
-            nMinisterio < LIMITES.ministerio.partes[1] && (
-              <BotaoAdicionar onClick={() => adicionar("ministerio")} />
-            )
+            nMinisterio < LIMITES.ministerio.partes[1] && <BotaoAdicionar onClick={() => adicionar("ministerio")} />
           }
         >
           {doTipo("ministerio").map((l) => (
@@ -253,7 +268,10 @@ export function ReuniaoMeio({
                 value={l.tipo}
                 onChange={(e) => {
                   const tipo = e.target.value as TipoParte;
-                  alterar(l.chave, { tipo, ajudante_id: comAjudante(tipo) ? l.ajudante_id : null });
+                  alterar(l.chave, {
+                    tipo,
+                    ajudante_id: comAjudante(tipo) ? l.ajudante_id : null,
+                  });
                 }}
                 aria-label="Tipo da parte"
                 className="input w-full px-2.5 py-1.5 sm:w-52"
@@ -343,10 +361,15 @@ export function ReuniaoMeio({
           {salvando ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
           {salvando ? "Salvando…" : "Salvar"}
         </button>
-        <button type="button" onClick={() => {
+        <button
+          type="button"
+          onClick={() => {
             setLinhas(inicial());
             setEditando(false);
-          }} disabled={salvando} className="btn-secondary">
+          }}
+          disabled={salvando}
+          className="btn-secondary"
+        >
           Cancelar
         </button>
         {erro && (
@@ -360,7 +383,15 @@ export function ReuniaoMeio({
   );
 }
 
-function Grupo({ titulo, acao, children }: { titulo: string | null; acao?: React.ReactNode; children: React.ReactNode }) {
+function Grupo({
+  titulo,
+  acao,
+  children,
+}: {
+  titulo: string | null;
+  acao?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <div className="space-y-2.5">
       {titulo && (
@@ -374,7 +405,15 @@ function Grupo({ titulo, acao, children }: { titulo: string | null; acao?: React
   );
 }
 
-function LinhaEdicao({ rotulo, minutos, children }: { rotulo: string; minutos?: number | null; children: React.ReactNode }) {
+function LinhaEdicao({
+  rotulo,
+  minutos,
+  children,
+}: {
+  rotulo: string;
+  minutos?: number | null;
+  children: React.ReactNode;
+}) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="w-full text-sm font-medium text-slate-700 sm:w-[19.5rem]">
@@ -399,69 +438,78 @@ function BotaoAdicionar({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** Leitura: as partes por seção, com minutos e designados. */
+/** Leitura: presidente, as três seções coloridas com as partes e a oração final, em cartões. */
 function Visao({
   linhas,
   pessoas,
   superintendente,
+  aoEditar,
 }: {
   linhas: Linha[];
   pessoas: PessoaDesignavel[];
   superintendente: string | null;
+  /** Quem edita: o "+" e a seta abrem a edição das designações. */
+  aoEditar?: () => void;
 }) {
   const nome = (id: string | null) => nomeDe(pessoas, id);
   const da = (secao: Secao) => linhas.filter((l) => l.secao === secao);
   const presidente = da("abertura")[0];
   const oracao = da("encerramento")[0];
-  // Linha destacada: com o mouse (hover) e, no celular, ao tocar (toque de novo tira o destaque).
-  const [marcada, setMarcada] = useState<string | null>(null);
+  const faltam = linhas.some((l) => l.tipo !== "discurso_superintendente" && !l.designado_id);
 
-  const linha = (l: Linha) => {
-    const titulo = l.tipo === "personalizada" && l.tema ? l.tema : ROTULO_PARTE[l.tipo];
-    const principal =
-      l.tipo === "discurso_superintendente" ? (superintendente ?? "Superintendente de circuito") : nome(l.designado_id);
-    const segundo = l.ajudante_id ? nome(l.ajudante_id) : null;
-    return (
-      <li
-        key={l.chave}
-        onClick={() => setMarcada((m) => (m === l.chave ? null : l.chave))}
-        className={`flex cursor-pointer flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-3 transition-colors hover:bg-primaria-50 sm:px-5 ${
-          marcada === l.chave ? "bg-primaria-100/70" : ""
-        }`}
-      >
-        <span className="text-sm text-slate-700">
-          {titulo}
-          {l.minutos ? <span className="text-slate-400"> · {l.minutos} min</span> : null}
-        </span>
-        <span className={`text-sm ${principal ? "font-medium text-slate-900" : "text-slate-400"}`}>
-          {principal ?? "A designar"}
-          {segundo && (
-            <span className="font-normal text-slate-500">
-              {" "}
-              {l.tipo === "estudo_biblico" ? "· leitor:" : "/"} {segundo}
-            </span>
-          )}
-        </span>
-      </li>
-    );
+  const cartoes = (secao: "tesouros" | "ministerio" | "vida_crista") => {
+    const lista = da(secao);
+    return lista.map((l, i) => {
+      const titulo = l.tipo === "personalizada" && l.tema ? l.tema : ROTULO_PARTE[l.tipo];
+      const principal =
+        l.tipo === "discurso_superintendente"
+          ? (superintendente ?? "Superintendente de circuito")
+          : nome(l.designado_id);
+      return (
+        <CartaoParte
+          key={l.chave}
+          icone={ICONE_PARTE[l.tipo]}
+          cor={secao}
+          titulo={titulo}
+          minutos={l.minutos}
+          nome={principal}
+          segundo={l.ajudante_id ? nome(l.ajudante_id) : null}
+          prefixoSegundo={l.tipo === "estudo_biblico" ? "· leitor:" : "/"}
+          primeira={i === 0}
+          ultima={i === lista.length - 1}
+          aoEditar={l.tipo === "discurso_superintendente" ? undefined : aoEditar}
+        />
+      );
+    });
   };
-
-  const secao = (s: Secao) => (
-    <div key={s}>
-      <h3 className="bg-slate-50/80 px-4 py-2.5 text-sm font-semibold tracking-wide text-primaria-700 uppercase sm:px-5 sm:text-base">
-        {ROTULO_SECAO[s]}
-      </h3>
-      <ul className="divide-y divide-slate-100">{da(s).map(linha)}</ul>
-    </div>
-  );
+  const total = (secao: Secao) => da(secao).reduce((soma, l) => soma + (l.minutos ?? 0), 0);
 
   return (
-    <div className="space-y-7 pb-3">
-      {presidente && <ul className="pb-2">{linha(presidente)}</ul>}
-      {secao("tesouros")}
-      {secao("ministerio")}
-      {secao("vida_crista")}
-      {oracao && <ul className="border-t border-slate-100 pt-3">{linha(oracao)}</ul>}
+    <div className="space-y-6">
+      {presidente && (
+        <LinhaPapel icone={User} rotulo="Presidente" nome={nome(presidente.designado_id)} aoEditar={aoEditar} />
+      )}
+      {/* Desktop: Tesouros à esquerda; Faça seu melhor no ministério e Nossa vida cristã à direita. */}
+      <div className="space-y-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6 lg:space-y-0">
+        <SecaoColorida cor="tesouros" titulo={ROTULO_SECAO.tesouros!} minutos={total("tesouros")}>
+          {cartoes("tesouros")}
+        </SecaoColorida>
+        <div className="space-y-6">
+          <SecaoColorida cor="ministerio" titulo={ROTULO_SECAO.ministerio!} minutos={total("ministerio")}>
+            {cartoes("ministerio")}
+          </SecaoColorida>
+          <SecaoColorida cor="vida_crista" titulo={ROTULO_SECAO.vida_crista!} minutos={total("vida_crista")}>
+            {cartoes("vida_crista")}
+          </SecaoColorida>
+        </div>
+      </div>
+      {oracao && <LinhaPapel icone={User} rotulo="Oração final" nome={nome(oracao.designado_id)} aoEditar={aoEditar} />}
+      {aoEditar && faltam && (
+        <Link href="/designacoes/sorteio" className="btn-primary h-12 w-full lg:hidden">
+          <Sparkles className="size-4" />
+          Sugerir quem falta
+        </Link>
+      )}
     </div>
   );
 }

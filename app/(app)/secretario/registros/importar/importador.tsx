@@ -3,21 +3,9 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  CircleAlert,
-  CircleCheck,
-  Download,
-  FileDown,
-  LoaderCircle,
-  TriangleAlert,
-} from "lucide-react";
+import { CircleAlert, CircleCheck, Download, FileDown, LoaderCircle, TriangleAlert } from "lucide-react";
 import { modeloCsv } from "@/lib/exportacao/csv";
-import {
-  montarDadosImportacao,
-  sugerirDestinos,
-  type Motivo,
-  type PessoaExistente,
-} from "@/lib/importacao/casamento";
+import { montarDadosImportacao, sugerirDestinos, type Motivo, type PessoaExistente } from "@/lib/importacao/casamento";
 import { lerCsv } from "@/lib/importacao/csv";
 import { lerJson } from "@/lib/importacao/json";
 import type { ArquivoImportado } from "@/lib/importacao/tipos";
@@ -42,12 +30,18 @@ type Resultado = {
 type Registrados = Map<string, { relatorios: Set<string>; observacoes: Set<string> }>;
 
 const ROTULO_MOTIVO: Record<Motivo, { texto: string; classe: string }> = {
-  id: { texto: "Mesmo cadastro", classe: "bg-emerald-50 text-emerald-700 ring-emerald-600/20" },
+  id: {
+    texto: "Mesmo cadastro",
+    classe: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
+  },
   nome_nascimento: {
     texto: "Nome e nascimento",
     classe: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
   },
-  nome: { texto: "Só o nome — confira", classe: "bg-amber-50 text-amber-800 ring-amber-600/20" },
+  nome: {
+    texto: "Só o nome — confira",
+    classe: "bg-amber-50 text-amber-800 ring-amber-600/20",
+  },
 };
 
 const mesCurto = (mes: string) => `${mes.slice(5, 7)}/${mes.slice(0, 4)}`;
@@ -120,10 +114,7 @@ export function Importador({ existentes }: { existentes: PessoaExistente[] }) {
   }
 
   // Meses que as pessoas de destino já têm no banco (conflitos da prévia).
-  const idsDestino = useMemo(
-    () => [...new Set(destinos.filter((d): d is string => d !== null))].sort(),
-    [destinos],
-  );
+  const idsDestino = useMemo(() => [...new Set(destinos.filter((d): d is string => d !== null))].sort(), [destinos]);
   const chaveIds = idsDestino.join(",");
   useEffect(() => {
     let cancelado = false;
@@ -136,10 +127,16 @@ export function Importador({ existentes }: { existentes: PessoaExistente[] }) {
           supabase.from("relatorios").select("publicador_id, mes").in("publicador_id", ids),
           supabase.from("observacoes_registro").select("publicador_id, mes").in("publicador_id", ids),
         ]);
-        for (const r of (rel.data ?? []) as { publicador_id: string; mes: string }[]) {
+        for (const r of (rel.data ?? []) as {
+          publicador_id: string;
+          mes: string;
+        }[]) {
           mapa.get(r.publicador_id)?.relatorios.add(r.mes.slice(0, 7));
         }
-        for (const o of (obs.data ?? []) as { publicador_id: string; mes: string }[]) {
+        for (const o of (obs.data ?? []) as {
+          publicador_id: string;
+          mes: string;
+        }[]) {
           mapa.get(o.publicador_id)?.observacoes.add(o.mes.slice(0, 7));
         }
       }
@@ -191,10 +188,9 @@ export function Importador({ existentes }: { existentes: PessoaExistente[] }) {
 
     setSalvando(true);
     setErroImportacao(null);
-    const { data, error } = await createClient().rpc(
-      "importar_registros",
-      { dados: montarDadosImportacao(arquivo, destinos, sobrescrever, nomeArquivo) },
-    );
+    const { data, error } = await createClient().rpc("importar_registros", {
+      dados: montarDadosImportacao(arquivo, destinos, sobrescrever, nomeArquivo),
+    });
     setSalvando(false);
     if (error) {
       console.error("Erro ao importar registros:", error);
@@ -228,16 +224,15 @@ export function Importador({ existentes }: { existentes: PessoaExistente[] }) {
           {nomeArquivo && <span className="text-sm text-slate-500">{nomeArquivo}</span>}
         </div>
         <p className="text-xs text-slate-500">
-          CSV: uma linha por pessoa e mês, com as colunas da exportação (a ordem não importa; ID da
-          pessoa pode ficar vazio). Abre e salva no Excel normalmente.
+          CSV: uma linha por pessoa e mês, com as colunas da exportação (a ordem não importa; ID da pessoa pode ficar
+          vazio). Abre e salva no Excel normalmente.
         </p>
       </section>
 
       {erros.length > 0 && (
         <section role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">
           <p className="flex items-center gap-2 font-semibold">
-            <CircleAlert className="size-4 shrink-0" />
-            O arquivo não pode ser importado. Corrija e escolha de novo:
+            <CircleAlert className="size-4 shrink-0" />O arquivo não pode ser importado. Corrija e escolha de novo:
           </p>
           <ul className="mt-2 list-disc space-y-0.5 pl-6">
             {erros.map((e, i) => (
@@ -269,8 +264,7 @@ export function Importador({ existentes }: { existentes: PessoaExistente[] }) {
                 `, ${plural(resultado.relatorios_mantidos, "mantido como estava", "mantidos como estavam")}`}
               .
             </li>
-            {resultado.observacoes_novas + resultado.observacoes_sobrescritas + resultado.observacoes_mantidas >
-              0 && (
+            {resultado.observacoes_novas + resultado.observacoes_sobrescritas + resultado.observacoes_mantidas > 0 && (
               <li>
                 {plural(
                   resultado.observacoes_novas,
@@ -293,13 +287,12 @@ export function Importador({ existentes }: { existentes: PessoaExistente[] }) {
 
       {arquivo && (
         <section className="card overflow-hidden">
-          <div className="space-y-3 border-b border-slate-100 p-5 sm:p-6">
+          <div className="space-y-3 border-b border-slate-200 p-5 sm:p-6">
             <h2 className="font-semibold text-slate-900">Prévia</h2>
             <p className="text-sm text-slate-600">
               {arquivo.formato === "json" ? "JSON do Baruk" : "CSV"}
-              {arquivo.origem && ` · origem: ${arquivo.origem}`} ·{" "}
-              {plural(arquivo.pessoas.length, "pessoa", "pessoas")} ·{" "}
-              {plural(totalMeses, "mês", "meses")}
+              {arquivo.origem && ` · origem: ${arquivo.origem}`} · {plural(arquivo.pessoas.length, "pessoa", "pessoas")}{" "}
+              · {plural(totalMeses, "mês", "meses")}
               {totalObs > 0 && ` · ${plural(totalObs, "observação do secretário", "observações do secretário")}`}
             </p>
             {arquivo.avisos.length > 0 && (
@@ -323,7 +316,7 @@ export function Importador({ existentes }: { existentes: PessoaExistente[] }) {
                   <th className="px-4 py-2.5 sm:px-5">Situação</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-200">
                 {linhas.map((l, i) => (
                   <tr key={i} className="align-top">
                     <td className="px-4 py-3 sm:px-5">
@@ -394,7 +387,7 @@ export function Importador({ existentes }: { existentes: PessoaExistente[] }) {
             </table>
           </div>
 
-          <div className="space-y-4 border-t border-slate-100 p-5 sm:p-6">
+          <div className="space-y-4 border-t border-slate-200 p-5 sm:p-6">
             {totalConflitos > 0 ? (
               <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-700">
                 <input
@@ -404,8 +397,7 @@ export function Importador({ existentes }: { existentes: PessoaExistente[] }) {
                   className="mt-0.5 size-4 accent-primaria-600"
                 />
                 <span>
-                  Substituir pelo arquivo os {plural(totalConflitos, "mês que já tem", "meses que já têm")}{" "}
-                  registro.
+                  Substituir pelo arquivo os {plural(totalConflitos, "mês que já tem", "meses que já têm")} registro.
                   <span className="block text-xs text-slate-500">
                     Desmarcado, o que já está no Baruk é mantido e esses meses do arquivo são ignorados.
                   </span>
@@ -423,12 +415,7 @@ export function Importador({ existentes }: { existentes: PessoaExistente[] }) {
             )}
 
             <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={importar}
-                disabled={salvando || repetidos}
-                className="btn-primary"
-              >
+              <button type="button" onClick={importar} disabled={salvando || repetidos} className="btn-primary">
                 {salvando ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
                 Importar
               </button>

@@ -22,12 +22,25 @@ function caixa(pontos: Position[]): LngLatBoundsLike | null {
     l = Math.max(l, x);
     n = Math.max(n, y);
   }
-  return Number.isFinite(o) ? [[o, s], [l, n]] : null;
+  return Number.isFinite(o)
+    ? [
+        [o, s],
+        [l, n],
+      ]
+    : null;
 }
 
 const pontosDe = (g: { coordinates: unknown }): Position[] => (g.coordinates as number[][][][]).flat(2) as Position[];
 
-export function MapaAnalise({ config, dados, carregando }: { config: ConfigMapa; dados: MapaAnalise | null; carregando: boolean }) {
+export function MapaAnalise({
+  config,
+  dados,
+  carregando,
+}: {
+  config: ConfigMapa;
+  dados: MapaAnalise | null;
+  carregando: boolean;
+}) {
   const elemento = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaMapLibre | null>(null);
   const [pronto, setPronto] = useState(false);
@@ -60,18 +73,43 @@ export function MapaAnalise({ config, dados, carregando }: { config: ConfigMapa;
         if (cancelado) return;
         if (sateliteUrl) {
           const primeiroRotulo = m.getStyle().layers.find((c) => c.type === "symbol")?.id;
-          m.addSource("satelite", { type: "raster", tiles: [sateliteUrl], tileSize: 256, attribution: sateliteAtribuicao });
-          m.addLayer({ id: "satelite", type: "raster", source: "satelite", layout: { visibility: "none" } }, primeiroRotulo);
+          m.addSource("satelite", {
+            type: "raster",
+            tiles: [sateliteUrl],
+            tileSize: 256,
+            attribution: sateliteAtribuicao,
+          });
+          m.addLayer(
+            {
+              id: "satelite",
+              type: "raster",
+              source: "satelite",
+              layout: { visibility: "none" },
+            },
+            primeiroRotulo,
+          );
         }
-        const vazio = { type: "FeatureCollection", features: [] } as FeatureCollection;
+        const vazio = {
+          type: "FeatureCollection",
+          features: [],
+        } as FeatureCollection;
         m.addSource("limites", { type: "geojson", data: vazio });
-        m.addLayer({ id: "limites-borda", type: "line", source: "limites", paint: { "line-color": VERDE, "line-width": 3 } });
+        m.addLayer({
+          id: "limites-borda",
+          type: "line",
+          source: "limites",
+          paint: { "line-color": VERDE, "line-width": 3 },
+        });
         m.addSource("quadras", { type: "geojson", data: vazio });
         m.addLayer({
           id: "quadras-borda",
           type: "line",
           source: "quadras",
-          paint: { "line-color": VERDE, "line-width": 1.5, "line-dasharray": [4, 2] },
+          paint: {
+            "line-color": VERDE,
+            "line-width": 1.5,
+            "line-dasharray": [4, 2],
+          },
         });
         m.addSource("casas", { type: "geojson", data: vazio });
         m.addLayer({
@@ -93,7 +131,12 @@ export function MapaAnalise({ config, dados, carregando }: { config: ConfigMapa;
             "fill-opacity": 0.8,
           },
         });
-        m.addLayer({ id: "casas-borda", type: "line", source: "casas", paint: { "line-color": "#334155", "line-width": 0.6 } });
+        m.addLayer({
+          id: "casas-borda",
+          type: "line",
+          source: "casas",
+          paint: { "line-color": "#334155", "line-width": 0.6 },
+        });
         setPronto(true);
       });
     })().catch((e) => {
@@ -114,19 +157,35 @@ export function MapaAnalise({ config, dados, carregando }: { config: ConfigMapa;
     const territorios = dados?.territorios ?? [];
     (m.getSource("limites") as GeoJSONSource).setData({
       type: "FeatureCollection",
-      features: territorios.map((t) => ({ type: "Feature", geometry: t.limite, properties: { id: t.id } })),
+      features: territorios.map((t) => ({
+        type: "Feature",
+        geometry: t.limite,
+        properties: { id: t.id },
+      })),
     });
     (m.getSource("quadras") as GeoJSONSource).setData({
       type: "FeatureCollection",
-      features: territorios.flatMap((t) => t.divisoes.map((d) => ({ type: "Feature" as const, geometry: d.contorno, properties: { id: d.id } }))),
+      features: territorios.flatMap((t) =>
+        t.divisoes.map((d) => ({
+          type: "Feature" as const,
+          geometry: d.contorno,
+          properties: { id: d.id },
+        })),
+      ),
     });
     // Uma casa por atividade: se a mesma casa aparece em várias, vale a última (mais recente na lista).
     const casas = dados?.casas ?? [];
     (m.getSource("casas") as GeoJSONSource).setData({
       type: "FeatureCollection",
-      features: casas.map((c) => ({ type: "Feature", geometry: c.contorno, properties: { id: c.id, estado: c.estado } })),
+      features: casas.map((c) => ({
+        type: "Feature",
+        geometry: c.contorno,
+        properties: { id: c.id, estado: c.estado },
+      })),
     });
-    const pontos = territorios.length ? territorios.flatMap((t) => pontosDe(t.limite)) : casas.flatMap((c) => c.contorno.coordinates.flat());
+    const pontos = territorios.length
+      ? territorios.flatMap((t) => pontosDe(t.limite))
+      : casas.flatMap((c) => c.contorno.coordinates.flat());
     const limites = caixa(pontos);
     if (limites) m.fitBounds(limites, { padding: 40, maxZoom: 19, duration: 500 });
   }, [pronto, dados]);

@@ -16,7 +16,7 @@ export function AdicionarFator({ temApp }: { temApp: boolean }) {
     );
   }
   return (
-    <div className="max-w-sm space-y-2 rounded-xl border border-slate-200 bg-slate-50/50 p-4">
+    <div className="space-y-2 rounded-2xl bg-slate-100 p-5">
       <Cadastro destino="/configuracoes" permitirApp={!temApp} />
       <button type="button" onClick={() => setAberto(false)} className="text-sm text-slate-500 hover:underline">
         Cancelar

@@ -11,7 +11,9 @@ export type GrupoState = {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function lerNome(formData: FormData): string | null {
-  const nome = String(formData.get("nome") ?? "").trim().replace(/\s+/g, " ");
+  const nome = String(formData.get("nome") ?? "")
+    .trim()
+    .replace(/\s+/g, " ");
   return nome.length >= 1 && nome.length <= 60 ? nome : null;
 }
 
@@ -22,13 +24,21 @@ export async function salvarGrupo(_prev: GrupoState, formData: FormData): Promis
   const superTexto = String(formData.get("superintendente_id") ?? "");
   const superintendenteId = superTexto === "" ? null : superTexto;
 
-  if (!nome) return { status: "erro", mensagem: "Informe um nome de até 60 caracteres." };
+  if (!nome)
+    return {
+      status: "erro",
+      mensagem: "Informe um nome de até 60 caracteres.",
+    };
   if (superintendenteId && !UUID.test(superintendenteId)) {
     return { status: "erro", mensagem: "Superintendente inválido." };
   }
 
   const ctx = await secretarioDaAcao();
-  if (!ctx) return { status: "erro", mensagem: "Apenas o secretário pode alterar grupos." };
+  if (!ctx)
+    return {
+      status: "erro",
+      mensagem: "Apenas o secretário pode alterar grupos.",
+    };
   const { supabase, pessoa } = ctx;
 
   const { error } = id
@@ -53,7 +63,10 @@ export async function salvarGrupo(_prev: GrupoState, formData: FormData): Promis
   }
 
   refresh();
-  return { status: "sucesso", mensagem: id ? "Grupo atualizado." : "Grupo criado." };
+  return {
+    status: "sucesso",
+    mensagem: id ? "Grupo atualizado." : "Grupo criado.",
+  };
 }
 
 /** Exclui um grupo vazio (pessoas precisam ser movidas antes). */
@@ -62,7 +75,11 @@ export async function excluirGrupo(_prev: GrupoState, formData: FormData): Promi
   if (!Number.isInteger(id) || id <= 0) return { status: "erro", mensagem: "Grupo inválido." };
 
   const ctx = await secretarioDaAcao();
-  if (!ctx) return { status: "erro", mensagem: "Apenas o secretário pode alterar grupos." };
+  if (!ctx)
+    return {
+      status: "erro",
+      mensagem: "Apenas o secretário pode alterar grupos.",
+    };
   const { supabase, pessoa } = ctx;
 
   const { count, error: erroContagem } = await supabase
@@ -77,15 +94,14 @@ export async function excluirGrupo(_prev: GrupoState, formData: FormData): Promi
     };
   }
 
-  const { error } = await supabase
-    .from("grupos")
-    .delete()
-    .eq("id", id)
-    .eq("congregacao_id", pessoa.congregacao_id);
+  const { error } = await supabase.from("grupos").delete().eq("id", id).eq("congregacao_id", pessoa.congregacao_id);
 
   if (error) {
     console.error("Erro ao excluir grupo:", error);
-    return { status: "erro", mensagem: mensagemDoBanco(error, "Não foi possível excluir o grupo.") };
+    return {
+      status: "erro",
+      mensagem: mensagemDoBanco(error, "Não foi possível excluir o grupo."),
+    };
   }
 
   refresh();

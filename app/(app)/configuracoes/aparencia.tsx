@@ -17,11 +17,31 @@ import {
 /** Localização da congregação (Territórios), usada para o nascer e o pôr do sol. */
 export type LocalDoSol = { nome: string; lat: number; lon: number };
 
-const OPCOES: { valor: PreferenciaTema; rotulo: string; descricao: string; icone: LucideIcon }[] = [
+const OPCOES: {
+  valor: PreferenciaTema;
+  rotulo: string;
+  descricao: string;
+  icone: LucideIcon;
+}[] = [
   { valor: "claro", rotulo: "Claro", descricao: "Fundo marfim", icone: Sun },
-  { valor: "escuro", rotulo: "Escuro", descricao: "Mais confortável à noite", icone: Moon },
-  { valor: "automatico", rotulo: "Automático", descricao: "Segue o aparelho", icone: Monitor },
-  { valor: "alternado", rotulo: "Alternado", descricao: "Claro de dia, escuro à noite", icone: SunMoon },
+  {
+    valor: "escuro",
+    rotulo: "Escuro",
+    descricao: "Mais confortável à noite",
+    icone: Moon,
+  },
+  {
+    valor: "automatico",
+    rotulo: "Automático",
+    descricao: "Segue o aparelho",
+    icone: Monitor,
+  },
+  {
+    valor: "alternado",
+    rotulo: "Alternado",
+    descricao: "Claro de dia, escuro à noite",
+    icone: SunMoon,
+  },
 ];
 
 function assinar(aoMudar: () => void) {
@@ -33,7 +53,8 @@ function assinar(aoMudar: () => void) {
   };
 }
 
-const paraTexto = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+const paraTexto = (min: number) =>
+  `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 const deTexto = (t: string) => {
   const m = /^(\d{2}):(\d{2})$/.exec(t);
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
@@ -44,10 +65,10 @@ export function Aparencia({ local }: { local: LocalDoSol | null }) {
   const atual = useSyncExternalStore(assinar, lerPreferencia, () => null);
 
   return (
-    <section className="card p-5 sm:p-6">
-      <h2 className="font-semibold">Aparência</h2>
-      <p className="mt-1 text-sm text-slate-500">Vale para este aparelho.</p>
-      <div role="radiogroup" aria-label="Tema" className="mt-4 grid gap-3 sm:grid-cols-2">
+    <section className="card rounded-3xl p-6">
+      <h2 className="text-xl font-bold">Aparência</h2>
+      <p className="mt-1 text-base text-slate-500">Vale para este aparelho.</p>
+      <div role="radiogroup" aria-label="Tema" className="mt-4 grid gap-3">
         {OPCOES.map((o) => {
           const marcado = atual === o.valor;
           const Icone = o.icone;
@@ -58,16 +79,16 @@ export function Aparencia({ local }: { local: LocalDoSol | null }) {
               role="radio"
               aria-checked={marcado}
               onClick={() => salvarPreferencia(o.valor)}
-              className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-left transition ${
+              className={`flex items-center gap-4 rounded-xl border-2 px-5 py-4 text-left transition ${
                 marcado
-                  ? "border-primaria-400 bg-primaria-50 ring-2 ring-primaria-500/20"
+                  ? "border-primaria-700 bg-primaria-100"
                   : "border-slate-200 hover:border-slate-300 hover:bg-slate-50"
               }`}
             >
-              <Icone className={`size-5 shrink-0 ${marcado ? "text-primaria-600" : "text-slate-400"}`} />
+              <Icone className={`size-6 shrink-0 ${marcado ? "text-primaria-800" : "text-slate-600"}`} />
               <span>
-                <span className="block text-sm font-medium text-slate-900">{o.rotulo}</span>
-                <span className="block text-xs text-slate-500">{o.descricao}</span>
+                <span className="block text-base font-bold text-slate-900">{o.rotulo}</span>
+                <span className="block text-sm text-slate-500">{o.descricao}</span>
               </span>
             </button>
           );
@@ -97,7 +118,11 @@ function AjusteAlternado({ local }: { local: LocalDoSol | null }) {
 
   function escolherSol() {
     // Sem lugar guardado, parte do da congregação (se houver).
-    mudar({ modo: "sol", lat: config.lat ?? local?.lat ?? null, lon: config.lon ?? local?.lon ?? null });
+    mudar({
+      modo: "sol",
+      lat: config.lat ?? local?.lat ?? null,
+      lon: config.lon ?? local?.lon ?? null,
+    });
   }
 
   function usarAparelho() {
@@ -127,10 +152,16 @@ function AjusteAlternado({ local }: { local: LocalDoSol | null }) {
     }`;
 
   return (
-    <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+    <div className="mt-4 space-y-3 border-t border-slate-200 pt-4">
       <p className="text-sm font-medium text-slate-900">Quando fica escuro</p>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div role="radio" aria-checked={!modoSol} tabIndex={0} onClick={() => mudar({ modo: "horarios" })} className={`${opcao(!modoSol)} cursor-pointer`}>
+        <div
+          role="radio"
+          aria-checked={!modoSol}
+          tabIndex={0}
+          onClick={() => mudar({ modo: "horarios" })}
+          className={`${opcao(!modoSol)} cursor-pointer`}
+        >
           <span className="block font-medium text-slate-900">Nos horários que eu escolher</span>
           <span className="mt-2 flex flex-wrap items-center gap-2 text-slate-600" onClick={(e) => e.stopPropagation()}>
             Escuro das
@@ -157,7 +188,13 @@ function AjusteAlternado({ local }: { local: LocalDoSol | null }) {
             />
           </span>
         </div>
-        <div role="radio" aria-checked={modoSol} tabIndex={0} onClick={escolherSol} className={`${opcao(modoSol)} cursor-pointer`}>
+        <div
+          role="radio"
+          aria-checked={modoSol}
+          tabIndex={0}
+          onClick={escolherSol}
+          className={`${opcao(modoSol)} cursor-pointer`}
+        >
           <span className="block font-medium text-slate-900">Pelo nascer e pôr do sol</span>
           <span className="mt-1 block text-slate-600">
             {sol ? (

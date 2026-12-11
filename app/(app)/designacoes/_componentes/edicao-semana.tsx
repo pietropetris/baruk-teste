@@ -37,7 +37,11 @@ export function BotaoEditarSemana() {
   const [editando, setEditando] = useEditando();
   if (editando) return null;
   return (
-    <button type="button" onClick={() => setEditando(true)} className="btn-secondary h-11 shrink-0 gap-1.5 px-3 text-sm">
+    <button
+      type="button"
+      onClick={() => setEditando(true)}
+      className="btn-secondary h-11 shrink-0 gap-1.5 px-3 text-sm"
+    >
       <PencilLine className="size-4" />
       Editar designações
     </button>

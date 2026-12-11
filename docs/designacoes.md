@@ -36,7 +36,7 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   uma semana de referência, dirigente fixo opcional) e dirigente por semana
   (irmão batizado).
 - **Saídas avulsas e anulação por evento** (migração 054): além das saídas fixas, "Gerenciar saídas" cria saídas **avulsas**
-  (uma data, com motivo opcional: feriado, visita do superintendente…); `saidas_campo.data` (o dia da semana vem da data; não
+  (uma data, com ocasião opcional: campanha, evento, feriado…, e a marca de programação da visita do superintendente); `saidas_campo.data` (o dia da semana vem da data; não
   alterna). Uma avulsa só existe na semana da data. A regra de quais saídas valem numa semana é única: `saidaValeNaSemana`
   (`lib/designacoes/campo.ts`) e `saida_vale_na_semana` (banco, usada por `sou_dirigente`, `designar_territorios_semana` e
   `saida_em_curso`):
@@ -46,6 +46,11 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
     `definir_assembleia_data`).
   Em Campo, as anuladas aparecem riscadas com o motivo; o sorteio, o aviso de designações, o Testemunho público (saída da semana)
   e o território da saída ignoram as anuladas.
+- **Programação de campo**: as saídas (fixas e avulsas) e o testemunho público se criam em **Editar programação** (Serviço de Campo → `/campo/programacao`);
+  em Designações → Campo, "Editar programação de campo" leva para lá.
+- **Reunião** (`/designacoes`): uma só página com as abas Meio de semana e Fim de semana. A leitura é em cartões (`reuniao-visual.tsx`): Presidente e Oração final
+  numa linha só (papel e nome), seções coloridas com o total de minutos (Tesouros, Ministério, Vida cristã; tocar na barra recolhe) e, para quem edita, o "+" âmbar
+  (falta designar) ou a seta abrem a edição; "Sugerir quem falta" leva ao Sorteio.
 - **Dirigente de campo** (migração 034): o dirigente da saída (semana e fixo) precisa
   ser "dirigente de campo" (`pessoa_apta` regra `dirigente_campo`): irmão batizado,
   ligado na ficha (padrão: todos, menos idoso/limitado, repreendido e não habilitado).

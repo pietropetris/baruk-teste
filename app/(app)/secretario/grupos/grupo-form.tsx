@@ -1,24 +1,23 @@
 "use client";
 
 import { useActionState, useRef, useState } from "react";
-import {
-  CircleAlert,
-  LoaderCircle,
-  Pencil,
-  Plus,
-  Save,
-  Trash2,
-  UserRound,
-  Users,
-} from "lucide-react";
+import { CircleAlert, LoaderCircle, Pencil, Plus, Save, Trash2, UserRound, Users, Network } from "lucide-react";
 import { MenuAcoes } from "../../_visao/menu-acoes";
 import { excluirGrupo, salvarGrupo, type GrupoState } from "./actions";
 
 const initialState: GrupoState = { status: "idle" };
 
-export type OpcaoSuperintendente = { id: string; nome: string; designacao: string };
+export type OpcaoSuperintendente = {
+  id: string;
+  nome: string;
+  designacao: string;
+};
 
-type GrupoEditavel = { id: number; nome: string; superintendente_id: string | null };
+type GrupoEditavel = {
+  id: number;
+  nome: string;
+  superintendente_id: string | null;
+};
 
 /**
  * Card de um grupo: só exibição por padrão. Editar e Excluir ficam no menu ⋮
@@ -51,18 +50,19 @@ export function GrupoCard({
   }
 
   return (
-    <section className="card p-5 sm:p-6">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="font-semibold">{nomeExibido}</h2>
+    <section className="card rounded-3xl p-5">
+      <div className="flex items-start justify-between gap-4">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primaria-100 text-primaria-800">
+          <Network className="size-6" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-xl font-bold">{nomeExibido}</h2>
           {!editando && (
-            <dl className="mt-2 space-y-1 text-sm text-slate-600">
+            <dl className="mt-2 space-y-1.5 text-sm text-slate-600">
               <div className="flex items-center gap-2">
                 <dt className="sr-only">Superintendente</dt>
                 <UserRound className="size-4 shrink-0 text-slate-400" />
-                <dd>
-                  {superintendente ?? <span className="text-slate-400">Sem superintendente</span>}
-                </dd>
+                <dd>{superintendente ?? <span className="text-slate-400">Sem superintendente</span>}</dd>
               </div>
               <div className="flex items-center gap-2">
                 <dt className="sr-only">Publicadores</dt>
@@ -79,7 +79,11 @@ export function GrupoCard({
           <MenuAcoes
             rotulo={`Ações do ${nomeExibido}`}
             itens={[
-              { rotulo: "Editar", icone: Pencil, onSelect: () => setEditando(true) },
+              {
+                rotulo: "Editar",
+                icone: Pencil,
+                onSelect: () => setEditando(true),
+              },
               {
                 rotulo: "Excluir",
                 icone: Trash2,
@@ -100,11 +104,7 @@ export function GrupoCard({
 
       {editando && (
         <div className="mt-4">
-          <CamposGrupo
-            grupo={grupo}
-            opcoes={opcoes}
-            onConcluir={() => setEditando(false)}
-          />
+          <CamposGrupo grupo={grupo} opcoes={opcoes} onConcluir={() => setEditando(false)} />
         </div>
       )}
     </section>
@@ -117,16 +117,20 @@ export function NovoGrupo({ opcoes }: { opcoes: OpcaoSuperintendente[] }) {
 
   if (!aberto) {
     return (
-      <button type="button" onClick={() => setAberto(true)} className="btn-secondary">
-        <Plus className="size-4" />
+      <button
+        type="button"
+        onClick={() => setAberto(true)}
+        className="flex h-14 w-full items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-slate-300 text-base font-bold text-slate-800 transition hover:bg-slate-50"
+      >
+        <Plus className="size-5" />
         Criar grupo
       </button>
     );
   }
 
   return (
-    <section className="card p-5 sm:p-6">
-      <h2 className="mb-4 font-semibold">Novo grupo</h2>
+    <section className="card rounded-3xl p-5">
+      <h2 className="mb-4 text-xl font-bold">Novo grupo</h2>
       <CamposGrupo opcoes={opcoes} onConcluir={() => setAberto(false)} />
     </section>
   );
@@ -143,20 +147,17 @@ function CamposGrupo({
   /** Chamado ao salvar com sucesso ou cancelar. */
   onConcluir: () => void;
 }) {
-  const [state, formAction, pending] = useActionState(
-    async (prev: GrupoState, formData: FormData) => {
-      const resultado = await salvarGrupo(prev, formData);
-      if (resultado.status === "sucesso") onConcluir();
-      return resultado;
-    },
-    initialState,
-  );
+  const [state, formAction, pending] = useActionState(async (prev: GrupoState, formData: FormData) => {
+    const resultado = await salvarGrupo(prev, formData);
+    if (resultado.status === "sucesso") onConcluir();
+    return resultado;
+  }, initialState);
   const sufixo = grupo ? `-${grupo.id}` : "-novo";
 
   return (
     <form action={formAction} className="space-y-4">
       {grupo && <input type="hidden" name="id" value={grupo.id} />}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4">
         <div className="space-y-1.5">
           <label htmlFor={`nome${sufixo}`} className="label">
             Nome do grupo
@@ -169,7 +170,7 @@ function CamposGrupo({
             defaultValue={grupo?.nome}
             placeholder="Ex.: Grupo Centro"
             autoFocus
-            className="input"
+            className="input h-12 rounded-xl px-4 text-base"
           />
         </div>
         <div className="space-y-1.5">
@@ -180,7 +181,7 @@ function CamposGrupo({
             id={`superintendente${sufixo}`}
             name="superintendente_id"
             defaultValue={grupo?.superintendente_id ?? ""}
-            className="input"
+            className="input h-12 rounded-xl px-4 text-base"
           >
             <option value="">Nenhum</option>
             {opcoes.map((o) => (
@@ -194,8 +195,12 @@ function CamposGrupo({
 
       {state.status === "erro" && <Erro mensagem={state.mensagem} />}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={pending} className="btn-primary">
+      <div className="flex items-center gap-3">
+        <button
+          type="submit"
+          disabled={pending}
+          className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-primaria-600 text-base font-bold text-white transition hover:bg-primaria-500 disabled:opacity-60"
+        >
           {pending ? (
             <LoaderCircle className="size-4 animate-spin" />
           ) : grupo ? (
@@ -205,7 +210,12 @@ function CamposGrupo({
           )}
           {grupo ? "Salvar" : "Criar grupo"}
         </button>
-        <button type="button" onClick={onConcluir} disabled={pending} className="btn-secondary">
+        <button
+          type="button"
+          onClick={onConcluir}
+          disabled={pending}
+          className="flex h-12 flex-1 items-center justify-center rounded-xl border-2 border-primaria-700 bg-white text-base font-bold text-primaria-900 transition hover:bg-primaria-50"
+        >
           Cancelar
         </button>
       </div>

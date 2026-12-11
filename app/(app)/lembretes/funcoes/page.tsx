@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { CircleCheck, History } from "lucide-react";
+import { TituloCartao } from "../../_administracao/titulo";
 import { formatarDataHora } from "@/lib/mes";
 import { LEMBRETES, definicaoLembrete, rotuloCiclo, type TipoLembrete } from "@/lib/notificacoes/funcoes";
 import { exigirLembretes } from "../_acesso";
@@ -20,7 +21,11 @@ export default function Pagina() {
   );
 }
 
-type Concluido = { tipo: TipoLembrete; referencia: string; concluido_em: string };
+type Concluido = {
+  tipo: TipoLembrete;
+  referencia: string;
+  concluido_em: string;
+};
 
 async function Funcoes() {
   const { area, supabase, pessoa } = await exigirLembretes();
@@ -43,23 +48,20 @@ async function Funcoes() {
     <>
       <GruposLembretes itens={itens} />
 
-      <section className="card p-5 sm:p-6">
-        <h2 className="flex items-center gap-2 font-semibold">
-          <History className="size-4 text-slate-400" />
-          Histórico
-        </h2>
+      <section className="card rounded-3xl p-6">
+        <TituloCartao icone={History}>Histórico</TituloCartao>
         {(concluidos ?? []).length === 0 ? (
-          <p className="mt-3 text-sm text-slate-500">Nada marcado como feito ainda.</p>
+          <p className="mt-4 text-base text-slate-500">Nada marcado como feito ainda.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-slate-100 text-sm">
+          <ul className="mt-4 divide-y divide-slate-200 border-t border-slate-200 text-base">
             {(concluidos ?? []).map((c) => (
-              <li key={`${c.tipo}-${c.referencia}`} className="flex items-start gap-2 py-2.5">
-                <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+              <li key={`${c.tipo}-${c.referencia}`} className="flex items-start gap-3 py-4">
+                <CircleCheck className="mt-0.5 size-6 shrink-0 text-primaria-600" />
                 <span>
                   <span className="text-slate-800">
                     {definicaoLembrete(c.tipo).rotulo} {rotuloCiclo({ tipo: c.tipo, referencia: c.referencia })}
                   </span>
-                  <span className="block text-xs text-slate-500">{formatarDataHora(c.concluido_em)}</span>
+                  <span className="block text-slate-500">{formatarDataHora(c.concluido_em)}</span>
                 </span>
               </li>
             ))}

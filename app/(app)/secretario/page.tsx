@@ -4,12 +4,7 @@ import { redirect } from "next/navigation";
 import { getPessoa } from "@/lib/pessoa";
 import { ehSecretario } from "@/lib/permissoes";
 import { CadastroIndisponivel } from "../_visao/cadastro-indisponivel";
-import {
-  CarregandoVisao,
-  VisaoRelatorios,
-  mesDaUrl,
-  modoDaUrl,
-} from "../_visao/visao-relatorios";
+import { CarregandoVisao, VisaoRelatorios, mesDaUrl, modoDaUrl } from "../_visao/visao-relatorios";
 
 export const metadata: Metadata = { title: "Visão Congregacional" };
 
@@ -21,11 +16,7 @@ export default function SecretarioPage({ searchParams }: PageProps<"/secretario"
   );
 }
 
-async function PainelSecretario({
-  searchParams,
-}: {
-  searchParams: PageProps<"/secretario">["searchParams"];
-}) {
+async function PainelSecretario({ searchParams }: { searchParams: PageProps<"/secretario">["searchParams"] }) {
   const { userId, pessoa, erroPessoa } = await getPessoa();
 
   // Só redireciona quando o cadastro foi lido com sucesso e não é secretário.

@@ -5,10 +5,7 @@ import { Registro } from "../../../_registros/registro";
 
 export const metadata: Metadata = { title: "Registro de Publicador" };
 
-export default function SecretarioRegistroPage({
-  params,
-  searchParams,
-}: PageProps<"/secretario/registros/[id]">) {
+export default function SecretarioRegistroPage({ params, searchParams }: PageProps<"/secretario/registros/[id]">) {
   return (
     <Suspense fallback={<div className="skeleton h-96 rounded-2xl" />}>
       {Promise.all([params, searchParams]).then(([{ id }, { ano, mes }]) => (
@@ -28,7 +25,5 @@ async function Conteudo({
   mesParam: string | string[] | undefined;
 }) {
   await exigirSecretario();
-  return (
-    <Registro id={id} anoParam={anoParam} mesParam={mesParam} base="/secretario/registros" editavel />
-  );
+  return <Registro id={id} anoParam={anoParam} mesParam={mesParam} base="/secretario/registros" editavel />;
 }

@@ -16,7 +16,12 @@ async function usuarioLogado() {
   return { supabase, userId };
 }
 
-export type DadosCadastro = { fatorId: string; qr: string; segredo: string; uri: string };
+export type DadosCadastro = {
+  fatorId: string;
+  qr: string;
+  segredo: string;
+  uri: string;
+};
 
 /** Começa o cadastro: cria o fator (ainda não confirmado) e devolve o QR code e a chave. */
 export async function iniciarCadastro(): Promise<{ erro: string } | DadosCadastro> {
@@ -34,21 +39,38 @@ export async function iniciarCadastro(): Promise<{ erro: string } | DadosCadastr
     if (f.status === "unverified") await supabase.auth.mfa.unenroll({ factorId: f.id });
   }
 
-  const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "Baruk", issuer: "Baruk" });
+  const { data, error } = await supabase.auth.mfa.enroll({
+    factorType: "totp",
+    friendlyName: "Baruk",
+    issuer: "Baruk",
+  });
   if (error || !data) {
     console.error("Erro ao cadastrar o 2FA:", error?.status, error?.code, error?.message);
-    return { erro: "Não foi possível iniciar o cadastro. O 2FA pode não estar ativado neste servidor." };
+    return {
+      erro: "Não foi possível iniciar o cadastro. O 2FA pode não estar ativado neste servidor.",
+    };
   }
-  return { fatorId: data.id, qr: data.totp.qr_code, segredo: data.totp.secret, uri: data.totp.uri };
+  return {
+    fatorId: data.id,
+    qr: data.totp.qr_code,
+    segredo: data.totp.secret,
+    uri: data.totp.uri,
+  };
 }
 
 /** Confirma o código do app, conclui o cadastro e devolve os códigos de recuperação (uma única vez). */
-export async function confirmarCadastro(fatorId: string, codigo: string): Promise<{ erro: string } | { codigos: string[] }> {
+export async function confirmarCadastro(
+  fatorId: string,
+  codigo: string,
+): Promise<{ erro: string } | { codigos: string[] }> {
   const { supabase, userId } = await usuarioLogado();
   if (!userId) return { erro: "Sua sessão expirou. Entre de novo." };
   if (!/^\d{6}$/.test(codigo)) return { erro: "O código tem 6 números." };
 
-  const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: fatorId, code: codigo });
+  const { error } = await supabase.auth.mfa.challengeAndVerify({
+    factorId: fatorId,
+    code: codigo,
+  });
   if (error) {
     if (error.code === "mfa_verification_failed") return { erro: "Código incorreto. Confira o app e tente de novo." };
     console.error("Erro ao confirmar o 2FA:", error.status, error.code, error.message);
@@ -70,7 +92,10 @@ export async function verificarCodigo(_anterior: EstadoCodigo, formData: FormDat
   const fator = lista?.totp?.[0];
   if (!fator) redirect("/2fa");
 
-  const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: fator.id, code: codigo });
+  const { error } = await supabase.auth.mfa.challengeAndVerify({
+    factorId: fator.id,
+    code: codigo,
+  });
   if (error) {
     if (error.code === "mfa_verification_failed") return { erro: "Código incorreto. Confira o app e tente de novo." };
     console.error("Erro ao verificar o 2FA:", error.status, error.code, error.message);

@@ -43,11 +43,11 @@ export function ExportarContatos({
   }
 
   return (
-    <section aria-label="Exportar lista" className="card space-y-5 p-5 ring-2 ring-primaria-200 sm:p-6">
+    <section aria-label="Exportar lista" className="card space-y-5 border-2 border-primaria-700 p-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 font-semibold text-slate-900">
-            <FileUp className="size-5 text-primaria-600" />
+          <h2 className="flex items-center gap-2 text-xl font-bold text-slate-900">
+            <FileUp className="size-5 text-primaria-700" />
             Exportar lista
           </h2>
           <p className="mt-0.5 text-sm text-slate-500">
@@ -65,7 +65,7 @@ export function ExportarContatos({
       </div>
 
       <fieldset className="space-y-2">
-        <legend className="label">Formato</legend>
+        <legend className="label font-semibold">Formato</legend>
         <div className="flex flex-wrap gap-2">
           {FORMATOS.map((f) => (
             <label key={f.valor} className={CHIP}>
@@ -83,7 +83,7 @@ export function ExportarContatos({
       </fieldset>
 
       <fieldset className="space-y-3">
-        <legend className="label">Pessoas</legend>
+        <legend className="label font-semibold">Pessoas</legend>
         <div className="flex flex-wrap gap-2">
           {(
             [
@@ -106,7 +106,7 @@ export function ExportarContatos({
 
         {modo === "selecionar" && (
           <div className="rounded-lg border border-slate-200">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs">
               <span className="text-slate-500">{selecionadas.size} selecionada(s)</span>
               <span className="flex gap-3 font-medium">
                 <button
@@ -154,7 +154,7 @@ export function ExportarContatos({
         Incluir contatos de emergência
       </label>
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4">
+      <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-4">
         {quantidade > 0 ? (
           <a href={href} download className="btn-primary">
             <Upload className="size-4" />

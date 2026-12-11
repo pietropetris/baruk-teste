@@ -38,7 +38,9 @@ async function Instalacao() {
   const congregacoes = (data ?? []) as CongregacaoInstalacao[];
   // Só se cada congregação exige o 2FA (migração 045); nenhum dado dela.
   const { data: dados2fa } = await supabase.rpc("congregacoes_2fa");
-  const exigem2fa = new Map(((dados2fa ?? []) as { congregacao_id: number; exige: boolean }[]).map((x) => [x.congregacao_id, x.exige]));
+  const exigem2fa = new Map(
+    ((dados2fa ?? []) as { congregacao_id: number; exige: boolean }[]).map((x) => [x.congregacao_id, x.exige]),
+  );
 
   // Pedidos de exclusão de dados (migração 021): pendentes e os últimos respondidos.
   const { data: pedidosData, error: erroPedidos } = await supabase
@@ -54,7 +56,7 @@ async function Instalacao() {
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Instalação</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Instalação</h1>
         <p className="mt-1 text-sm text-slate-500">
           {congregacoes.length} {congregacoes.length === 1 ? "congregação" : "congregações"} nesta instalação
         </p>
@@ -62,8 +64,8 @@ async function Instalacao() {
 
       <p className="flex items-start gap-2 rounded-lg border border-primaria-100 bg-primaria-50/60 px-3 py-2.5 text-sm text-primaria-800">
         <Info className="mt-0.5 size-4 shrink-0" />
-        Como administrador da instalação, você cria as congregações e define o coordenador de cada uma. Ele
-        designa o secretário e as demais funções. Os dados das congregações não aparecem aqui.
+        Como administrador da instalação, você cria as congregações e define o coordenador de cada uma. Ele designa o
+        secretário e as demais funções. Os dados das congregações não aparecem aqui.
       </p>
 
       <Link
@@ -78,7 +80,7 @@ async function Instalacao() {
       {congregacoes.map((c) => (
         <section key={c.id} className="card space-y-4 p-5 sm:p-6">
           <div>
-            <h2 className="font-semibold">{c.nome}</h2>
+            <h2 className="text-xl font-bold">{c.nome}</h2>
             <p className="text-sm text-slate-500">Nº {c.id}</p>
           </div>
           <dl className="space-y-1.5 text-sm text-slate-600">
@@ -111,22 +113,26 @@ async function Instalacao() {
             podeEditar
             compacto
           />
-          <SegurancaInstalacao congregacao={c.id} exigido={exigem2fa.get(c.id) ?? false} temCoordenador={Boolean(c.coordenador_nome)} />
+          <SegurancaInstalacao
+            congregacao={c.id}
+            exigido={exigem2fa.get(c.id) ?? false}
+            temCoordenador={Boolean(c.coordenador_nome)}
+          />
           <DefinirCoordenador congregacao={c.id} temCoordenador={Boolean(c.coordenador_nome)} />
         </section>
       ))}
 
       <NovaCongregacao />
 
-      <section className="card divide-y divide-slate-100">
+      <section className="card divide-y divide-slate-200">
         <div className="p-5 sm:px-6">
-          <h2 className="flex items-center gap-2 font-semibold">
+          <h2 className="flex items-center gap-2 text-xl font-bold">
             <Trash2 className="size-4 text-slate-400" />
             Pedidos de exclusão de dados
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            Feitos em Configurações → Privacidade. Combine com o secretário da congregação o que excluir e
-            registre a resposta: a pessoa a vê no app.
+            Feitos em Configurações → Privacidade. Combine com o secretário da congregação o que excluir e registre a
+            resposta: a pessoa a vê no app.
           </p>
         </div>
         {pedidos.length === 0 ? (

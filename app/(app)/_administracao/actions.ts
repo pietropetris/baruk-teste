@@ -17,7 +17,10 @@ export type DesignacaoState = {
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const FUNCOES = { secretario: "secretário", superintendente_servico: "superintendente de serviço" } as const;
+const FUNCOES = {
+  secretario: "secretário",
+  superintendente_servico: "superintendente de serviço",
+} as const;
 
 /** Secretário ou SS. Sem pessoa (só para o SS) = deixa a congregação sem SS. */
 export async function designarFuncao(_prev: DesignacaoState, formData: FormData): Promise<DesignacaoState> {
@@ -28,28 +31,47 @@ export async function designarFuncao(_prev: DesignacaoState, formData: FormData)
   if (!(funcao in FUNCOES)) return { status: "erro", mensagem: "Função inválida." };
   const rotulo = FUNCOES[funcao as keyof typeof FUNCOES];
   if (pessoaId === "" && funcao !== "superintendente_servico") {
-    return { status: "erro", mensagem: "Escolha o secretário.", valor: pessoaId };
+    return {
+      status: "erro",
+      mensagem: "Escolha o secretário.",
+      valor: pessoaId,
+    };
   }
   if (pessoaId !== "" && !UUID.test(pessoaId)) return { status: "erro", mensagem: "Pessoa inválida." };
 
   const ctx = await funcaoDaAcao(["coordenador"]);
-  if (!ctx) return { status: "erro", mensagem: "Apenas o coordenador designa as funções." };
+  if (!ctx)
+    return {
+      status: "erro",
+      mensagem: "Apenas o coordenador designa as funções.",
+    };
 
   const { error } =
     pessoaId === ""
-      ? await ctx.supabase.rpc("remover_superintendente_servico", { congregacao: ctx.pessoa.congregacao_id })
-      : await ctx.supabase.rpc("designar_funcao", { alvo: pessoaId, funcao, acumular });
+      ? await ctx.supabase.rpc("remover_superintendente_servico", {
+          congregacao: ctx.pessoa.congregacao_id,
+        })
+      : await ctx.supabase.rpc("designar_funcao", {
+          alvo: pessoaId,
+          funcao,
+          acumular,
+        });
 
   if (error) {
     if (error.code === "BK001") return { status: "confirmar", mensagem: error.message, valor: pessoaId };
     console.error("Erro ao designar função:", error);
-    return { status: "erro", mensagem: mensagemDoBanco(error, "Não foi possível designar."), valor: pessoaId };
+    return {
+      status: "erro",
+      mensagem: mensagemDoBanco(error, "Não foi possível designar."),
+      valor: pessoaId,
+    };
   }
 
   refresh();
   return {
     status: "sucesso",
-    mensagem: pessoaId === "" ? "A congregação ficou sem superintendente de serviço." : `Designação de ${rotulo} salva.`,
+    mensagem:
+      pessoaId === "" ? "A congregação ficou sem superintendente de serviço." : `Designação de ${rotulo} salva.`,
   };
 }
 
@@ -71,7 +93,11 @@ export async function designarServo(_prev: DesignacaoState, formData: FormData):
   const rotulo = ROTULO_FUNCAO_SERVO[funcao as FuncaoServo];
 
   const ctx = await funcaoDaAcao([DESIGNA_SERVO[funcao as FuncaoServo]]);
-  if (!ctx) return { status: "erro", mensagem: `Você não designa o ${rotulo.toLowerCase()}.` };
+  if (!ctx)
+    return {
+      status: "erro",
+      mensagem: `Você não designa o ${rotulo.toLowerCase()}.`,
+    };
 
   const { error } = await ctx.supabase.rpc("designar_servo", {
     congregacao: ctx.pessoa.congregacao_id,
@@ -80,11 +106,18 @@ export async function designarServo(_prev: DesignacaoState, formData: FormData):
   });
   if (error) {
     console.error("Erro ao designar servo:", error);
-    return { status: "erro", mensagem: mensagemDoBanco(error, "Não foi possível designar."), valor: pessoaId };
+    return {
+      status: "erro",
+      mensagem: mensagemDoBanco(error, "Não foi possível designar."),
+      valor: pessoaId,
+    };
   }
 
   refresh();
-  return { status: "sucesso", mensagem: pessoaId === "" ? `Ninguém designado como ${rotulo.toLowerCase()}.` : `${rotulo} salvo.` };
+  return {
+    status: "sucesso",
+    mensagem: pessoaId === "" ? `Ninguém designado como ${rotulo.toLowerCase()}.` : `${rotulo} salvo.`,
+  };
 }
 
 /** Inclui ou tira um Editor de Designações (até 3; coordenador ou secretário, migração 025). */
@@ -96,7 +129,11 @@ export async function definirEditorDesignacoes(
     return { ok: false, mensagem: "Pessoa inválida." };
   }
   const ctx = await funcaoDaAcao(["coordenador", "secretario"]);
-  if (!ctx) return { ok: false, mensagem: "Apenas o coordenador ou o secretário define os editores." };
+  if (!ctx)
+    return {
+      ok: false,
+      mensagem: "Apenas o coordenador ou o secretário define os editores.",
+    };
 
   const { error } = await ctx.supabase.rpc("definir_editor_designacoes", {
     congregacao: ctx.pessoa.congregacao_id,
@@ -105,7 +142,10 @@ export async function definirEditorDesignacoes(
   });
   if (error) {
     console.error("Erro ao definir editor de designações:", error);
-    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível salvar.") };
+    return {
+      ok: false,
+      mensagem: mensagemDoBanco(error, "Não foi possível salvar."),
+    };
   }
   refresh();
   return { ok: true };
@@ -122,7 +162,11 @@ export async function designarSuperintendenteGrupo(
   if (pessoaId !== "" && !UUID.test(pessoaId)) return { status: "erro", mensagem: "Pessoa inválida." };
 
   const ctx = await funcaoDaAcao(["coordenador", "secretario"]);
-  if (!ctx) return { status: "erro", mensagem: "Apenas o coordenador ou o secretário designa os superintendentes." };
+  if (!ctx)
+    return {
+      status: "erro",
+      mensagem: "Apenas o coordenador ou o secretário designa os superintendentes.",
+    };
 
   const { error } = await ctx.supabase.rpc("designar_superintendente_grupo", {
     grupo,
@@ -130,7 +174,11 @@ export async function designarSuperintendenteGrupo(
   });
   if (error) {
     console.error("Erro ao designar superintendente de grupo:", error);
-    return { status: "erro", mensagem: mensagemDoBanco(error, "Não foi possível designar."), valor: pessoaId };
+    return {
+      status: "erro",
+      mensagem: mensagemDoBanco(error, "Não foi possível designar."),
+      valor: pessoaId,
+    };
   }
 
   refresh();
@@ -142,11 +190,18 @@ export async function designarSuperintendenteGrupo(
 /** O coordenador liga ou desliga a exigência do 2FA para os anciãos (só com a própria sessão já no 2FA). */
 export async function definirExigir2FA(valor: boolean): Promise<{ ok: true } | { ok: false; mensagem: string }> {
   const ctx = await funcaoDaAcao(["coordenador"]);
-  if (!ctx) return { ok: false, mensagem: "Apenas o coordenador define a exigência do segundo fator." };
+  if (!ctx)
+    return {
+      ok: false,
+      mensagem: "Apenas o coordenador define a exigência do segundo fator.",
+    };
   const { error } = await ctx.supabase.rpc("definir_exigir_2fa", { valor });
   if (error) {
     console.error("Erro ao definir a exigência do 2FA:", error);
-    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível alterar a exigência.") };
+    return {
+      ok: false,
+      mensagem: mensagemDoBanco(error, "Não foi possível alterar a exigência."),
+    };
   }
   refresh();
   return { ok: true };
@@ -156,9 +211,16 @@ export async function definirExigir2FA(valor: boolean): Promise<{ ok: true } | {
 export async function redefinir2FA(pessoaId: string): Promise<{ ok: true } | { ok: false; mensagem: string }> {
   if (!UUID.test(pessoaId)) return { ok: false, mensagem: "Pessoa inválida." };
   const ctx = await funcaoDaAcao(["coordenador"]);
-  if (!ctx) return { ok: false, mensagem: "Apenas o coordenador redefine o segundo fator." };
+  if (!ctx)
+    return {
+      ok: false,
+      mensagem: "Apenas o coordenador redefine o segundo fator.",
+    };
   if (pessoaId === ctx.pessoa.id) {
-    return { ok: false, mensagem: "Para o seu próprio acesso, peça ao administrador da instalação." };
+    return {
+      ok: false,
+      mensagem: "Para o seu próprio acesso, peça ao administrador da instalação.",
+    };
   }
   // A leitura passa pelo RLS: só aparece quem é da mesma congregação.
   const { data: alvo } = await ctx.supabase
@@ -169,7 +231,11 @@ export async function redefinir2FA(pessoaId: string): Promise<{ ok: true } | { o
     .maybeSingle<{ usuario_id: string | null }>();
   if (!alvo?.usuario_id) return { ok: false, mensagem: "Essa pessoa não tem acesso ao app." };
   const ok = await redefinirSegundoFator(alvo.usuario_id);
-  if (!ok) return { ok: false, mensagem: "Não foi possível redefinir agora. Tente de novo." };
+  if (!ok)
+    return {
+      ok: false,
+      mensagem: "Não foi possível redefinir agora. Tente de novo.",
+    };
   refresh();
   return { ok: true };
 }
@@ -178,10 +244,15 @@ export async function redefinir2FA(pessoaId: string): Promise<{ ok: true } | { o
 export async function definirComissaoServos(valor: boolean): Promise<{ ok: true } | { ok: false; mensagem: string }> {
   const ctx = await funcaoDaAcao(["coordenador"]);
   if (!ctx) return { ok: false, mensagem: "Apenas o coordenador define isso." };
-  const { error } = await ctx.supabase.rpc("definir_comissao_aceita_servos", { valor });
+  const { error } = await ctx.supabase.rpc("definir_comissao_aceita_servos", {
+    valor,
+  });
   if (error) {
     console.error("Erro ao definir servos na comissão:", error);
-    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível alterar.") };
+    return {
+      ok: false,
+      mensagem: mensagemDoBanco(error, "Não foi possível alterar."),
+    };
   }
   refresh();
   return { ok: true };

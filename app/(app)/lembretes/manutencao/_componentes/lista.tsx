@@ -39,12 +39,12 @@ export function ListaManutencao({ itens, hoje }: { itens: Manutencao[]; hoje: st
       <section className="card overflow-hidden">
         <div className="flex items-center gap-3 px-5 pt-5 pb-4 sm:px-6">
           <div className="min-w-0 flex-1">
-            <h2 className="flex items-center gap-2 font-semibold">
+            <h2 className="flex items-center gap-2 text-xl font-bold">
               <Wrench className="size-4 text-primaria-700" /> Manutenção do Salão
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              Duas manutenções por congresso são criadas sozinhas: uma até 1 mês depois (aviso no dia seguinte) e outra 6
-              meses depois (aviso 14 dias antes). Você também cria as suas.
+              Duas manutenções por congresso são criadas sozinhas: uma até 1 mês depois (aviso no dia seguinte) e outra
+              6 meses depois (aviso 14 dias antes). Você também cria as suas.
             </p>
           </div>
           {!novo && (
@@ -57,25 +57,28 @@ export function ListaManutencao({ itens, hoje }: { itens: Manutencao[]; hoje: st
         </div>
 
         {novo && (
-          <div className="border-t border-slate-100 bg-slate-50/60 px-5 py-4 sm:px-6">
+          <div className="border-t border-slate-200 bg-slate-50/60 px-5 py-4 sm:px-6">
             <Formulario aoFechar={() => setNovo(false)} />
           </div>
         )}
 
         {erro && (
-          <p role="alert" className="flex items-center gap-2 border-t border-slate-100 px-5 py-3 text-sm text-red-700 sm:px-6">
+          <p
+            role="alert"
+            className="flex items-center gap-2 border-t border-slate-200 px-5 py-3 text-sm text-red-700 sm:px-6"
+          >
             <CircleAlert className="size-4 shrink-0" />
             {erro}
           </p>
         )}
 
         {pendentes.length === 0 ? (
-          <p className="border-t border-slate-100 px-5 py-6 text-sm text-slate-500 sm:px-6">
+          <p className="border-t border-slate-200 px-5 py-6 text-sm text-slate-500 sm:px-6">
             Nenhuma manutenção pendente. Os lembretes dos congressos aparecem aqui quando o secretário cadastra o
             congresso em Eventos.
           </p>
         ) : (
-          <ul className="divide-y divide-slate-100 border-t border-slate-100">
+          <ul className="divide-y divide-slate-200 border-t border-slate-200">
             {pendentes.map((i) => (
               <Linha key={i.id} i={i} hoje={hoje} ocupado={ocupado === i.id} agir={agir} />
             ))}
@@ -86,7 +89,7 @@ export function ListaManutencao({ itens, hoje }: { itens: Manutencao[]; hoje: st
       {concluidas.length > 0 && (
         <section className="card overflow-hidden">
           <h2 className="px-5 pt-5 pb-3 font-semibold sm:px-6">Concluídas</h2>
-          <ul className="divide-y divide-slate-100 border-t border-slate-100">
+          <ul className="divide-y divide-slate-200 border-t border-slate-200">
             {concluidas.map((i) => (
               <Linha key={i.id} i={i} hoje={hoje} ocupado={ocupado === i.id} agir={agir} />
             ))}
@@ -198,8 +201,20 @@ function Formulario({ aoFechar }: { aoFechar: () => void }) {
             className="input"
           />
         </div>
-        <CampoData id="man-vencimento" name="vencimento" rotulo="Vencimento" valorInicial={v?.vencimento} permitirFuturo />
-        <CampoData id="man-lembrar" name="lembrar_em" rotulo="Data do lembrete" valorInicial={v?.lembrarEm} permitirFuturo />
+        <CampoData
+          id="man-vencimento"
+          name="vencimento"
+          rotulo="Vencimento"
+          valorInicial={v?.vencimento}
+          permitirFuturo
+        />
+        <CampoData
+          id="man-lembrar"
+          name="lembrar_em"
+          rotulo="Data do lembrete"
+          valorInicial={v?.lembrarEm}
+          permitirFuturo
+        />
       </div>
       {state.status === "erro" && (
         <p role="alert" className="flex items-center gap-2 text-sm text-red-700">

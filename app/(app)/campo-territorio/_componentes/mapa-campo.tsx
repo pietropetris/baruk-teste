@@ -64,7 +64,13 @@ function colecaoCasas(
         const filhas = (unidades.get(c.id) ?? []).filter((u) => !u.nao_visitar);
         const resolvidas = filhas.filter((u) => estados[u.id]).length;
         const estado =
-          filhas.length > 0 ? (resolvidas === filhas.length ? "feito" : resolvidas > 0 ? "parcial" : "") : (estados[c.id] ?? "");
+          filhas.length > 0
+            ? resolvidas === filhas.length
+              ? "feito"
+              : resolvidas > 0
+                ? "parcial"
+                : ""
+            : (estados[c.id] ?? "");
         return {
           type: "Feature" as const,
           geometry: c.contorno,

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarRange, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronRight } from "lucide-react";
 import { exigirLembretes } from "../_acesso";
 import { carregarPreferencias } from "../_preferencias/dados";
 import { AvisoDesignacoes, AvisoEditor, AvisoVespera } from "../_preferencias/formularios";
@@ -24,24 +24,24 @@ async function Designacoes() {
   if (!prefs) return null;
   return (
     <div className="space-y-4">
-      <section className="card overflow-hidden">
+      <section className="card overflow-hidden rounded-3xl">
         <AvisoDesignacoes inicial={prefs.designacoes} />
       </section>
-      <section className="card overflow-hidden">
+      <section className="card overflow-hidden rounded-3xl">
         <AvisoVespera inicial={prefs.vespera} />
       </section>
       {prefs.editor.eEditor && (
-        <section className="card overflow-hidden">
+        <section className="card overflow-hidden rounded-3xl">
           <AvisoEditor inicial={prefs.editor} />
         </section>
       )}
       <Link
         href="/designacoes"
-        className="card flex items-center gap-3 px-5 py-3.5 text-sm font-medium text-primaria-700 transition hover:bg-slate-50 sm:px-6"
+        className="card flex items-center gap-4 rounded-3xl px-6 py-5 text-lg font-bold text-primaria-900 transition hover:bg-slate-50"
       >
-        <CalendarRange className="size-4 shrink-0" />
+        <CalendarDays className="size-5 shrink-0 text-slate-500" />
         <span className="flex-1">Ver as designações da semana</span>
-        <ChevronRight className="size-4 shrink-0 text-slate-300" />
+        <ChevronRight className="size-5 shrink-0 text-slate-400" />
       </Link>
     </div>
   );

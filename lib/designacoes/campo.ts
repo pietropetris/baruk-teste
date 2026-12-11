@@ -19,8 +19,10 @@ export type Saida = {
   dirigente_fixo_id: string | null;
   /** Saída avulsa (feriado, visita, outra ocasião): só vale na semana desta data (migração 054). */
   data?: string | null;
-  /** Motivo da saída avulsa. */
+  /** Ocasião da saída avulsa (campanha, evento…). */
   descricao?: string | null;
+  /** Saída avulsa da programação da visita do superintendente (migração 056). */
+  visita?: boolean;
   /** Grupo de campo da saída; nulo = a congregação toda (migração 051). */
   grupo_id?: number | null;
   /** Saídas com o mesmo encontro_id são o mesmo encontro, uma linha por grupo. */

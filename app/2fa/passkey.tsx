@@ -19,7 +19,8 @@ export function useTemPasskey() {
 }
 
 function mensagem(erro: { name?: string; message?: string; code?: string } | null): string {
-  if (erro?.name === "NotAllowedError" || erro?.name === "AbortError") return "Cancelado. Toque no botão e confirme no aparelho.";
+  if (erro?.name === "NotAllowedError" || erro?.name === "AbortError")
+    return "Cancelado. Toque no botão e confirme no aparelho.";
   if (erro?.name === "InvalidStateError") return "Este aparelho já tem uma passkey cadastrada para esta conta.";
   console.error("Erro de passkey:", erro?.name, erro?.code, erro?.message);
   return "Não foi possível usar a passkey. Ela pode não estar ativada neste servidor; use o app autenticador.";
@@ -36,7 +37,10 @@ export function CadastrarPasskey({ aoCadastrar, destaque = false }: { aoCadastra
     setErro(null);
     setPendente(true);
     const nome = `Passkey ${new Date().toLocaleDateString("pt-BR")} ${Math.random().toString(36).slice(2, 5)}`;
-    const { error } = await createClient().auth.mfa.webauthn.register({ friendlyName: nome, webauthn: {} });
+    const { error } = await createClient().auth.mfa.webauthn.register({
+      friendlyName: nome,
+      webauthn: {},
+    });
     setPendente(false);
     if (error) setErro(mensagem(error));
     else aoCadastrar();
@@ -44,7 +48,12 @@ export function CadastrarPasskey({ aoCadastrar, destaque = false }: { aoCadastra
 
   return (
     <div className="space-y-2">
-      <button type="button" onClick={cadastrar} disabled={pendente} className={destaque ? "btn-primary w-full" : "btn-secondary w-full"}>
+      <button
+        type="button"
+        onClick={cadastrar}
+        disabled={pendente}
+        className={destaque ? "btn-primary w-full" : "btn-secondary w-full"}
+      >
         {pendente ? <LoaderCircle className="size-4 animate-spin" /> : <Fingerprint className="size-4" />}
         Usar biometria ou senha do aparelho (passkey)
       </button>
@@ -64,13 +73,20 @@ export function EntrarComPasskey({ fatorId, aoEntrar }: { fatorId: string; aoEnt
   const [pendente, setPendente] = useState(false);
   const temPasskey = useTemPasskey();
   if (!temPasskey) {
-    return <p className="text-sm text-slate-600">Este navegador não usa passkey. Use o app autenticador ou um código de recuperação.</p>;
+    return (
+      <p className="text-sm text-slate-600">
+        Este navegador não usa passkey. Use o app autenticador ou um código de recuperação.
+      </p>
+    );
   }
 
   async function entrar() {
     setErro(null);
     setPendente(true);
-    const { error } = await createClient().auth.mfa.webauthn.authenticate({ factorId: fatorId, webauthn: {} });
+    const { error } = await createClient().auth.mfa.webauthn.authenticate({
+      factorId: fatorId,
+      webauthn: {},
+    });
     setPendente(false);
     if (error) setErro(mensagem(error));
     else aoEntrar();

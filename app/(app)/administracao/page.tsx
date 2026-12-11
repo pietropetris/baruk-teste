@@ -21,11 +21,12 @@ async function Administracao() {
   if (ehSecretario(pessoa)) redirect("/secretario/funcoes");
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
+    <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Administração</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Administração</h1>
         <p className="mt-1 text-sm text-slate-500">
-          {pessoa.congregacao?.nome ? `${pessoa.congregacao.nome} · ` : ""}{ehCoordenador(pessoa) ? "você é o coordenador da congregação." : "você é o superintendente de serviço."}
+          {pessoa.congregacao?.nome ? `${pessoa.congregacao.nome} · ` : ""}
+          {ehCoordenador(pessoa) ? "você é o coordenador da congregação." : "você é o superintendente de serviço."}
         </p>
       </div>
       <SecaoAdministracao supabase={supabase} pessoa={pessoa} />

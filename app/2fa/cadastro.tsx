@@ -63,7 +63,10 @@ export function Cadastro({ destino = "/", permitirApp = true }: { destino?: stri
   }
 
   const aviso = erro && (
-    <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+    <p
+      role="alert"
+      className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700"
+    >
       <CircleAlert className="mt-0.5 size-4 shrink-0" />
       {erro}
     </p>
@@ -72,7 +75,7 @@ export function Cadastro({ destino = "/", permitirApp = true }: { destino?: stri
   if (!dados) {
     return (
       <div className="space-y-4">
-        <p className="text-sm text-slate-600">
+        <p className="text-base text-slate-600">
           A verificação em duas etapas protege a sua conta além da senha. Escolha como confirmar:
         </p>
         <CadastrarPasskey destaque aoCadastrar={depoisDaPasskey} />
@@ -83,7 +86,12 @@ export function Cadastro({ destino = "/", permitirApp = true }: { destino?: stri
               ou
               <span className="h-px flex-1 bg-slate-200" />
             </div>
-            <button type="button" onClick={comecarApp} disabled={pendente} className="btn-secondary w-full">
+            <button
+              type="button"
+              onClick={comecarApp}
+              disabled={pendente}
+              className="btn-secondary h-12 w-full rounded-xl border-2 border-primaria-700 text-base font-bold text-primaria-900"
+            >
               {pendente ? <LoaderCircle className="size-4 animate-spin" /> : <Smartphone className="size-4" />}
               Usar um app autenticador (código de 6 números)
             </button>
@@ -105,7 +113,11 @@ export function Cadastro({ destino = "/", permitirApp = true }: { destino?: stri
         <li>Digite aqui o código de 6 números que o app mostrar.</li>
       </ol>
       {/* eslint-disable-next-line @next/next/no-img-element -- QR code em data URL */}
-      <img src={dados.qr} alt="QR code do app autenticador" className="mx-auto size-44 rounded-lg border border-slate-200 bg-white p-2" />
+      <img
+        src={dados.qr}
+        alt="QR code do app autenticador"
+        className="mx-auto size-44 rounded-lg border border-slate-200 bg-white p-2"
+      />
       <div className="space-y-1 text-center text-xs text-slate-500">
         <p>Ou digite esta chave no app:</p>
         <p className="font-mono text-sm break-all text-slate-900 select-all">{dados.segredo}</p>

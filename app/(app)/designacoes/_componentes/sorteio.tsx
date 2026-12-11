@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CircleAlert, CircleCheck, Dices, Info, LoaderCircle, Mic, Pencil, ShieldCheck, Square, X } from "lucide-react";
 import { deslocarSemana, rotuloSemana } from "@/lib/designacoes/semana";
@@ -21,7 +21,12 @@ import { SorteioOpcoes } from "./sorteio-opcoes";
 import { SorteioPrevia, type Lugar } from "./sorteio-previa";
 import { SorteioSemanas } from "./sorteio-semanas";
 
-type Saida = { id: number; dirigente_fixo_id: string | null; dia_semana: number; horario: string };
+type Saida = {
+  id: number;
+  dirigente_fixo_id: string | null;
+  dia_semana: number;
+  horario: string;
+};
 type Dados = Awaited<ReturnType<typeof carregarSorteio>>;
 type Base = Extract<Dados, { ok: true }>["dados"];
 
@@ -39,7 +44,10 @@ export function Sorteio({
   areas,
   pessoas,
   saidas,
+  comDesignacoes = [],
 }: {
+  /** Semanas que já têm designações (cartão bege em Semanas). */
+  comDesignacoes?: string[];
   atual: string;
   /** Áreas que o login pode sortear. */
   areas: AreaSorteio[];
@@ -119,6 +127,13 @@ export function Sorteio({
     },
   });
 
+  // Depois de sortear, a tela rola até o começo das designações sugeridas.
+  const previaRef = useRef<HTMLElement>(null);
+  const [rolar, setRolar] = useState(0);
+  useEffect(() => {
+    if (rolar > 0) previaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [rolar]);
+
   function fazerSorteio() {
     setResultado(null);
     setErro(null);
@@ -140,6 +155,7 @@ export function Sorteio({
           opcoes: { areas: escolhidas, manter, incluirIrmas },
         }),
       );
+      setRolar((n) => n + 1);
     });
   }
 
@@ -148,10 +164,19 @@ export function Sorteio({
       atuais
         ? atuais.map((s) => {
             if (s.semana !== semana) return s;
-            const novo: SemanaSorteio = { ...s, meio: [...s.meio], fim: [...s.fim], apoio: { ...s.apoio }, campo: { ...s.campo } };
+            const novo: SemanaSorteio = {
+              ...s,
+              meio: [...s.meio],
+              fim: [...s.fim],
+              apoio: { ...s.apoio },
+              campo: { ...s.campo },
+            };
             if (lugar.tipo === "parte") {
               const lista = lugar.reuniao === "meio_semana" ? novo.meio : novo.fim;
-              lista[lugar.indice] = { ...lista[lugar.indice], [lugar.campo]: pessoa };
+              lista[lugar.indice] = {
+                ...lista[lugar.indice],
+                [lugar.campo]: pessoa,
+              };
             } else if (lugar.tipo === "apoio") {
               if (pessoa) novo.apoio[lugar.chave] = pessoa;
               else delete novo.apoio[lugar.chave];
@@ -176,7 +201,11 @@ export function Sorteio({
         ...decisaoBase(),
         conferiu: false,
         resultado: "nao_aplicado",
-        resumo: { semanasAplicadas: 0, semanasComFalha: 0, designacoesEditadas: trocas.size },
+        resumo: {
+          semanasAplicadas: 0,
+          semanasComFalha: 0,
+          designacoesEditadas: trocas.size,
+        },
       });
     });
   }
@@ -211,8 +240,10 @@ export function Sorteio({
             tema,
             nome_externo,
           }));
-        if (escolhidas.has("meio_semana")) passos.push(["meio de semana", () => salvarReuniao(s.semana, "meio_semana", linhas(s.meio))]);
-        if (escolhidas.has("fim_semana")) passos.push(["fim de semana", () => salvarReuniao(s.semana, "fim_semana", linhas(s.fim))]);
+        if (escolhidas.has("meio_semana"))
+          passos.push(["meio de semana", () => salvarReuniao(s.semana, "meio_semana", linhas(s.meio))]);
+        if (escolhidas.has("fim_semana"))
+          passos.push(["fim de semana", () => salvarReuniao(s.semana, "fim_semana", linhas(s.fim))]);
         if (escolhidas.has("indicadores")) {
           passos.push([
             "indicadores e som",
@@ -232,7 +263,10 @@ export function Sorteio({
             () =>
               salvarDirigentes(
                 s.semana,
-                Object.entries(s.campo).map(([saida, id]) => ({ saida_id: Number(saida), dirigente_id: id })),
+                Object.entries(s.campo).map(([saida, id]) => ({
+                  saida_id: Number(saida),
+                  dirigente_id: id,
+                })),
               ),
           ]);
         }
@@ -242,7 +276,9 @@ export function Sorteio({
           if (!r.ok) falhas.push(`${area}: ${r.mensagem}`);
         }
         mensagens.push(
-          falhas.length ? { ok: false, texto: `${rotulo} — ${falhas.join("; ")}` } : { ok: true, texto: `${rotulo} — salva.` },
+          falhas.length
+            ? { ok: false, texto: `${rotulo} — ${falhas.join("; ")}` }
+            : { ok: true, texto: `${rotulo} — salva.` },
         );
       }
       const boas = mensagens.filter((m) => m.ok).length;
@@ -250,9 +286,17 @@ export function Sorteio({
         ...decisaoBase(),
         conferiu: true,
         resultado: boas === mensagens.length ? "aplicado" : boas === 0 ? "nao_aplicado" : "parcial",
-        resumo: { semanasAplicadas: boas, semanasComFalha: mensagens.length - boas, designacoesEditadas: trocas.size },
+        resumo: {
+          semanasAplicadas: boas,
+          semanasComFalha: mensagens.length - boas,
+          designacoesEditadas: trocas.size,
+        },
       });
-      if (!log.ok) mensagens.push({ ok: false, texto: `Log da aprovação: ${log.mensagem}` });
+      if (!log.ok)
+        mensagens.push({
+          ok: false,
+          texto: `Log da aprovação: ${log.mensagem}`,
+        });
       setResultado(mensagens);
       if (mensagens.every((m) => m.ok)) {
         setProposta(null);
@@ -263,12 +307,29 @@ export function Sorteio({
     });
   }
 
+  const rotuloCurtoSemanas =
+    listaSemanas.length === 0
+      ? ""
+      : listaSemanas.length === 1
+        ? rotuloSemana(listaSemanas[0])
+        : `${rotuloSemana(listaSemanas[0])} … ${rotuloSemana(listaSemanas[listaSemanas.length - 1])}`;
+  const nomesAreas = [...escolhidas].map((a) => ROTULO_CURTO[a]);
+  const textoResumo =
+    semanasEscolhidas.size === 0
+      ? "Escolha ao menos uma semana."
+      : `${rotuloCurtoSemanas} · ${nomesAreas.join(", ") || "nada escolhido"} · ${manter ? "mantendo o que já foi designado" : "refazendo tudo"}`;
+
   const semMontar = escolhidas.has("meio_semana") && base?.montadas.some((m) => !m);
 
   // Editar e aprovar: aparecem no topo da prévia e de novo ao final dela.
   const botoesPrevia = (
     <div className="flex flex-wrap gap-2">
-      <button type="button" onClick={() => setEditando((e) => !e)} disabled={trabalhando} className="btn-secondary py-1.5 text-sm">
+      <button
+        type="button"
+        onClick={() => setEditando((e) => !e)}
+        disabled={trabalhando}
+        className="btn-secondary py-1.5 text-sm"
+      >
         <Pencil className="size-4" />
         {editando ? "Concluir edição" : "Editar"}
       </button>
@@ -279,20 +340,28 @@ export function Sorteio({
         className="btn-primary py-1.5 text-sm"
       >
         {trabalhando ? <LoaderCircle className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}
-        {trabalhando ? "Aplicando…" : `Aprovar ${semanasComReuniao.length} ${semanasComReuniao.length === 1 ? "semana" : "semanas"}`}
+        {trabalhando
+          ? "Aplicando…"
+          : `Aprovar ${semanasComReuniao.length} ${semanasComReuniao.length === 1 ? "semana" : "semanas"}`}
       </button>
     </div>
   );
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Sorteio das designações</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Escolha as semanas e o que sortear. Você vê uma prévia antes: nada é aplicado até aprovar.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="text-3xl font-bold tracking-tight">Sorteio das designações</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Escolha as semanas e o que sortear. Você vê uma prévia antes: nada é aplicado até aprovar.
+          </p>
+        </div>
         {voz.suporte && !voz.ouvindo && (
-          <button type="button" onClick={voz.falar} className="btn-secondary mt-3">
+          <button
+            type="button"
+            onClick={voz.falar}
+            className="btn-secondary h-12 w-full gap-2 px-5 text-base lg:w-auto"
+          >
             <Mic className="size-4" />
             Falar o que sortear
           </button>
@@ -319,72 +388,106 @@ export function Sorteio({
         </p>
       )}
 
-      <section className="card space-y-3 p-4 sm:p-5">
-        <h2 className="label">Semanas</h2>
-        <SorteioSemanas
-          atual={atual}
-          selecionadas={semanasEscolhidas}
-          aoMudar={(novas) => {
-            setSemanasEscolhidas(novas);
-            descartarPrevia();
-          }}
-          maximo={MAXIMO_SEMANAS}
-        />
-      </section>
+      {/* Desktop: Semanas à esquerda; Resumo, O que sortear e Opções à direita. Celular: tudo em coluna, com a barra fixa embaixo. */}
+      <div className="grid gap-6 pb-24 lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start lg:gap-8 lg:pb-0">
+        <section className="space-y-3">
+          <h2 className="text-sm font-semibold tracking-widest text-primaria-700/80 uppercase">Semanas</h2>
+          <SorteioSemanas
+            atual={atual}
+            selecionadas={semanasEscolhidas}
+            comDesignacoes={comDesignacoes}
+            aoMudar={(novas) => {
+              setSemanasEscolhidas(novas);
+              descartarPrevia();
+            }}
+            maximo={MAXIMO_SEMANAS}
+          />
+        </section>
 
-      <section className="card space-y-5 p-4 sm:p-5">
-        <SorteioOpcoes
-          areas={areas}
-          escolhidas={escolhidas}
-          aoAlternar={(a) => {
-            alternarArea(a);
-            descartarPrevia();
-          }}
-          manter={manter}
-          aoManter={(v) => {
-            setManter(v);
-            descartarPrevia();
-          }}
-          incluirIrmas={incluirIrmas}
-          aoIncluirIrmas={(v) => {
-            setIncluirIrmas(v);
-            descartarPrevia();
-          }}
-        />
-        {voz.suporte && <p className="text-xs text-slate-500">{motorDeVoz().aviso}</p>}
+        <div className="space-y-6 lg:col-start-2 lg:row-start-1">
+          {/* Resumo: só no desktop (no celular, a barra fixa de baixo faz esse papel). */}
+          <section className="hidden rounded-3xl bg-primaria-600 p-6 text-white shadow-sm lg:block" aria-label="Resumo">
+            <p className="text-sm font-semibold tracking-widest text-white/80 uppercase">Resumo</p>
+            <p className="mt-2 text-4xl font-semibold tracking-tight">
+              {semanasEscolhidas.size} {semanasEscolhidas.size === 1 ? "semana" : "semanas"}
+            </p>
+            <p className="mt-3 text-base leading-relaxed text-white/90">{textoResumo}</p>
+            <button
+              type="button"
+              onClick={fazerSorteio}
+              disabled={escolhidas.size === 0 || semanasEscolhidas.size === 0 || trabalhando}
+              className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-white text-base font-semibold text-primaria-800 transition hover:bg-primaria-50 disabled:opacity-60"
+            >
+              {trabalhando && !proposta ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <Dices className="size-4" />
+              )}
+              {proposta ? "Sortear de novo" : "Ver prévia do sorteio"}
+            </button>
+          </section>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={fazerSorteio}
-            disabled={escolhidas.size === 0 || semanasEscolhidas.size === 0 || trabalhando}
-            className="btn-primary"
-          >
-            {trabalhando && !proposta ? <LoaderCircle className="size-4 animate-spin" /> : <Dices className="size-4" />}
-            {proposta ? "Sortear de novo" : "Sortear"}
-          </button>
-          {semanasEscolhidas.size === 0 && <span className="text-xs text-slate-500">Escolha ao menos uma semana.</span>}
+          <SorteioOpcoes
+            areas={areas}
+            escolhidas={escolhidas}
+            aoAlternar={(a) => {
+              alternarArea(a);
+              descartarPrevia();
+            }}
+            manter={manter}
+            aoManter={(v) => {
+              setManter(v);
+              descartarPrevia();
+            }}
+            incluirIrmas={incluirIrmas}
+            aoIncluirIrmas={(v) => {
+              setIncluirIrmas(v);
+              descartarPrevia();
+            }}
+          />
+          {voz.suporte && <p className="text-xs text-slate-500">{motorDeVoz().aviso}</p>}
+          {erro && (
+            <p role="alert" className="flex items-start gap-1.5 text-sm text-red-700">
+              <CircleAlert className="mt-0.5 size-4 shrink-0" />
+              {erro}
+            </p>
+          )}
         </div>
-        {erro && (
-          <p role="alert" className="flex items-start gap-1.5 text-sm text-red-700">
-            <CircleAlert className="mt-0.5 size-4 shrink-0" />
-            {erro}
+      </div>
+
+      {/* Celular e tablet: barra fixa com o resumo e o botão. */}
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 flex items-center gap-4 border-t border-slate-200 bg-white px-4 py-3 lg:hidden">
+        <div className="min-w-0 shrink-0">
+          <p className="text-lg font-semibold leading-tight">
+            {semanasEscolhidas.size} {semanasEscolhidas.size === 1 ? "semana" : "semanas"}
           </p>
-        )}
-      </section>
+          <p className="text-sm text-slate-500">
+            {semanasEscolhidas.size > 0 ? rotuloCurtoSemanas : "Escolha as semanas"}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={fazerSorteio}
+          disabled={escolhidas.size === 0 || semanasEscolhidas.size === 0 || trabalhando}
+          className="btn-primary h-12 min-w-0 flex-1 gap-2 text-base"
+        >
+          {trabalhando && !proposta ? <LoaderCircle className="size-4 animate-spin" /> : <Dices className="size-4" />}
+          {proposta ? "Sortear de novo" : "Ver prévia"}
+        </button>
+      </div>
 
       {proposta && base && (
-        <section className="space-y-3" aria-label="Prévia do sorteio">
+        <section ref={previaRef} className="scroll-mt-4 space-y-3" aria-label="Prévia do sorteio">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold">Prévia (nada foi aplicado)</h2>
+            <h2 className="text-xl font-bold">Prévia (nada foi aplicado)</h2>
             {botoesPrevia}
           </div>
 
           {semMontar && (
             <p className="flex items-start gap-2 rounded-lg border border-primaria-100 bg-primaria-50/60 px-3 py-2 text-xs text-primaria-800">
               <Info className="mt-0.5 size-4 shrink-0" />
-              Semanas do meio de semana ainda não montadas usam a estrutura padrão (3 partes no ministério, 2 em Nossa vida
-              cristã). Para seguir a apostila, monte as partes da semana antes (sem nomes) e depois sorteie.
+              Semanas do meio de semana ainda não montadas usam a estrutura padrão (3 partes no ministério, 2 em Nossa
+              vida cristã). Para seguir a apostila, monte as partes da semana antes (sem nomes) e depois sorteie.
             </p>
           )}
 
@@ -407,7 +510,11 @@ export function Sorteio({
         <ul className="card space-y-1 p-4 text-sm">
           {resultado.map((r) => (
             <li key={r.texto} className={`flex items-start gap-1.5 ${r.ok ? "text-emerald-700" : "text-red-700"}`}>
-              {r.ok ? <CircleCheck className="mt-0.5 size-4 shrink-0" /> : <CircleAlert className="mt-0.5 size-4 shrink-0" />}
+              {r.ok ? (
+                <CircleCheck className="mt-0.5 size-4 shrink-0" />
+              ) : (
+                <CircleAlert className="mt-0.5 size-4 shrink-0" />
+              )}
               {r.texto}
             </li>
           ))}
@@ -415,7 +522,10 @@ export function Sorteio({
       )}
 
       {confirmando && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onClick={() => setConfirmando(false)}>
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4"
+          onClick={() => setConfirmando(false)}
+        >
           <div
             role="dialog"
             aria-modal="true"
@@ -428,13 +538,19 @@ export function Sorteio({
               <h2 id="titulo-conferiu" className="text-lg font-semibold">
                 Você conferiu as designações?
               </h2>
-              <button type="button" onClick={() => setConfirmando(false)} aria-label="Fechar" className="rounded p-1 text-slate-400 hover:text-slate-700">
+              <button
+                type="button"
+                onClick={() => setConfirmando(false)}
+                aria-label="Fechar"
+                className="rounded p-1 text-slate-400 hover:text-slate-700"
+              >
                 <X className="size-5" />
               </button>
             </div>
             <p className="text-sm text-slate-600">
-              Ao aprovar, as designações das {semanasComReuniao.length} {semanasComReuniao.length === 1 ? "semana" : "semanas"} são
-              gravadas na programação. Sua resposta fica registrada para auditoria.
+              Ao aprovar, as designações das {semanasComReuniao.length}{" "}
+              {semanasComReuniao.length === 1 ? "semana" : "semanas"} são gravadas na programação. Sua resposta fica
+              registrada para auditoria.
             </p>
             <div className="flex flex-col gap-2 sm:flex-row-reverse">
               <button type="button" autoFocus onClick={aprovar} className="btn-primary flex-1">
@@ -459,4 +575,3 @@ const ROTULO_CURTO: Record<AreaSorteio, string> = {
   indicadores: "indicadores e som",
   campo: "campo",
 };
-

@@ -24,10 +24,7 @@ export type AssistenciaState = {
 
 const ROTULO = Object.fromEntries(REUNIOES.map((r) => [r.valor, r.rotulo])) as Record<Reuniao, string>;
 
-export async function salvarAssistencias(
-  _prev: AssistenciaState,
-  formData: FormData,
-): Promise<AssistenciaState> {
+export async function salvarAssistencias(_prev: AssistenciaState, formData: FormData): Promise<AssistenciaState> {
   const mes = String(formData.get("mes") ?? "");
   const valores = {} as ValoresMes;
   for (const { valor: reuniao } of REUNIOES) {
@@ -35,15 +32,26 @@ export async function salvarAssistencias(
       const chave = `${reuniao}_${semana}` as const;
       valores[chave] = {
         modo: formData.get(`modo_${chave}`) === "nota" ? "nota" : "numero",
-        valor: String(formData.get(`valor_${chave}`) ?? "").trim().replace(/\s+/g, " "),
+        valor: String(formData.get(`valor_${chave}`) ?? "")
+          .trim()
+          .replace(/\s+/g, " "),
       };
     }
   }
-  const falha = (mensagem: string): AssistenciaState => ({ status: "erro", mensagem, valores });
+  const falha = (mensagem: string): AssistenciaState => ({
+    status: "erro",
+    mensagem,
+    valores,
+  });
 
   if (!mesValido(mes) || mes > mesAtual()) return falha("Mês inválido.");
 
-  const linhas: { reuniao: Reuniao; semana: number; assistencia: number | null; nota: string | null }[] = [];
+  const linhas: {
+    reuniao: Reuniao;
+    semana: number;
+    assistencia: number | null;
+    nota: string | null;
+  }[] = [];
   const vazias: Record<Reuniao, number[]> = { meio_semana: [], fim_semana: [] };
 
   for (const { valor: reuniao } of REUNIOES) {
@@ -59,7 +67,12 @@ export async function salvarAssistencias(
         if (!/^\d+$/.test(valor) || Number(valor) > 9999) {
           return falha(`${onde}: a assistência deve ser um número inteiro.`);
         }
-        linhas.push({ reuniao, semana, assistencia: Number(valor), nota: null });
+        linhas.push({
+          reuniao,
+          semana,
+          assistencia: Number(valor),
+          nota: null,
+        });
       }
     }
   }
@@ -97,7 +110,10 @@ export async function salvarAssistencias(
   }
 
   refresh();
-  return { status: "sucesso", mensagem: `Assistência de ${rotuloMesTitulo(mes)} salva.` };
+  return {
+    status: "sucesso",
+    mensagem: `Assistência de ${rotuloMesTitulo(mes)} salva.`,
+  };
 }
 
 /** Guarda neste aparelho se as médias anuais aparecem no topo (e quando). */
@@ -114,11 +130,19 @@ export async function salvarMediasAnuais(valor: MediasAnuais) {
 /** Guarda o modelo do S-88 (PDF oficial) enviado pelo secretário. */
 export async function enviarModeloS88(formData: FormData): Promise<{ ok: true } | { ok: false; mensagem: string }> {
   const arquivo = formData.get("modelo");
-  if (!(arquivo instanceof File) || arquivo.size === 0) return { ok: false, mensagem: "Escolha o arquivo PDF do S-88." };
-  if (arquivo.size > 900 * 1024) return { ok: false, mensagem: "O arquivo é grande demais para um modelo do S-88." };
+  if (!(arquivo instanceof File) || arquivo.size === 0)
+    return { ok: false, mensagem: "Escolha o arquivo PDF do S-88." };
+  if (arquivo.size > 900 * 1024)
+    return {
+      ok: false,
+      mensagem: "O arquivo é grande demais para um modelo do S-88.",
+    };
   const bytes = new Uint8Array(await arquivo.arrayBuffer());
   if (!(await modeloS88Valido(bytes))) {
-    return { ok: false, mensagem: "Este PDF não é o modelo preenchível do S-88 (S-88_T)." };
+    return {
+      ok: false,
+      mensagem: "Este PDF não é o modelo preenchível do S-88 (S-88_T).",
+    };
   }
 
   const ctx = await secretarioDaAcao();
@@ -135,7 +159,10 @@ export async function enviarModeloS88(formData: FormData): Promise<{ ok: true } 
   );
   if (error) {
     console.error("Erro ao salvar o modelo do S-88:", error);
-    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível guardar o modelo.") };
+    return {
+      ok: false,
+      mensagem: mensagemDoBanco(error, "Não foi possível guardar o modelo."),
+    };
   }
   refresh();
   return { ok: true };

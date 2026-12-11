@@ -60,7 +60,12 @@ export function CodigosDeRecuperacao({
         </button>
       </div>
       <label className="flex cursor-pointer items-start gap-2 text-sm text-slate-700">
-        <input type="checkbox" checked={guardei} onChange={(e) => setGuardei(e.target.checked)} className="mt-0.5 size-4" />
+        <input
+          type="checkbox"
+          checked={guardei}
+          onChange={(e) => setGuardei(e.target.checked)}
+          className="mt-0.5 size-4"
+        />
         Guardei os códigos em um lugar seguro.
       </label>
       <button type="button" onClick={aoConfirmar} disabled={!guardei} className="btn-primary w-full">

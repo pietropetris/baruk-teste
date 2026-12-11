@@ -20,7 +20,10 @@ const TIPOS = {
 type Formato = keyof typeof TIPOS;
 
 function erro(status: number, mensagem: string) {
-  return new Response(mensagem, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  return new Response(mensagem, {
+    status,
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
 }
 
 export async function GET(request: NextRequest) {
@@ -53,7 +56,10 @@ export async function GET(request: NextRequest) {
   );
   if (pessoas.length === 0) return erro(404, "Nenhuma pessoa encontrada.");
 
-  const cabecalho = { congregacao: nomeCongregacao, data: formatarData(new Date().toISOString()) };
+  const cabecalho = {
+    congregacao: nomeCongregacao,
+    data: formatarData(new Date().toISOString()),
+  };
   const conteudo =
     formato === "pdf"
       ? await gerarPdfContatos(pessoas, comEmergencia, cabecalho)
@@ -62,7 +68,10 @@ export async function GET(request: NextRequest) {
         : gerarCsvContatos(pessoas, comEmergencia);
 
   const nomeArquivo = `Contatos - ${nomeCongregacao}.${formato}`;
-  const ascii = nomeArquivo.normalize("NFD").replace(/[^\x20-\x7e]/g, "").replace(/"/g, "");
+  const ascii = nomeArquivo
+    .normalize("NFD")
+    .replace(/[^\x20-\x7e]/g, "")
+    .replace(/"/g, "");
 
   return new Response(conteudo, {
     headers: {

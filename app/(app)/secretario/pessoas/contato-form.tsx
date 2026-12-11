@@ -1,17 +1,7 @@
 "use client";
 
 import { useActionState, useId, useRef, useState } from "react";
-import {
-  CircleAlert,
-  CircleCheck,
-  LoaderCircle,
-  MapPin,
-  Save,
-  Search,
-  Siren,
-  UserRoundSearch,
-  X,
-} from "lucide-react";
+import { CircleAlert, CircleCheck, LoaderCircle, MapPin, Save, Search, Siren, UserRoundSearch, X } from "lucide-react";
 import { chaveNome } from "@/lib/importacao/tipos";
 import { UFS, type Contato } from "@/lib/types";
 import { salvarContato, type ContatoState } from "./contato-actions";
@@ -19,7 +9,11 @@ import { salvarContato, type ContatoState } from "./contato-actions";
 const initialState: ContatoState = { status: "idle" };
 
 /** Pessoa ativa da congregação que pode ser escolhida como contato de emergência. */
-export type MembroContato = { id: string; nome: string; telefone: string | null };
+export type MembroContato = {
+  id: string;
+  nome: string;
+  telefone: string | null;
+};
 
 const PARENTESCOS = ["Cônjuge", "Pai", "Mãe", "Filho(a)", "Irmão(ã)", "Avô(ó)", "Tio(a)", "Amigo(a)"];
 
@@ -68,7 +62,9 @@ export function ContatoForm({
         <div className="flex items-start gap-3">
           <MapPin className="mt-0.5 size-5 shrink-0 text-primaria-600" />
           <span className="text-sm">
-            <span id="titulo-endereco" className="block font-medium text-slate-900">Telefone e endereço</span>
+            <span id="titulo-endereco" className="block font-medium text-slate-900">
+              Telefone e endereço
+            </span>
             <span className="block text-slate-500">
               {ultimaAlteracao
                 ? `Última alteração do endereço feita em ${ultimaAlteracao}`
@@ -142,11 +138,13 @@ export function ContatoForm({
         </div>
       </div>
 
-      <div role="group" aria-labelledby="titulo-emergencia" className="space-y-4 border-t border-slate-100 pt-5">
+      <div role="group" aria-labelledby="titulo-emergencia" className="space-y-4 border-t border-slate-200 pt-5">
         <div className="flex items-start gap-3">
           <Siren className="mt-0.5 size-5 shrink-0 text-rose-600" />
           <span className="text-sm">
-            <span id="titulo-emergencia" className="block font-medium text-slate-900">Contato de emergência</span>
+            <span id="titulo-emergencia" className="block font-medium text-slate-900">
+              Contato de emergência
+            </span>
             <span className="block text-slate-500">Quem avisar em caso de necessidade.</span>
           </span>
         </div>
@@ -215,9 +213,7 @@ export function ContatoForm({
       {state.status !== "idle" && state.mensagem && (
         <p
           role={state.status === "erro" ? "alert" : "status"}
-          className={`flex items-center gap-2 text-sm ${
-            state.status === "erro" ? "text-red-700" : "text-emerald-700"
-          }`}
+          className={`flex items-center gap-2 text-sm ${state.status === "erro" ? "text-red-700" : "text-emerald-700"}`}
         >
           {state.status === "erro" ? (
             <CircleAlert className="size-4 shrink-0" />
@@ -237,13 +233,7 @@ export function ContatoForm({
 }
 
 /** Botão "Selecionar pessoa da congregação" com busca pelo nome. */
-function SeletorMembro({
-  membros,
-  onEscolher,
-}: {
-  membros: MembroContato[];
-  onEscolher: (m: MembroContato) => void;
-}) {
+function SeletorMembro({ membros, onEscolher }: { membros: MembroContato[]; onEscolher: (m: MembroContato) => void }) {
   const [aberto, setAberto] = useState(false);
   const [busca, setBusca] = useState("");
   const id = useId();
@@ -260,7 +250,7 @@ function SeletorMembro({
 
   return (
     <div className="rounded-lg border border-slate-200">
-      <div className="flex items-center gap-2 border-b border-slate-100 px-3 py-2">
+      <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2">
         <Search className="size-4 shrink-0 text-slate-400" />
         <input
           id={`${id}-busca`}

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Rows3 } from "lucide-react";
 import { semanaAtual } from "@/lib/designacoes/semana";
-import { SeletorSemana } from "./seletor-semana";
+import { CalendarioSemana, SeletorSemana } from "./seletor-semana";
 
 /**
  * Título da página e seletor de semana (‹ Semana de 3 – 9 de nov. de 2026 ›,
@@ -15,7 +15,13 @@ export function Cabecalho({
   caminho,
   semana,
   semanas = 1,
+  extra = "",
+  entre,
 }: {
+  /** Conteúdo entre o título e o seletor de semana (ex.: as abas Meio e Fim de semana). */
+  entre?: React.ReactNode;
+  /** Parâmetros a manter na URL ao trocar de semana (ex.: "&filtro=tp"). */
+  extra?: string;
   titulo: string;
   caminho: string;
   semana: string;
@@ -25,19 +31,30 @@ export function Cabecalho({
   const atual = semanaAtual();
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{titulo}</h1>
-        {semana !== atual && (
-          <Link
-            href={semanas > 1 ? `${caminho}?semanas=${semanas}` : caminho}
-            className="mt-1 inline-block text-sm font-medium text-primaria-600 hover:underline"
-          >
-            Ir para esta semana
-          </Link>
-        )}
+      <div className="order-1 flex w-full items-start justify-between gap-3 sm:w-auto">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">{titulo}</h1>
+          {semana !== atual && (
+            <Link
+              href={semanas > 1 ? `${caminho}?semanas=${semanas}` : caminho}
+              className="mt-1 inline-block text-sm font-medium text-primaria-600 hover:underline"
+            >
+              Ir para esta semana
+            </Link>
+          )}
+        </div>
+        {/* Celular: o calendário no topo direito, na linha do título. */}
+        <div className="sm:hidden">
+          <CalendarioSemana
+            caminho={caminho}
+            semana={semana}
+            sufixo={(semanas > 1 ? `&semanas=${semanas}` : "") + extra}
+          />
+        </div>
       </div>
-      <div className="flex w-full flex-wrap items-center gap-2 sm:w-fit sm:flex-nowrap">
-        <SeletorSemana caminho={caminho} semana={semana} semanas={semanas} />
+      {entre && <div className="order-2 w-full sm:order-3">{entre}</div>}
+      <div className="order-3 flex w-full flex-wrap items-center gap-2 sm:order-2 sm:w-fit sm:flex-nowrap">
+        <SeletorSemana caminho={caminho} semana={semana} semanas={semanas} extra={extra} />
       </div>
     </div>
   );

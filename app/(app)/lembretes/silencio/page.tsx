@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { Info } from "lucide-react";
 import { dataAtual } from "@/lib/mes";
 import { pausada } from "@/lib/notificacoes/silencio";
 import { exigirLembretes } from "../_acesso";
@@ -28,13 +29,22 @@ async function Silencio() {
   const ate = silencio.pausaAte && pausada(silencio, dataAtual()) ? paraTexto(silencio.pausaAte) : null;
   return (
     <>
-      <section className="card divide-y divide-slate-100 overflow-hidden">
-        <HorarioSilencio inicial={{ ativo: silencio.ativo, inicio: silencio.inicio, fim: silencio.fim }} />
+      <section className="card divide-y divide-slate-200 overflow-hidden rounded-3xl">
+        <HorarioSilencio
+          inicial={{
+            ativo: silencio.ativo,
+            inicio: silencio.inicio,
+            fim: silencio.fim,
+          }}
+        />
         <PausaAvisos ate={ate} />
       </section>
-      <p className="px-1 text-xs text-slate-500">
-        Os avisos que chegariam durante o silêncio ou a pausa não são enviados na hora. Se ainda valerem quando o
-        silêncio acabar, chegam depois; os que já passaram (como um evento que já começou) não chegam.
+      <p className="flex items-start gap-3 rounded-2xl bg-slate-200/60 px-5 py-4 text-base text-slate-600">
+        <Info className="mt-0.5 size-5 shrink-0" />
+        <span>
+          Os avisos que chegariam durante o silêncio ou a pausa não são enviados na hora. Se ainda valerem quando o
+          silêncio acabar, chegam depois; os que já passaram (como um evento que já começou) não chegam.
+        </span>
       </p>
     </>
   );

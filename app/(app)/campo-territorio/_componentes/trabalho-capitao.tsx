@@ -35,7 +35,11 @@ export type CompartilhamentoCapitao = {
   marcadas: number;
 };
 
-const PROXIMO: Record<string, EstadoCasa | null> = { "": "feito", feito: "nao_encontrado", nao_encontrado: null };
+const PROXIMO: Record<string, EstadoCasa | null> = {
+  "": "feito",
+  feito: "nao_encontrado",
+  nao_encontrado: null,
+};
 
 export function TrabalhoCapitao({ itens, config }: { itens: CompartilhamentoCapitao[]; config: ConfigMapa }) {
   const [aberto, setAberto] = useState<string | null>(null);
@@ -44,7 +48,7 @@ export function TrabalhoCapitao({ itens, config }: { itens: CompartilhamentoCapi
   return (
     <section className="space-y-3">
       <h2 className="text-lg font-semibold tracking-tight">Como capitão</h2>
-      <ul className="card divide-y divide-slate-100">
+      <ul className="card divide-y divide-slate-200">
         {itens.map((i) => (
           <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
             <span>
@@ -57,7 +61,8 @@ export function TrabalhoCapitao({ itens, config }: { itens: CompartilhamentoCapi
                 {i.divisao_nome ? "" : " · conjunto de casas"}
               </span>
               <span className="block text-xs text-slate-500">
-                {i.marcadas} de {i.casas} marcadas{i.dirigente ? ` · dirigente: ${i.dirigente}` : ""}
+                {i.marcadas} de {i.casas} marcadas
+                {i.dirigente ? ` · dirigente: ${i.dirigente}` : ""}
               </span>
             </span>
             <button
@@ -79,7 +84,10 @@ function Painel({ item, config }: { item: CompartilhamentoCapitao; config: Confi
   const [dados, setDados] = useState<TerritorioCampo | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [estados, setEstados] = useState<Record<string, EstadoCasa | null>>({});
-  const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [mensagem, setMensagem] = useState<{
+    ok: boolean;
+    texto: string;
+  } | null>(null);
   const [salvando, iniciar] = useTransition();
   const [predioAberto, setPredioAberto] = useState<string | null>(null);
 
@@ -117,14 +125,19 @@ function Painel({ item, config }: { item: CompartilhamentoCapitao; config: Confi
   function salvar() {
     setMensagem(null);
     iniciar(async () => {
-      const casas = marcaveis.flatMap((c) => (estados[c.id] ? [{ imovel: c.id, estado: estados[c.id] as EstadoCasa }] : []));
+      const casas = marcaveis.flatMap((c) =>
+        estados[c.id] ? [{ imovel: c.id, estado: estados[c.id] as EstadoCasa }] : [],
+      );
       try {
         const r = await registrarCasasCapitao(item.id, casas);
         setMensagem({ ok: r.ok, texto: r.mensagem });
       } catch (e) {
         if (!semConexao(e)) throw e;
         await enfileirar({ tipo: "capitao", compartilhamento: item.id, casas });
-        setMensagem({ ok: true, texto: "Sem internet: as marcações ficaram guardadas no aparelho e serão enviadas quando a conexão voltar." });
+        setMensagem({
+          ok: true,
+          texto: "Sem internet: as marcações ficaram guardadas no aparelho e serão enviadas quando a conexão voltar.",
+        });
       }
     });
   }
@@ -151,16 +164,23 @@ function Painel({ item, config }: { item: CompartilhamentoCapitao; config: Confi
       )}
       <div className="card space-y-3 p-4">
         <p className="text-sm text-slate-700">
-          <span className="font-medium">{feitas}</span> feitas · <span className="font-medium">{naoEncontradas}</span> não
-          encontradas · <span className="font-medium">{marcaveis.length - feitas - naoEncontradas}</span> sem marcar
+          <span className="font-medium">{feitas}</span> feitas · <span className="font-medium">{naoEncontradas}</span>{" "}
+          não encontradas · <span className="font-medium">{marcaveis.length - feitas - naoEncontradas}</span> sem marcar
         </p>
         <p className="text-xs text-slate-500">
           Toque numa casa: 1 toque = feito, 2 = não encontrado, 3 = limpa. Casas vermelhas são “não visitar”. Quem
           encerra o registro é o dirigente da saída.
         </p>
         {mensagem && (
-          <p role="alert" className={`flex items-start gap-1.5 text-sm ${mensagem.ok ? "text-primaria-700" : "text-red-700"}`}>
-            {mensagem.ok ? <CircleCheck className="mt-0.5 size-4 shrink-0" /> : <CircleAlert className="mt-0.5 size-4 shrink-0" />}
+          <p
+            role="alert"
+            className={`flex items-start gap-1.5 text-sm ${mensagem.ok ? "text-primaria-700" : "text-red-700"}`}
+          >
+            {mensagem.ok ? (
+              <CircleCheck className="mt-0.5 size-4 shrink-0" />
+            ) : (
+              <CircleAlert className="mt-0.5 size-4 shrink-0" />
+            )}
             {mensagem.texto}
           </p>
         )}

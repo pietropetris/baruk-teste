@@ -14,7 +14,10 @@ export function SegurancaInstalacao({
   exigido: boolean;
   temCoordenador: boolean;
 }) {
-  const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [mensagem, setMensagem] = useState<{
+    ok: boolean;
+    texto: string;
+  } | null>(null);
   const [pendente, iniciar] = useTransition();
 
   function desligar() {
@@ -54,13 +57,21 @@ export function SegurancaInstalacao({
         )}
       </div>
       {mensagem && (
-        <p role="status" className={`flex items-start gap-1.5 text-xs ${mensagem.ok ? "text-primaria-700" : "text-red-700"}`}>
-          {mensagem.ok ? <CircleCheck className="mt-0.5 size-3.5 shrink-0" /> : <CircleAlert className="mt-0.5 size-3.5 shrink-0" />}
+        <p
+          role="status"
+          className={`flex items-start gap-1.5 text-xs ${mensagem.ok ? "text-primaria-700" : "text-red-700"}`}
+        >
+          {mensagem.ok ? (
+            <CircleCheck className="mt-0.5 size-3.5 shrink-0" />
+          ) : (
+            <CircleAlert className="mt-0.5 size-3.5 shrink-0" />
+          )}
           {mensagem.texto}
         </p>
       )}
       <p className="text-xs text-slate-500">
-        Use só se o coordenador perdeu o celular e os códigos de recuperação. Se ele já cadastrou um app ou passkey, redefinir é o que o libera. O administrador não vê dados da congregação.
+        Use só se o coordenador perdeu o celular e os códigos de recuperação. Se ele já cadastrou um app ou passkey,
+        redefinir é o que o libera. O administrador não vê dados da congregação.
       </p>
     </div>
   );

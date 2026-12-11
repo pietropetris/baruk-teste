@@ -64,7 +64,9 @@ export function EventoSemana({
 
   if (parte === "edicao" && !podeEditar) return null;
   if (parte === "aviso" || !podeEditar) {
-    return aviso ? <div className="rounded-xl border border-primaria-100 bg-primaria-50/60 px-4 py-3">{aviso}</div> : null;
+    return aviso ? (
+      <div className="rounded-xl border border-primaria-100 bg-primaria-50/60 px-4 py-3">{aviso}</div>
+    ) : null;
   }
 
   return (
@@ -115,13 +117,17 @@ export function EventoSemana({
         </button>
       )}
       {evento === "reuniao_especial" && escolha === "reuniao_especial" && (editaMeio || editaFim) && (
-        <div className="basis-full space-y-2 border-t border-slate-100 pt-3">
+        <div className="basis-full space-y-2 border-t border-slate-200 pt-3">
           <p className="text-xs text-slate-500">
             As reuniões acontecem normalmente; só o horário costuma mudar. Deixe vazio para manter o horário de sempre.
           </p>
           <div className="flex flex-wrap gap-4">
-            {editaMeio && <HorarioReuniao semana={semana} reuniao="meio_semana" rotulo="Meio de semana" valor={horarioMeio} />}
-            {editaFim && <HorarioReuniao semana={semana} reuniao="fim_semana" rotulo="Fim de semana" valor={horarioFim} />}
+            {editaMeio && (
+              <HorarioReuniao semana={semana} reuniao="meio_semana" rotulo="Meio de semana" valor={horarioMeio} />
+            )}
+            {editaFim && (
+              <HorarioReuniao semana={semana} reuniao="fim_semana" rotulo="Fim de semana" valor={horarioFim} />
+            )}
           </div>
         </div>
       )}
@@ -131,7 +137,7 @@ export function EventoSemana({
         </p>
       )}
       {evento === "assembleia" && escolha === "assembleia" && (
-        <div className="basis-full space-y-1.5 border-t border-slate-100 pt-3">
+        <div className="basis-full space-y-1.5 border-t border-slate-200 pt-3">
           <DataAssembleia semana={semana} valor={assembleiaData} />
           <p className="text-xs text-slate-500">As saídas de campo do dia da assembleia ficam anuladas.</p>
         </div>
@@ -184,7 +190,12 @@ function HorarioReuniao({
       <label className="flex flex-wrap items-end gap-2">
         <span className="space-y-1.5">
           <span className="label block">{rotulo}</span>
-          <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} className="input w-32 px-2.5 py-1.5" />
+          <input
+            type="time"
+            value={hora}
+            onChange={(e) => setHora(e.target.value)}
+            className="input w-32 px-2.5 py-1.5"
+          />
         </span>
         {mudou && (
           <button
@@ -222,7 +233,16 @@ function DataAssembleia({ semana, valor }: { semana: string; valor: string | nul
   return (
     <div className="flex flex-wrap items-end gap-2">
       <div className="w-48">
-        <CampoData id={`assembleia-${semana}`} name="assembleia" rotulo="Dia da assembleia" valorInicial={valor} opcional permitirFuturo semDica aoMudar={setData} />
+        <CampoData
+          id={`assembleia-${semana}`}
+          name="assembleia"
+          rotulo="Dia da assembleia"
+          valorInicial={valor}
+          opcional
+          permitirFuturo
+          semDica
+          aoMudar={setData}
+        />
       </div>
       {mudou && (
         <button

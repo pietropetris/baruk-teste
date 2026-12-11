@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Mic2 } from "lucide-react";
 import type { Parte, PessoaDesignavel, Reuniao } from "@/lib/designacoes/tipos";
+import { LinhaMarcavel } from "../../_visao/linha-marcavel";
 
 /** Indicadores, som e microfone da reunião (área Indicadores e som), dentro da página da reunião. */
 export function ResumoApoio({
@@ -31,18 +32,21 @@ export function ResumoApoio({
           <Mic2 className="size-4 text-primaria-600" />
           Indicadores e som
         </span>
-        <Link href={`/designacoes/indicadores?semana=${semana}`} className="text-xs font-medium text-primaria-600 hover:underline">
+        <Link
+          href={`/designacoes/indicadores?semana=${semana}`}
+          className="text-xs font-medium text-primaria-600 hover:underline"
+        >
           Ver área
         </Link>
       </h2>
-      <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+      <dl className="mt-3 grid gap-x-3 gap-y-1 text-sm sm:grid-cols-3">
         {linhas.map(([rotulo, lista]) => (
-          <div key={rotulo}>
+          <LinhaMarcavel como="div" key={rotulo} className="-mx-2 rounded-lg px-2 py-2">
             <dt className="text-xs text-slate-500">{rotulo}</dt>
             <dd className={lista.length ? "font-medium text-slate-900" : "text-slate-400"}>
               {lista.length ? lista.join(", ") : "A designar"}
             </dd>
-          </div>
+          </LinhaMarcavel>
         ))}
       </dl>
     </section>

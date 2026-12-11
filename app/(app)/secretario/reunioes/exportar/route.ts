@@ -10,7 +10,10 @@ import { lerModelo } from "../modelo";
 // escolhido; sem lançamentos no anterior, o escolhido vai na 1ª coluna.
 
 function erro(status: number, mensagem: string) {
-  return new Response(mensagem, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  return new Response(mensagem, {
+    status,
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
 }
 
 export async function GET(request: NextRequest) {

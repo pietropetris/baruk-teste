@@ -21,7 +21,7 @@ export default function DoisFatoresPage() {
           <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-primaria-600 text-dourado shadow-sm">
             <LogoPena className="size-8" />
           </div>
-          <h1 className="flex items-center justify-center gap-2 text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="flex items-center justify-center gap-2 text-3xl font-bold tracking-tight text-slate-900">
             <ShieldCheck className="size-6 text-primaria-600" />
             Verificação em duas etapas
           </h1>

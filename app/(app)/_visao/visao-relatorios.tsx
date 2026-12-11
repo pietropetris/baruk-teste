@@ -1,11 +1,5 @@
 import Link from "next/link";
-import {
-  BookOpen,
-  CircleCheck,
-  Clock,
-  Footprints,
-  Users,
-} from "lucide-react";
+import { BookOpen, CircleCheck, Clock, Footprints, Users } from "lucide-react";
 import { getPessoa } from "@/lib/pessoa";
 import { nomeDoGrupo } from "@/lib/grupos";
 import { LembreteAvulso } from "./lembrete-avulso";
@@ -68,7 +62,10 @@ export type ModoVisao = "geral" | "status" | "categoria";
  * Mês da URL, limitado a meses válidos que não estejam no futuro.
  * Sem mês na URL: o último mês fechado.
  */
-export function mesDaUrl(valor: string | string[] | undefined): { mes: string; hoje: string } {
+export function mesDaUrl(valor: string | string[] | undefined): {
+  mes: string;
+  hoje: string;
+} {
   const hoje = mesAtual();
   const mes = mesValido(valor) && valor <= hoje ? valor : ultimoMesFechado();
   return { mes, hoje };
@@ -119,7 +116,11 @@ export async function VisaoRelatorios({
     .eq("congregacao_id", congregacaoId)
     .eq("ativo", true)
     .order("nome");
-  if (gruposFiltro) pessoasQuery = pessoasQuery.in("grupo_id", gruposFiltro.map((g) => g.id));
+  if (gruposFiltro)
+    pessoasQuery = pessoasQuery.in(
+      "grupo_id",
+      gruposFiltro.map((g) => g.id),
+    );
 
   const [gruposRes, pessoasRes, relatoriosRes] = await Promise.all([
     // Sempre todos os grupos da congregação: o total decide o nome exibido.
@@ -148,12 +149,9 @@ export async function VisaoRelatorios({
   const todosGrupos = gruposRes.data ?? [];
   const idsFiltro = gruposFiltro && new Set(gruposFiltro.map((g) => g.id));
   const gruposExibidos = idsFiltro ? todosGrupos.filter((g) => idsFiltro.has(g.id)) : todosGrupos;
-  const nomeExibido = (g: Grupo) =>
-    nomeDoGrupo(g.nome, todosGrupos.length, pessoa?.congregacao?.nome);
+  const nomeExibido = (g: Grupo) => nomeDoGrupo(g.nome, todosGrupos.length, pessoa?.congregacao?.nome);
 
-  const relatorioPorPublicador = new Map(
-    (relatoriosRes.data ?? []).map((r) => [r.publicador_id, r]),
-  );
+  const relatorioPorPublicador = new Map((relatoriosRes.data ?? []).map((r) => [r.publicador_id, r]));
   const linhas: LinhaPublicador[] = (pessoasRes.data ?? []).map((p) => ({
     ...p,
     relatorio: relatorioPorPublicador.get(p.id),
@@ -180,49 +178,47 @@ export async function VisaoRelatorios({
   const pa = daCategoria("pioneiro_auxiliar");
   const publicadores = daCategoria("publicador");
 
+  const lembrete =
+    permiteLancar && (mes === ultimoMesFechado() || mes === mesAtual()) ? (
+      <LembreteAvulso contorno mes={mes} pendentes={Math.max(0, totalPublicadores - enviados)} />
+    ) : null;
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          {rotulo !== null && (
-            <p className="mb-1 text-sm text-slate-500">
-              {rotulo ?? gruposExibidos.map(nomeExibido).join(" · ")}
-            </p>
-          )}
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            Relatórios do mês
-          </h1>
-        </div>
-        <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:items-end">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <div>
+            {rotulo !== null && (
+              <p className="mb-1 text-sm text-slate-500">{rotulo ?? gruposExibidos.map(nomeExibido).join(" · ")}</p>
+            )}
+            <h1 className="text-3xl font-bold tracking-tight">Relatórios do mês</h1>
+          </div>
           <SeletorMes
+            solto
             mes={mes}
             anterior={urlVisao(base, deslocarMes(mes, -1), modo)}
             proximo={deslocarMes(mes, 1) <= hoje ? urlVisao(base, deslocarMes(mes, 1), modo) : null}
           />
-          {permiteLancar && (mes === ultimoMesFechado() || mes === mesAtual()) && (
-            <LembreteAvulso mes={mes} pendentes={Math.max(0, totalPublicadores - enviados)} />
-          )}
         </div>
+        {/* Celular: o lembrete fica sob o seletor; no desktop vai para a linha do "Exibir por". */}
+        {lembrete && <div className="lg:hidden">{lembrete}</div>}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:pb-0 [&>*]:w-[72%] [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:w-64 lg:[&>*]:w-auto">
         {/* O card inteiro leva à exibição por Status (pendentes no topo). */}
-        <Link
-          href={urlVisao(base, mes, "status")}
-          className="card p-4 transition hover:border-primaria-200 hover:bg-primaria-50/30 sm:p-5"
-        >
-          <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+        <Link href={urlVisao(base, mes, "status")} className="card p-5 transition hover:bg-primaria-50/40">
+          <p className="flex items-center gap-2 text-sm font-semibold text-slate-700">
             <Users className="size-4" />
             Relatórios enviados
           </p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+          <p className="mt-3 text-4xl font-bold tracking-tight tabular-nums">
             {enviados}
-            <span className="text-lg font-medium text-slate-400">/{totalPublicadores}</span>
+            <span className="text-2xl font-medium text-slate-400">/{totalPublicadores}</span>
           </p>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
-            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${percentual}%` }} />
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-200">
+            <div className="h-full rounded-full bg-primaria-600" style={{ width: `${percentual}%` }} />
           </div>
-          <p className="mt-1.5 text-xs text-slate-500">
+          <p className="mt-3 text-sm text-slate-500">
             {totalPublicadores - enviados} {emAberto ? "em aberto" : "pendente(s)"}
           </p>
         </Link>
@@ -230,9 +226,21 @@ export async function VisaoRelatorios({
           icone={<Clock className="size-4" />}
           titulo="Pioneiros regulares"
           valores={[
-            { rotulo: "Relatando", valor: pr.length, copia: "quantidade de pioneiros regulares" },
-            { rotulo: "Horas", valor: soma(pr, "horas"), copia: "horas dos pioneiros regulares" },
-            { rotulo: "Estudos", valor: soma(pr, "estudos"), copia: "estudos dos pioneiros regulares" },
+            {
+              rotulo: "Relatando",
+              valor: pr.length,
+              copia: "quantidade de pioneiros regulares",
+            },
+            {
+              rotulo: "Horas",
+              valor: soma(pr, "horas"),
+              copia: "horas dos pioneiros regulares",
+            },
+            {
+              rotulo: "Estudos",
+              valor: soma(pr, "estudos"),
+              copia: "estudos dos pioneiros regulares",
+            },
           ]}
           destaque
         />
@@ -240,28 +248,48 @@ export async function VisaoRelatorios({
           icone={<Clock className="size-4" />}
           titulo="Pioneiros auxiliares"
           valores={[
-            { rotulo: "Relatando", valor: pa.length, copia: "quantidade de pioneiros auxiliares" },
-            { rotulo: "Horas", valor: soma(pa, "horas"), copia: "horas dos pioneiros auxiliares" },
-            { rotulo: "Estudos", valor: soma(pa, "estudos"), copia: "estudos dos pioneiros auxiliares" },
+            {
+              rotulo: "Relatando",
+              valor: pa.length,
+              copia: "quantidade de pioneiros auxiliares",
+            },
+            {
+              rotulo: "Horas",
+              valor: soma(pa, "horas"),
+              copia: "horas dos pioneiros auxiliares",
+            },
+            {
+              rotulo: "Estudos",
+              valor: soma(pa, "estudos"),
+              copia: "estudos dos pioneiros auxiliares",
+            },
           ]}
         />
         <CardCategoria
           icone={<Footprints className="size-4" />}
           titulo="Publicadores"
           valores={[
-            { rotulo: "Relatando", valor: publicadores.length, copia: "quantidade de publicadores" },
-            { rotulo: "Estudos", valor: soma(publicadores, "estudos"), copia: "estudos dos publicadores" },
+            {
+              rotulo: "Relatando",
+              valor: publicadores.length,
+              copia: "quantidade de publicadores",
+            },
+            {
+              rotulo: "Estudos",
+              valor: soma(publicadores, "estudos"),
+              copia: "estudos dos publicadores",
+            },
           ]}
         />
       </div>
 
       {grupos.length === 0 ? (
-        <div className="card p-10 text-center text-sm text-slate-500">
-          Nenhum publicador cadastrado ainda.
-        </div>
+        <div className="card p-10 text-center text-sm text-slate-500">Nenhum publicador cadastrado ainda.</div>
       ) : (
         <div className="space-y-5">
           <AlternadorModo
+            segmentado
+            acao={lembrete}
             modo={modo}
             hrefs={{
               geral: urlVisao(base, mes, "geral"),
@@ -287,9 +315,7 @@ export async function VisaoRelatorios({
 
 /** Condição no mês: a do relatório enviado ou, se pendente, a do cadastro. */
 function tipoServico(linha: LinhaPublicador): TipoServico {
-  return (
-    linha.relatorio?.tipo_servico ?? servicoIntegral(linha) ?? "publicador"
-  );
+  return linha.relatorio?.tipo_servico ?? servicoIntegral(linha) ?? "publicador";
 }
 
 /**
@@ -312,9 +338,17 @@ function contarParticipacao(linhas: LinhaPublicador[]) {
 export function AlternadorModo({
   modo,
   hrefs,
+  segmentado = false,
+  acao,
+  rotuloCelular,
 }: {
   modo: ModoVisao;
   hrefs: Partial<Record<ModoVisao, string>>;
+  /** Controle segmentado (estilo novo) com a `acao` no canto direito do desktop. */
+  segmentado?: boolean;
+  acao?: React.ReactNode;
+  /** Rótulo curto mostrado também no celular (com o controle compacto); sem ele, só o desktop mostra "Exibir por". */
+  rotuloCelular?: string;
 }) {
   const opcoes = (
     [
@@ -323,6 +357,57 @@ export function AlternadorModo({
       { valor: "categoria", rotulo: "Categoria de serviço" },
     ] as const
   ).filter((o) => hrefs[o.valor]);
+
+  if (segmentado) {
+    return (
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div className={`flex items-center gap-3 ${rotuloCelular ? "" : "w-full lg:w-auto"}`}>
+          <span
+            id="rotulo-modo"
+            className={`text-sm font-medium text-slate-600 ${rotuloCelular ? "" : "hidden lg:inline"}`}
+          >
+            {rotuloCelular ? (
+              <>
+                <span className="lg:hidden">{rotuloCelular}</span>
+                <span className="hidden lg:inline">Exibir por</span>
+              </>
+            ) : (
+              "Exibir por"
+            )}
+          </span>
+          <nav
+            aria-labelledby="rotulo-modo"
+            aria-label="Exibir por"
+            className={`flex rounded-2xl bg-slate-200/70 p-1 ${rotuloCelular ? "" : "w-full lg:w-auto"}`}
+          >
+            {opcoes.map((o) => {
+              const ativo = o.valor === modo;
+              return (
+                <Link
+                  key={o.valor}
+                  href={hrefs[o.valor]!}
+                  aria-current={ativo ? "page" : undefined}
+                  className={`flex min-h-11 flex-1 items-center justify-center rounded-xl px-4 text-center text-base leading-tight font-semibold transition lg:flex-none ${
+                    ativo ? "bg-white text-primaria-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {o.valor === "categoria" ? (
+                    <>
+                      <span className="lg:hidden">Categoria</span>
+                      <span className="hidden lg:inline">Categoria de serviço</span>
+                    </>
+                  ) : (
+                    o.rotulo
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+        {acao && <div className="hidden lg:block">{acao}</div>}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -369,22 +454,22 @@ function CardCategoria({
   destaque?: boolean;
 }) {
   return (
-    <div className={destaque ? "rounded-2xl bg-primaria-600 p-4 text-white shadow-sm sm:p-5" : "card p-4 sm:p-5"}>
-      <p className={`flex items-center gap-1.5 text-xs font-medium ${destaque ? "text-primaria-100" : "text-slate-500"}`}>
+    <div className={destaque ? "rounded-2xl bg-primaria-600 p-5 text-white shadow-sm" : "card p-5"}>
+      <p className={`flex items-center gap-2 text-sm font-semibold ${destaque ? "text-white" : "text-slate-700"}`}>
         {icone}
         {titulo}
       </p>
       {/* Número e nome numa linha ("2 Relatando"), copiar no canto direito. */}
-      <ul className="mt-2 space-y-1">
+      <ul className="mt-3 space-y-2">
         {valores.map((v) => (
           <li key={v.rotulo} className="flex items-center justify-between gap-2">
             <span className="flex items-baseline gap-2">
-              <span className="min-w-[2ch] text-lg font-semibold tracking-tight tabular-nums sm:text-xl">
+              <span className="min-w-[2ch] text-2xl font-bold tracking-tight tabular-nums">
                 {v.valor.toLocaleString("pt-BR")}
               </span>
-              <span className={`text-xs ${destaque ? "text-primaria-100" : "text-slate-500"}`}>{v.rotulo}</span>
+              <span className={`text-sm ${destaque ? "text-primaria-100" : "text-slate-500"}`}>{v.rotulo}</span>
             </span>
-            <CopiarBotao valor={v.valor} rotulo={v.copia} claro={destaque} />
+            <CopiarBotao valor={v.valor} rotulo={v.copia} claro={destaque} caixa />
           </li>
         ))}
       </ul>
@@ -395,23 +480,31 @@ function CardCategoria({
 /** Totais da congregação (com mais de um grupo), abaixo do último grupo. */
 function Totais({ linhas }: { linhas: LinhaPublicador[] }) {
   const valores = [
-    { rotulo: "Participaram", valor: contarParticipacao(linhas), icone: Footprints },
+    {
+      rotulo: "Participaram",
+      valor: contarParticipacao(linhas),
+      icone: Footprints,
+    },
     { rotulo: "Horas", valor: soma(linhas, "horas"), icone: Clock },
-    { rotulo: "Estudos bíblicos", valor: soma(linhas, "estudos"), icone: BookOpen },
+    {
+      rotulo: "Estudos bíblicos",
+      valor: soma(linhas, "estudos"),
+      icone: BookOpen,
+    },
   ];
   return (
     <section className="card overflow-hidden">
-      <h2 className="border-b border-slate-100 bg-slate-50/60 px-4 py-3 font-semibold sm:px-5">Totais</h2>
-      <dl className="grid grid-cols-3 divide-x divide-slate-100">
+      <h2 className="border-b border-slate-200 px-5 py-4 text-xl font-bold">Totais</h2>
+      <dl className="grid grid-cols-3">
         {valores.map(({ rotulo, valor, icone: Icone }) => (
-          <div key={rotulo} className="px-4 py-3 sm:px-5">
-            <dt className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              <Icone className="hidden size-4 sm:block" />
+          <div key={rotulo} className="px-5 py-4">
+            <dt className="flex items-center gap-1.5 text-sm text-slate-500">
+              <Icone className="size-4 shrink-0" />
               {rotulo}
             </dt>
             <dd className="mt-1 flex items-center gap-2">
-              <span className="text-xl font-semibold tracking-tight tabular-nums">{valor.toLocaleString("pt-BR")}</span>
-              <CopiarBotao valor={valor} rotulo={`total de ${rotulo.toLowerCase()}`} />
+              <span className="text-3xl font-bold tracking-tight tabular-nums">{valor.toLocaleString("pt-BR")}</span>
+              <CopiarBotao valor={valor} rotulo={`total de ${rotulo.toLowerCase()}`} caixa />
             </dd>
           </div>
         ))}
@@ -433,9 +526,7 @@ function Copiavel({
   alinharDireita?: boolean;
 }) {
   return (
-    <span
-      className={`inline-flex items-center gap-2 whitespace-nowrap ${alinharDireita ? "justify-end" : ""}`}
-    >
+    <span className={`inline-flex items-center gap-2 whitespace-nowrap ${alinharDireita ? "justify-end" : ""}`}>
       <span className="tabular-nums">
         {valor.toLocaleString("pt-BR")}
         {sufixo && <span className="font-normal text-slate-500"> {sufixo}</span>}
@@ -450,9 +541,7 @@ function ColunaRelatorio({ linha }: { linha: LinhaPublicador }) {
   if (!r) return <span className="text-slate-300">—</span>;
 
   if (ehPioneiro(r.tipo_servico)) {
-    return (
-      <Horas horas={r.horas} />
-    );
+    return <Horas horas={r.horas} />;
   }
 
   return r.participou_ministerio ? (
@@ -471,10 +560,13 @@ function LinhaTabela({
   emAberto,
   mostrarSigla,
   mesLancamento,
+  compacta = false,
 }: {
   linha: LinhaPublicador;
   emAberto: boolean;
   mostrarSigla: boolean;
+  /** Celular: só nome e status (as outras colunas ficam para telas maiores). */
+  compacta?: boolean;
   /** Quando informado, o nome é um link para lançar/corrigir o relatório deste mês. */
   mesLancamento?: string;
 }) {
@@ -500,29 +592,29 @@ function LinhaTabela({
           )}
           {sigla && (
             <span
-              title={ROTULO_SERVICO[tipo]}
-              className="rounded bg-primaria-50 px-1.5 py-0.5 text-[10px] font-semibold text-primaria-700"
+              title={sigla}
+              className="rounded-md bg-primaria-100 px-2 py-0.5 text-xs font-semibold text-primaria-800"
             >
-              {sigla}
+              {ROTULO_SERVICO[tipo]}
             </span>
           )}
         </>
       }
     >
-      <td className="px-2 py-3">
+      <td className="px-2 py-3.5">
         {linha.relatorio ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-600/20">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-600/20">
             <CircleCheck className="size-3.5" />
-            <span className="hidden sm:inline">Enviado</span>
+            <span>Enviado</span>
           </span>
         ) : (
           <StatusPendente emAberto={emAberto} compacto />
         )}
       </td>
-      <td className="px-2 py-3">
+      <td className={`px-2 py-3.5 ${compacta ? "hidden sm:table-cell" : ""}`}>
         <ColunaRelatorio linha={linha} />
       </td>
-      <td className="px-4 py-3 text-right tabular-nums sm:px-5">
+      <td className={`px-5 py-3.5 text-right tabular-nums ${compacta ? "hidden sm:table-cell" : ""}`}>
         {linha.relatorio ? linha.relatorio.estudos : <span className="text-slate-300">—</span>}
       </td>
     </Linha>
@@ -544,18 +636,22 @@ function Colunas() {
 /** Títulos das colunas. Nos quadros por categoria, o nome da categoria ocupa a 1ª coluna. */
 function CabecalhoColunas({ categoria }: { categoria?: string }) {
   return (
-    <thead className={categoria ? "border-b border-slate-200 bg-slate-50" : undefined}>
-      <tr className="text-left text-xs font-medium tracking-wide text-slate-500 uppercase">
+    <thead
+      className={
+        categoria ? "border-b border-slate-200 bg-slate-50" : "hidden border-b border-slate-200 sm:table-header-group"
+      }
+    >
+      <tr className="text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
         {categoria ? (
           <th scope="col" className="px-4 py-2.5 font-semibold text-slate-800 sm:px-5">
             {categoria}
           </th>
         ) : (
-          <th className="px-4 py-2.5 font-medium sm:px-5">Publicador</th>
+          <th className="px-5 py-3 font-semibold">Publicador</th>
         )}
-        <th className="px-2 py-2.5 font-medium">Status</th>
-        <th className="px-2 py-2.5 font-medium">Relatório</th>
-        <th className="px-4 py-2.5 text-right font-medium sm:px-5">Estudos</th>
+        <th className="px-2 py-3 font-semibold">Status</th>
+        <th className={`px-2 py-3 font-semibold ${categoria ? "" : "hidden sm:table-cell"}`}>Relatório</th>
+        <th className={`px-5 py-3 text-right font-semibold ${categoria ? "" : "hidden sm:table-cell"}`}>Estudos</th>
       </tr>
     </thead>
   );
@@ -578,10 +674,15 @@ function TabelaGrupo({
   const estudos = soma(grupo.publicadores, "estudos");
 
   const linhaTotal = (
-    <tr className="font-semibold">
-      <td className="px-4 py-3 sm:px-5" colSpan={2}>
+    <tr className="font-bold">
+      <td className="px-5 py-3.5" colSpan={2}>
         {modo !== "categoria" ? (
-          "Subtotal"
+          <>
+            Subtotal
+            <span className="float-right text-sm font-medium text-slate-600 sm:hidden">
+              {participaram} participaram <span className="ml-4 font-bold text-slate-900">{estudos}</span>
+            </span>
+          </>
         ) : (
           <>
             Total{" "}
@@ -591,10 +692,14 @@ function TabelaGrupo({
           </>
         )}
       </td>
-      <td className="px-2 py-3 text-xs font-medium whitespace-nowrap text-slate-600">
+      <td
+        className={`px-2 py-3.5 text-sm font-medium whitespace-nowrap text-slate-600 ${modo === "categoria" ? "" : "hidden sm:table-cell"}`}
+      >
         {participaram} participaram{horas > 0 && ` · ${horas} hrs`}
       </td>
-      <td className="px-4 py-3 text-right tabular-nums sm:px-5">{estudos}</td>
+      <td className={`px-5 py-3.5 text-right tabular-nums ${modo === "categoria" ? "" : "hidden sm:table-cell"}`}>
+        {estudos}
+      </td>
     </tr>
   );
 
@@ -606,54 +711,53 @@ function TabelaGrupo({
   const resumo = `${enviados} de ${grupo.publicadores.length} enviaram`;
 
   const conteudo =
-      grupo.publicadores.length === 0 ? (
-        <p className="px-5 py-6 text-center text-sm text-slate-500">
-          Nenhum publicador neste grupo.
-        </p>
-      ) : modo !== "categoria" ? (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <CabecalhoColunas />
-            <tbody className="divide-y divide-slate-100">
-              {ordenados.map((p) => (
-                <LinhaTabela
-                  key={p.id}
-                  linha={p}
-                  emAberto={emAberto}
-                  mostrarSigla
-                  mesLancamento={mesLancamento}
-                />
-              ))}
-            </tbody>
-            <tfoot className="border-t border-slate-200 bg-slate-50/60">{linhaTotal}</tfoot>
+    grupo.publicadores.length === 0 ? (
+      <p className="px-5 py-6 text-center text-sm text-slate-500">Nenhum publicador neste grupo.</p>
+    ) : modo !== "categoria" ? (
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <CabecalhoColunas />
+          <tbody className="divide-y divide-slate-200">
+            {ordenados.map((p) => (
+              <LinhaTabela
+                key={p.id}
+                linha={p}
+                emAberto={emAberto}
+                mostrarSigla
+                compacta
+                mesLancamento={mesLancamento}
+              />
+            ))}
+          </tbody>
+          <tfoot className="bg-slate-200/50">{linhaTotal}</tfoot>
+        </table>
+      </div>
+    ) : (
+      <>
+        <div className="space-y-4 p-2 sm:p-3">
+          {CATEGORIAS_SERVICO.map((c) => {
+            const linhas = grupo.publicadores.filter((p) => tipoServico(p) === c.tipo);
+            if (!c.sempre && linhas.length === 0) return null;
+            return (
+              <QuadroCategoria
+                mesLancamento={mesLancamento}
+                key={c.tipo}
+                tipo={c.tipo}
+                titulo={c.titulo}
+                linhas={linhas}
+                emAberto={emAberto}
+              />
+            );
+          })}
+        </div>
+        <div className="overflow-x-auto border-t border-slate-200 bg-slate-50/60">
+          <table className="w-full min-w-[34rem] table-fixed text-sm">
+            <Colunas />
+            <tbody>{linhaTotal}</tbody>
           </table>
         </div>
-      ) : (
-        <>
-          <div className="space-y-4 p-2 sm:p-3">
-            {CATEGORIAS_SERVICO.map((c) => {
-              const linhas = grupo.publicadores.filter((p) => tipoServico(p) === c.tipo);
-              if (!c.sempre && linhas.length === 0) return null;
-              return (
-                <QuadroCategoria
-                  mesLancamento={mesLancamento}
-                  key={c.tipo}
-                  tipo={c.tipo}
-                  titulo={c.titulo}
-                  linhas={linhas}
-                  emAberto={emAberto}
-                />
-              );
-            })}
-          </div>
-          <div className="overflow-x-auto border-t border-slate-200 bg-slate-50/60">
-            <table className="w-full min-w-[34rem] table-fixed text-sm">
-              <Colunas />
-              <tbody>{linhaTotal}</tbody>
-            </table>
-          </div>
-        </>
-      );
+      </>
+    );
 
   // Secretário: menu ⋮ com "Editar relatórios do mês".
   if (mesLancamento) {
@@ -682,9 +786,9 @@ function TabelaGrupo({
 
   return (
     <section className="card overflow-hidden">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/60 px-4 py-3 sm:px-5">
-        <h2 className="font-semibold">{grupo.nome}</h2>
-        <span className="text-xs text-slate-500">{resumo}</span>
+      <header className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5 pb-4">
+        <h2 className="text-xl font-bold">{grupo.nome}</h2>
+        <span className="text-sm text-slate-500">{resumo}</span>
       </header>
       {conteudo}
     </section>
@@ -719,7 +823,7 @@ function QuadroCategoria({
       <table className="w-full min-w-[34rem] table-fixed text-sm">
         <Colunas />
         <CabecalhoColunas categoria={titulo} />
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-slate-200">
           {linhas.length === 0 ? (
             <tr>
               <td colSpan={4} className="px-4 py-3 text-sm text-slate-400 sm:px-5">

@@ -135,6 +135,11 @@ export default function PrivacidadePage() {
           serviço e o servo de territórios também podem informar ou desfazer a cobertura de uma quadra, sempre com data
           e hora; o nome de quem informou fica na Análise de territórios.
         </p>
+        <p>
+          Horários de testemunho público: em “Testemunho público”, todos da congregação veem os horários de
+          cada dia (ponto, carrinho, display ou mesa), com o nome das
+          pessoas designadas. Só quem designa o testemunho público cria e altera esses horários.
+        </p>
         <p>Essas regras são garantidas no próprio banco de dados, e não apenas nas telas.</p>
       </Secao>
 

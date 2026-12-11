@@ -31,12 +31,20 @@ function caixaDoLimite(t: TerritorioCampo): [number, number, number, number] {
 }
 
 const quando = (iso: string) =>
-  new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
 /** Pede ao service worker que guarde a página /campo-territorio (e os arquivos dela). */
 async function guardarPagina() {
   const registro = await navigator.serviceWorker?.getRegistration();
-  registro?.active?.postMessage({ tipo: "guardar-pagina", caminho: "/campo-territorio" });
+  registro?.active?.postMessage({
+    tipo: "guardar-pagina",
+    caminho: "/campo-territorio",
+  });
 }
 
 export function BaixarOffline({
@@ -54,7 +62,10 @@ export function BaixarOffline({
 }) {
   const chave = chaveTerritorio(saida, semana, territorioId);
   const [guardadoEm, setGuardadoEm] = useState<string | null>(null);
-  const [progresso, setProgresso] = useState<{ feito: number; total: number } | null>(null);
+  const [progresso, setProgresso] = useState<{
+    feito: number;
+    total: number;
+  } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
@@ -100,7 +111,13 @@ export function BaixarOffline({
       </p>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={baixar} disabled={progresso !== null} className="btn-secondary py-1.5">
-          {progresso ? <Loader2 className="size-4 animate-spin" /> : guardadoEm ? <RefreshCw className="size-4" /> : <CloudDownload className="size-4" />}
+          {progresso ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : guardadoEm ? (
+            <RefreshCw className="size-4" />
+          ) : (
+            <CloudDownload className="size-4" />
+          )}
           {progresso
             ? progresso.total > 0
               ? `Baixando o mapa… ${progresso.feito}/${progresso.total}`

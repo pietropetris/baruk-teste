@@ -5,7 +5,12 @@ import { KeyRound, ShieldCheck } from "lucide-react";
 import { AbasArea, type Aba } from "../_visao/abas-area";
 
 export const ABAS_ADMINISTRACAO: Aba[] = [
-  { href: "/administracao", rotulo: "Funções", icone: ShieldCheck, exato: true },
+  {
+    href: "/administracao",
+    rotulo: "Funções",
+    icone: ShieldCheck,
+    exato: true,
+  },
   { href: "/administracao/acessos", rotulo: "Acessos", icone: KeyRound },
 ];
 

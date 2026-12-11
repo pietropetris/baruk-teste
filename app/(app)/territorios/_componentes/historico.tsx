@@ -34,7 +34,7 @@ export function Historico({ territorio, versao }: { territorio: string; versao: 
   const visiveis = aberto ? (linhas ?? []) : (linhas ?? []).slice(0, 5);
 
   return (
-    <div className="space-y-2 border-t border-slate-100 pt-3">
+    <div className="space-y-2 border-t border-slate-200 pt-3">
       <p className="flex items-center gap-2 text-sm text-slate-700">
         <History className="size-4 text-slate-400" />
         {linhas === null ? (
@@ -49,7 +49,7 @@ export function Historico({ territorio, versao }: { territorio: string; versao: 
       </p>
       {erro && <p className="text-sm text-red-600">{erro}</p>}
       {visiveis.length > 0 && (
-        <ul className="divide-y divide-slate-100 rounded-lg border border-slate-100 text-sm">
+        <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 text-sm">
           {visiveis.map((l, i) => (
             <li key={`${l.data}-${i}`} className="space-y-0.5 px-3 py-2">
               <p className="flex flex-wrap items-baseline justify-between gap-x-2">
@@ -76,7 +76,11 @@ export function Historico({ territorio, versao }: { territorio: string; versao: 
         </ul>
       )}
       {linhas && linhas.length > 5 && (
-        <button type="button" onClick={() => setAberto((a) => !a)} className="text-xs font-medium text-primaria-700 hover:underline">
+        <button
+          type="button"
+          onClick={() => setAberto((a) => !a)}
+          className="text-xs font-medium text-primaria-700 hover:underline"
+        >
           {aberto ? "Ver menos" : `Ver todos (${linhas.length})`}
         </button>
       )}

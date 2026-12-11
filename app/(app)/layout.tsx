@@ -17,7 +17,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
       {/* Desktop ("lg"): barra lateral fixa; no celular e no tablet, o cabeçalho. */}
-      <Suspense fallback={<div className="fixed inset-y-0 left-0 hidden w-64 border-r border-slate-200 bg-white lg:block" />}>
+      <Suspense
+        fallback={<div className="fixed inset-y-0 left-0 hidden w-64 border-r border-slate-200 bg-white lg:block" />}
+      >
         <MenuLateral />
       </Suspense>
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/80 backdrop-blur lg:hidden">
@@ -92,12 +94,9 @@ async function NomeCongregacao() {
   const { pessoa } = await getPessoa();
   if (!pessoa?.congregacao) return null;
 
-  return (
-    <span className="hidden truncate text-xs font-normal text-slate-500 sm:block">{pessoa.congregacao.nome}</span>
-  );
+  return <span className="hidden truncate text-xs font-normal text-slate-500 sm:block">{pessoa.congregacao.nome}</span>;
 }
 
 async function MenuUsuario() {
   return <MenuCelular menu={await carregarMenu()} />;
 }
-

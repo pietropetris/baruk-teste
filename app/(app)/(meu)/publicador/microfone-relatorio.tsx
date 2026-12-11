@@ -25,7 +25,11 @@ export function MicrofoneRelatorio({
   onInterpretado: (r: InterpretacaoRelatorio) => void;
 }) {
   const [interpretando, setInterpretando] = useState(false);
-  const voz = useCapturaVoz({ silencioMs: SILENCIO_MS, maximoMs: MAXIMO_MS, onTerminar: terminar });
+  const voz = useCapturaVoz({
+    silencioMs: SILENCIO_MS,
+    maximoMs: MAXIMO_MS,
+    onTerminar: terminar,
+  });
 
   async function terminar(fala: string, erro: string | null = null) {
     if (!fala) {
@@ -95,9 +99,7 @@ export function MicrofoneRelatorio({
           Parar
         </button>
       </div>
-      <p className="text-sm text-primaria-800">
-        Ouvindo… diga se participou, horas, estudos e o que quiser comentar.
-      </p>
+      <p className="text-sm text-primaria-800">Ouvindo… diga se participou, horas, estudos e o que quiser comentar.</p>
       {voz.texto && <p className="text-sm text-slate-600 italic">“{voz.texto}”</p>}
       <p className="text-xs text-slate-500">{AVISO_PRIVACIDADE_VOZ}</p>
     </div>

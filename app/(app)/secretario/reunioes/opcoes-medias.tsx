@@ -38,7 +38,8 @@ export function OpcoesMedias({ valor }: { valor: MediasAnuais }) {
   }
 
   const visiveis = atual !== "nunca";
-  const item = "flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-sm text-slate-700 transition hover:bg-slate-50";
+  const item =
+    "flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-sm text-slate-700 transition hover:bg-slate-50";
 
   return (
     <div ref={raiz} className="relative -mr-2 shrink-0 sm:mr-0">
@@ -58,7 +59,12 @@ export function OpcoesMedias({ valor }: { valor: MediasAnuais }) {
           role="menu"
           className="absolute top-full right-0 z-20 mt-1 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
         >
-          <button type="button" role="menuitem" onClick={() => escolher(visiveis ? "nunca" : "sempre")} className={item}>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => escolher(visiveis ? "nunca" : "sempre")}
+            className={item}
+          >
             {visiveis ? <EyeOff className="size-4 shrink-0" /> : <Eye className="size-4 shrink-0" />}
             {visiveis ? "Esconder médias anuais" : "Mostrar médias anuais"}
           </button>
@@ -68,7 +74,7 @@ export function OpcoesMedias({ valor }: { valor: MediasAnuais }) {
               role="menuitemcheckbox"
               aria-checked={atual === "setembro"}
               onClick={() => escolher(atual === "setembro" ? "sempre" : "setembro")}
-              className={`${item} border-t border-slate-100 pl-9`}
+              className={`${item} border-t border-slate-200 pl-9`}
             >
               <span
                 className={`flex size-4 shrink-0 items-center justify-center rounded border ${

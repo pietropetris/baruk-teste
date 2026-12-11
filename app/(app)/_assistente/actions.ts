@@ -21,13 +21,28 @@ export async function interpretarPedido(
   texto: string,
   anterior?: { fala: string; pergunta: string },
 ): Promise<RespostaAssistente> {
-  if (!assistenteDisponivel()) return { tipo: "erro", mensagem: "O assistente de voz não está configurado." };
+  if (!assistenteDisponivel())
+    return {
+      tipo: "erro",
+      mensagem: "O assistente de voz não está configurado.",
+    };
   const fala = typeof texto === "string" ? texto.trim() : "";
-  if (!fala) return { tipo: "erro", mensagem: "Não ouvi nada. Toque no microfone e fale de novo." };
-  if (fala.length > MAX_CARACTERES) return { tipo: "erro", mensagem: "O pedido ficou longo demais. Tente resumir." };
+  if (!fala)
+    return {
+      tipo: "erro",
+      mensagem: "Não ouvi nada. Toque no microfone e fale de novo.",
+    };
+  if (fala.length > MAX_CARACTERES)
+    return {
+      tipo: "erro",
+      mensagem: "O pedido ficou longo demais. Tente resumir.",
+    };
   const conversa =
     anterior && typeof anterior.fala === "string" && typeof anterior.pergunta === "string"
-      ? { fala: anterior.fala.slice(0, MAX_CARACTERES), pergunta: anterior.pergunta.slice(0, 300) }
+      ? {
+          fala: anterior.fala.slice(0, MAX_CARACTERES),
+          pergunta: anterior.pergunta.slice(0, 300),
+        }
       : undefined;
 
   const { supabase, pessoa } = await getPessoa();
@@ -70,6 +85,9 @@ export async function interpretarPedido(
   } catch (e) {
     if (e instanceof ErroComando) return { tipo: "erro", mensagem: e.message };
     console.error("Erro no assistente de voz:", e);
-    return { tipo: "erro", mensagem: "Não foi possível atender o pedido agora." };
+    return {
+      tipo: "erro",
+      mensagem: "Não foi possível atender o pedido agora.",
+    };
   }
 }

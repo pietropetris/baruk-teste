@@ -21,9 +21,14 @@ export async function salvarEscolhas(escolhas: EscolhasAvisos): Promise<Resultad
   }
   const { supabase, pessoa } = await getPessoa();
   if (!pessoa) return falha("Seu cadastro não está ativo.");
-  const { error } = await supabase
-    .from("notificacoes_preferencias")
-    .upsert({ pessoa_id: pessoa.id, ...linha, atualizado_em: new Date().toISOString() }, { onConflict: "pessoa_id" });
+  const { error } = await supabase.from("notificacoes_preferencias").upsert(
+    {
+      pessoa_id: pessoa.id,
+      ...linha,
+      atualizado_em: new Date().toISOString(),
+    },
+    { onConflict: "pessoa_id" },
+  );
   if (error) {
     console.error("Erro ao salvar escolhas de notificações:", error);
     return falha("Não foi possível salvar as escolhas.");

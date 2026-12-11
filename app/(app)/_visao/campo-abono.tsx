@@ -68,8 +68,8 @@ export function CampoAbono({
         className="input tabular-nums"
       />
       <p className="text-xs text-slate-500">
-        Conta no total do mês até completar {LIMITE_MENSAL_COM_ABONO} horas. O valor informado fica
-        registrado mesmo além do limite.
+        Conta no total do mês até completar {LIMITE_MENSAL_COM_ABONO} horas. O valor informado fica registrado mesmo
+        além do limite.
       </p>
     </div>
   );

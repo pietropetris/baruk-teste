@@ -11,7 +11,7 @@ import type { PontoTP } from "@/lib/tp/tipos";
 import type { ConfigMapa } from "@/lib/territorios/config";
 import type { LimiteTerritorio } from "../actions";
 
-// Mapa geral de "Usar em campo": todos os territórios só com o contorno e um preenchimento suaves,
+// Mapa geral de "Usar em campo" (Territórios): todos os territórios só com o contorno e um preenchimento suaves,
 // sem nenhum selecionado. Tocar num território (ou no número dele) o seleciona.
 
 const VERDE = "#173D35";
@@ -27,7 +27,12 @@ function caixa(poligonos: Position[][][]): LngLatBoundsLike | null {
         l = Math.max(l, x);
         n = Math.max(n, y);
       }
-  return Number.isFinite(o) ? [[o, s], [l, n]] : null;
+  return Number.isFinite(o)
+    ? [
+        [o, s],
+        [l, n],
+      ]
+    : null;
 }
 
 export function MapaGeral({
@@ -75,7 +80,12 @@ export function MapaGeral({
       });
       mapa.current = m;
       m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
-      m.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), "top-right");
+      m.addControl(
+        new maplibregl.GeolocateControl({
+          positionOptions: { enableHighAccuracy: true },
+        }),
+        "top-right",
+      );
       m.on("error", (e) => {
         if (!m.isStyleLoaded()) setFalha(true);
         console.error("Erro no mapa:", e.error?.message);
@@ -84,16 +94,44 @@ export function MapaGeral({
         if (cancelado) return;
         if (sateliteUrl) {
           const primeiroRotulo = m.getStyle().layers.find((c) => c.type === "symbol")?.id;
-          m.addSource("satelite", { type: "raster", tiles: [sateliteUrl], tileSize: 256, attribution: sateliteAtribuicao });
-          m.addLayer({ id: "satelite", type: "raster", source: "satelite", layout: { visibility: "none" } }, primeiroRotulo);
+          m.addSource("satelite", {
+            type: "raster",
+            tiles: [sateliteUrl],
+            tileSize: 256,
+            attribution: sateliteAtribuicao,
+          });
+          m.addLayer(
+            {
+              id: "satelite",
+              type: "raster",
+              source: "satelite",
+              layout: { visibility: "none" },
+            },
+            primeiroRotulo,
+          );
         }
-        m.addSource("territorios", { type: "geojson", data: { type: "FeatureCollection", features: [] } as FeatureCollection });
-        m.addLayer({ id: "territorios-fundo", type: "fill", source: "territorios", paint: { "fill-color": VERDE, "fill-opacity": 0.1 } });
+        m.addSource("territorios", {
+          type: "geojson",
+          data: {
+            type: "FeatureCollection",
+            features: [],
+          } as FeatureCollection,
+        });
+        m.addLayer({
+          id: "territorios-fundo",
+          type: "fill",
+          source: "territorios",
+          paint: { "fill-color": VERDE, "fill-opacity": 0.1 },
+        });
         m.addLayer({
           id: "territorios-borda",
           type: "line",
           source: "territorios",
-          paint: { "line-color": VERDE, "line-width": 1.5, "line-opacity": 0.65 },
+          paint: {
+            "line-color": VERDE,
+            "line-width": 1.5,
+            "line-opacity": 0.65,
+          },
         });
         m.on("click", "territorios-fundo", (e) => {
           const id = e.features?.[0]?.properties?.id as string | undefined;
@@ -124,7 +162,11 @@ export function MapaGeral({
     if (!pronto || !m) return;
     (m.getSource("territorios") as GeoJSONSource).setData({
       type: "FeatureCollection",
-      features: territorios.map((t) => ({ type: "Feature", geometry: t.limite, properties: { id: t.id } })),
+      features: territorios.map((t) => ({
+        type: "Feature",
+        geometry: t.limite,
+        properties: { id: t.id },
+      })),
     });
     (async () => {
       const maplibregl = await import("maplibre-gl");
@@ -137,7 +179,8 @@ export function MapaGeral({
         botao.type = "button";
         botao.textContent = t.numero;
         botao.title = t.nome ? `Território ${t.numero} · ${t.nome}` : `Território ${t.numero}`;
-        botao.className = "rounded-full bg-white/90 px-2 py-0.5 text-xs font-semibold text-[#173D35] shadow ring-1 ring-[#173D35]/30";
+        botao.className =
+          "rounded-full bg-white/90 px-2 py-0.5 text-xs font-semibold text-[#173D35] shadow ring-1 ring-[#173D35]/30";
         botao.addEventListener("click", (ev) => {
           ev.stopPropagation();
           selecionarRef.current(t.id);

@@ -4,14 +4,32 @@ import { useMemo, useRef, useState } from "react";
 import { CircleCheck } from "lucide-react";
 import { deslocarSemana, somarDias } from "@/lib/designacoes/semana";
 
-const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const MESES = [
+  "Janeiro",
+  "Fevereiro",
+  "Março",
+  "Abril",
+  "Maio",
+  "Junho",
+  "Julho",
+  "Agosto",
+  "Setembro",
+  "Outubro",
+  "Novembro",
+  "Dezembro",
+];
 const ABREVIADOS = ["Jan.", "Fev.", "Mar.", "Abr.", "Mai.", "Jun.", "Jul.", "Ago.", "Set.", "Out.", "Nov.", "Dez."];
 /** 4 linhas de 3 cards; "Carregar mais" soma outras 12 semanas. */
 const POR_PAGINA = 12;
 /** Tempo de toque parado para começar a arrastar no celular (antes disso, a página rola). */
 const PRESSAO_MS = 350;
 
-type Partes = { dias: string; mes: string; ano: string; fundo: React.CSSProperties };
+type Partes = {
+  dias: string;
+  mes: string;
+  ano: string;
+  fundo: React.CSSProperties;
+};
 
 /** Fundo claro nos meses de um tipo e levemente escuro nos do outro (como linhas de tabela). */
 const CLARO = "var(--color-white)";
@@ -28,7 +46,9 @@ function partesDoCard(semana: string): Partes {
     fundo:
       m1 === m2
         ? { backgroundColor: corDoMes(a1, m1) }
-        : { backgroundImage: `linear-gradient(to right, ${corDoMes(a1, m1)} 50%, ${corDoMes(a2, m2)} 50%)` },
+        : {
+            backgroundImage: `linear-gradient(to right, ${corDoMes(a1, m1)} 50%, ${corDoMes(a2, m2)} 50%)`,
+          },
     ano: a1 === a2 ? String(a1) : `${a1}/${String(a2).slice(2)}`,
   };
 }
@@ -44,15 +64,27 @@ export function SorteioSemanas({
   selecionadas,
   aoMudar,
   maximo,
+  comDesignacoes = [],
 }: {
+  /** Semanas que já têm designações (cartão bege); as outras aparecem como vazias. */
+  comDesignacoes?: string[];
   atual: string;
   selecionadas: Set<string>;
   aoMudar: (novas: Set<string>) => void;
   maximo: number;
 }) {
   const [paginas, setPaginas] = useState(1);
+  const montadas = useMemo(() => new Set(comDesignacoes), [comDesignacoes]);
   const ancora = useRef<number | null>(null);
-  const arrasto = useRef<{ de: number; base: Set<string>; adicionar: boolean; ativo: boolean; tipo: string; x: number; y: number } | null>(null);
+  const arrasto = useRef<{
+    de: number;
+    base: Set<string>;
+    adicionar: boolean;
+    ativo: boolean;
+    tipo: string;
+    x: number;
+    y: number;
+  } | null>(null);
   const pressao = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const suprimirClique = useRef(false);
@@ -93,12 +125,22 @@ export function SorteioSemanas({
     const i = indiceDe(e.target);
     if (i === null) return;
     const base = new Set(selecionadas);
-    arrasto.current = { de: i, base, adicionar: !selecionadas.has(semanas[i]), ativo: false, tipo: e.pointerType, x: e.clientX, y: e.clientY };
+    arrasto.current = {
+      de: i,
+      base,
+      adicionar: !selecionadas.has(semanas[i]),
+      ativo: false,
+      tipo: e.pointerType,
+      x: e.clientX,
+      y: e.clientY,
+    };
     if (e.pointerType !== "mouse") {
       pressao.current = setTimeout(() => {
         if (!arrasto.current) return;
         arrasto.current.ativo = true;
-        document.addEventListener("touchmove", bloqueio.current, { passive: false });
+        document.addEventListener("touchmove", bloqueio.current, {
+          passive: false,
+        });
         navigator.vibrate?.(15);
         aplicar(arrasto.current.base, arrasto.current.de, arrasto.current.de, arrasto.current.adicionar);
       }, PRESSAO_MS);
@@ -148,7 +190,22 @@ export function SorteioSemanas({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Legenda dos cartões. */}
+      <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-600" aria-label="Legenda">
+        <li className="flex items-center gap-2">
+          <span className="size-5 rounded-md border-2 border-primaria-600 bg-primaria-100" />
+          Selecionada
+        </li>
+        <li className="flex items-center gap-2">
+          <span className="size-5 rounded-md bg-dourado/25" />
+          Com designações
+        </li>
+        <li className="flex items-center gap-2">
+          <span className="size-5 rounded-md border border-slate-200 bg-white" />
+          Vazia
+        </li>
+      </ul>
       <div
         role="group"
         aria-label="Semanas"
@@ -170,15 +227,31 @@ export function SorteioSemanas({
               data-i={i}
               aria-pressed={marcada}
               aria-label={`Semana ${p.dias} ${p.mes} ${p.ano}`}
-              style={p.fundo}
-              className={`relative rounded-2xl border px-1 py-4 text-center text-slate-800 transition focus-visible:outline-2 focus-visible:outline-primaria-600 sm:py-5 ${
-                marcada ? "border-primaria-600 ring-2 ring-primaria-600" : "border-slate-200 hover:border-primaria-300"
+              className={`relative rounded-2xl px-3 py-4 text-left text-slate-800 transition focus-visible:outline-2 focus-visible:outline-primaria-600 sm:px-4 sm:py-5 ${
+                marcada
+                  ? "border-2 border-primaria-600 bg-primaria-100"
+                  : montadas.has(s)
+                    ? "border-2 border-transparent bg-dourado/25 hover:border-primaria-300"
+                    : "border-2 border-slate-200 bg-white hover:border-primaria-300"
               }`}
             >
-              {marcada && <CircleCheck className="pointer-events-none absolute top-1.5 right-1.5 size-4 fill-primaria-600 text-white" />}
-              <span className="pointer-events-none block text-2xl leading-tight font-semibold tabular-nums sm:text-3xl">{p.dias}</span>
-              <span className="pointer-events-none mt-1 block text-xs leading-tight sm:text-sm">{p.mes}</span>
-              <span className="pointer-events-none block text-xs leading-tight text-slate-500 sm:text-sm">{p.ano}</span>
+              {marcada && (
+                <CircleCheck className="pointer-events-none absolute top-2 right-2 size-5 fill-primaria-600 text-white" />
+              )}
+              <span className="pointer-events-none block text-2xl leading-tight font-bold tabular-nums sm:text-3xl">
+                {p.dias}
+              </span>
+              <span className="pointer-events-none mt-1 block text-sm leading-tight">{p.mes.replace("de ", "")}</span>
+              <span className="pointer-events-none mt-0.5 flex items-center gap-1.5 text-xs leading-tight text-slate-500 sm:text-sm">
+                {montadas.has(s) ? (
+                  <>
+                    <span className="size-2 shrink-0 rounded-full bg-primaria-600" aria-hidden />
+                    com designações
+                  </>
+                ) : (
+                  "vazia"
+                )}
+              </span>
             </button>
           );
         })}

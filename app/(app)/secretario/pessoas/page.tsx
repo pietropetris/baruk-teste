@@ -4,14 +4,7 @@ import Link from "next/link";
 import { BookUser, ChevronRight, KeyRound, UserPlus, Users } from "lucide-react";
 import { exigirSecretario } from "@/lib/permissoes";
 import { nomeDoGrupo } from "@/lib/grupos";
-import {
-  ROTULO_DESIGNACAO,
-  ROTULO_FUNCAO,
-  servicoIntegral,
-  SIGLA_SERVICO,
-  type Grupo,
-  type Pessoa,
-} from "@/lib/types";
+import { ROTULO_DESIGNACAO, ROTULO_FUNCAO, servicoIntegral, SIGLA_SERVICO, type Grupo, type Pessoa } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Pessoas da Congregação" };
 
@@ -25,14 +18,18 @@ export default function PessoasPage({ searchParams }: PageProps<"/secretario/pes
 
 type PessoaLista = Pick<
   Pessoa,
-  "id" | "nome" | "designacao" | "pioneiro_regular" | "pioneiro_especial" | "missionario_campo" | "funcoes" | "grupo_id" | "ativo"
+  | "id"
+  | "nome"
+  | "designacao"
+  | "pioneiro_regular"
+  | "pioneiro_especial"
+  | "missionario_campo"
+  | "funcoes"
+  | "grupo_id"
+  | "ativo"
 > & { usuario_id: string | null };
 
-async function ListaPessoas({
-  searchParams,
-}: {
-  searchParams: PageProps<"/secretario/pessoas">["searchParams"];
-}) {
+async function ListaPessoas({ searchParams }: { searchParams: PageProps<"/secretario/pessoas">["searchParams"] }) {
   const { supabase, pessoa } = await exigirSecretario();
   const { inativos, agrupar } = await searchParams;
   const mostrarInativos = inativos === "1";
@@ -79,9 +76,7 @@ async function ListaPessoas({
 
   const pessoas = pessoasRes.data ?? [];
   const grupos = gruposRes.data ?? [];
-  const nomeGrupo = new Map(
-    grupos.map((g) => [g.id, nomeDoGrupo(g.nome, grupos.length, pessoa.congregacao?.nome)]),
-  );
+  const nomeGrupo = new Map(grupos.map((g) => [g.id, nomeDoGrupo(g.nome, grupos.length, pessoa.congregacao?.nome)]));
   const superintendentes = new Set(grupos.map((g) => g.superintendente_id));
   const linha = (p: PessoaLista) => (
     <LinhaPessoa key={p.id} p={p} superintendentes={superintendentes} nomeGrupo={nomeGrupo} />
@@ -92,7 +87,7 @@ async function ListaPessoas({
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Pessoas da Congregação</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Pessoas da Congregação</h1>
           <p className="mt-1 text-sm text-slate-500">
             {pessoas.length} {mostrarInativos ? "cadastrados" : "ativos"} ·{" "}
             <Link
@@ -102,7 +97,11 @@ async function ListaPessoas({
               {mostrarInativos ? "Ocultar desativados" : "Mostrar desativados"}
             </Link>
           </p>
-          <div className="mt-3 inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-sm" role="group" aria-label="Organizar a lista">
+          <div
+            className="mt-3 inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-sm"
+            role="group"
+            aria-label="Organizar a lista"
+          >
             <Link
               href={`/secretario/pessoas${parametros(mostrarInativos ? { inativos: "1" } : {})}`}
               aria-current={!porFamilia ? "true" : undefined}
@@ -136,25 +135,21 @@ async function ListaPessoas({
       </div>
 
       {pessoas.length === 0 ? (
-        <div className="card p-10 text-center text-sm text-slate-500">
-          Nenhuma pessoa cadastrada ainda.
+        <div className="card p-10 text-center text-sm text-slate-500">Nenhuma pessoa cadastrada ainda.</div>
+      ) : porFamilia ? (
+        <div className="space-y-4">
+          {blocos.map((b) => (
+            <section key={b.chave} className="card overflow-hidden">
+              <h2 className="border-b border-slate-200 bg-slate-50/70 px-4 py-2 text-sm font-semibold text-slate-700 sm:px-5">
+                {b.titulo}
+                <span className="ml-2 font-normal text-slate-500">{b.pessoas.length}</span>
+              </h2>
+              <ul className="divide-y divide-slate-200">{b.pessoas.map(linha)}</ul>
+            </section>
+          ))}
         </div>
       ) : (
-        porFamilia ? (
-          <div className="space-y-4">
-            {blocos.map((b) => (
-              <section key={b.chave} className="card overflow-hidden">
-                <h2 className="border-b border-slate-100 bg-slate-50/70 px-4 py-2 text-sm font-semibold text-slate-700 sm:px-5">
-                  {b.titulo}
-                  <span className="ml-2 font-normal text-slate-500">{b.pessoas.length}</span>
-                </h2>
-                <ul className="divide-y divide-slate-100">{b.pessoas.map(linha)}</ul>
-              </section>
-            ))}
-          </div>
-        ) : (
-          <ul className="card divide-y divide-slate-100 overflow-hidden">{pessoas.map(linha)}</ul>
-        )
+        <ul className="card divide-y divide-slate-200 overflow-hidden">{pessoas.map(linha)}</ul>
       )}
     </div>
   );
@@ -166,9 +161,7 @@ function Selo({ cor, children }: { cor: "primaria" | "violet" | "slate"; childre
     violet: "bg-violet-50 text-violet-700",
     slate: "bg-slate-100 text-slate-600",
   }[cor];
-  return (
-    <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${cores}`}>{children}</span>
-  );
+  return <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${cores}`}>{children}</span>;
 }
 
 type Nomes = Map<number, string>;
@@ -209,9 +202,7 @@ function LinhaPessoa({
         </div>
         <span
           title={p.usuario_id ? "Tem acesso ao app" : "Sem acesso ao app"}
-          className={`flex items-center gap-1 text-xs ${
-            p.usuario_id ? "text-emerald-700" : "text-slate-400"
-          }`}
+          className={`flex items-center gap-1 text-xs ${p.usuario_id ? "text-emerald-700" : "text-slate-400"}`}
         >
           <KeyRound className="size-3.5" />
           <span className="hidden sm:inline">{p.usuario_id ? "Com acesso" : "Sem acesso"}</span>
@@ -243,12 +234,20 @@ function agruparPorFamilia(
       chave: `f${f.id}`,
       titulo: f.nome,
       ordem: sobrenomeFinal(f.nome),
-      pessoas: [...porFamilia.get(f.id)!].sort((a, b) => comparar(sobrenomeFinal(a.nome), sobrenomeFinal(b.nome)) || comparar(a.nome, b.nome)),
+      pessoas: [...porFamilia.get(f.id)!].sort(
+        (a, b) => comparar(sobrenomeFinal(a.nome), sobrenomeFinal(b.nome)) || comparar(a.nome, b.nome),
+      ),
     }))
     .sort((a, b) => comparar(a.ordem, b.ordem) || comparar(a.titulo, b.titulo));
   const sem = pessoas
     .filter((p) => !familiaDe.has(p.id))
     .sort((a, b) => comparar(sobrenomeFinal(a.nome), sobrenomeFinal(b.nome)) || comparar(a.nome, b.nome));
-  if (sem.length > 0) blocos.push({ chave: "sem", titulo: "Sem família", ordem: "", pessoas: sem });
+  if (sem.length > 0)
+    blocos.push({
+      chave: "sem",
+      titulo: "Sem família",
+      ordem: "",
+      pessoas: sem,
+    });
   return blocos;
 }

@@ -21,7 +21,7 @@ export default function Pagina() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Território do campo</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Território do campo</h1>
         <p className="mt-1 text-sm text-slate-500">
           Veja os territórios da congregação e, se você dirige uma saída ou é capitão, registre o que foi trabalhado.
         </p>
@@ -67,25 +67,33 @@ async function Conteudo() {
     supabase.rpc("tp_pontos_lista"),
   ]);
   const pontosTp = (pontosRes.data ?? []) as PontoTP[];
-  if (limitesRes.error) console.error("Erro ao carregar os contornos:", limitesRes.error.code, limitesRes.error.message);
-  if (emCursoRes.error) console.error("Erro ao conferir a saída em curso:", emCursoRes.error.code, emCursoRes.error.message);
+  if (limitesRes.error)
+    console.error("Erro ao carregar os contornos:", limitesRes.error.code, limitesRes.error.message);
+  if (emCursoRes.error)
+    console.error("Erro ao conferir a saída em curso:", emCursoRes.error.code, emCursoRes.error.message);
   const limites = (limitesRes.data ?? []) as LimiteTerritorio[];
   // Várias saídas ao mesmo tempo: a do próprio dirigente primeiro.
   const emCursoLista = (emCursoRes.data ?? []) as SaidaEmCurso[];
   const minhas = new Set(designacoes.map((d) => `${d.saida_id}|${d.semana}`));
   const emCurso = emCursoLista.find((s) => minhas.has(`${s.saida_id}|${s.semana}`)) ?? emCursoLista[0] ?? null;
   if (lista.error) console.error("Erro ao carregar os territórios:", lista.error.code, lista.error.message);
-  const territoriosLeitura = ((lista.data ?? []) as TerritorioLista[]);
+  const territoriosLeitura = (lista.data ?? []) as TerritorioLista[];
 
   return (
     <div className="space-y-6">
       <FilaOffline />
       <SemCampo saidas={(saidasDirigidas ?? []) as SaidaDirigida[]} />
-      {(designacoes.length > 0 || comoCapitao.length === 0) && (
+      {designacoes.length > 0 && (
         <TrabalhoCampo designacoes={designacoes} territorios={territorios} config={config} emCurso={emCurso} />
       )}
       <TrabalhoCapitao itens={comoCapitao} config={config} />
       <VerTerritorios
+        semDesignacao={designacoes.length === 0 && comoCapitao.length === 0}
+        lateral={
+          designacoes.length === 0 && comoCapitao.length === 0 ? (
+            <TrabalhoCampo designacoes={designacoes} territorios={territorios} config={config} emCurso={emCurso} />
+          ) : undefined
+        }
         territorios={territoriosLeitura}
         limites={limites}
         emCurso={emCurso}

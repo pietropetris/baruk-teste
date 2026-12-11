@@ -2,10 +2,12 @@
 
 import { useEditando } from "./edicao-semana";
 import { useState, useTransition } from "react";
-import { CircleAlert, LoaderCircle, PencilLine, Save } from "lucide-react";
+import Link from "next/link";
+import { BookOpen, CircleAlert, LoaderCircle, Mic, PencilLine, Save, Sparkles, User } from "lucide-react";
 import type { Parte, PessoaDesignavel } from "@/lib/designacoes/tipos";
 import { salvarReuniao } from "../actions";
 import { EscolherPessoa, nomeDe } from "./escolher-pessoa";
+import { CartaoParte, LinhaPapel } from "./reuniao-visual";
 
 // Reunião do fim de semana: presidente, discurso público (orador da
 // congregação ou de fora, com tema) e Estudo de A Sentinela (60 min, com
@@ -72,10 +74,19 @@ export function ReuniaoFim({
           : { designado_id: v.orador, nome_externo: null };
       const r = await salvarReuniao(semana, "fim_semana", [
         { secao: "abertura", tipo: "presidente", designado_id: v.presidente },
-        { secao: "publica", tipo: "discurso_publico", tema: v.tema, ...discurso },
+        {
+          secao: "publica",
+          tipo: "discurso_publico",
+          tema: v.tema,
+          ...discurso,
+        },
         visita
           ? { secao: "sentinela", tipo: "discurso_superintendente" }
-          : { secao: "sentinela", tipo: "leitor_sentinela", designado_id: v.leitor },
+          : {
+              secao: "sentinela",
+              tipo: "leitor_sentinela",
+              designado_id: v.leitor,
+            },
       ]);
       if (r.ok) setEditando(false);
       else setErro(r.mensagem);
@@ -85,30 +96,68 @@ export function ReuniaoFim({
   if (!editando) {
     const s = deParte(salvas);
     const orador = visita ? nomeSuper : s.externo ? s.oradorExterno : nomeDe(pessoas, s.orador);
+    const abrirEdicao = podeEditar
+      ? () => {
+          setV(deParte(salvas));
+          setEditando(true);
+        }
+      : undefined;
+    const faltam = !s.presidente || (!visita && !s.leitor) || !orador;
     return (
-      <section className="card overflow-hidden">
+      <section className="space-y-4">
         {salvas.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-slate-500">Ainda não há designações para esta semana.</p>
+          <p className="card px-5 py-8 text-center text-sm text-slate-500">
+            Ainda não há designações para esta semana.
+          </p>
         ) : (
-          <ul className="divide-y divide-slate-100 pb-2">
-            <Item rotulo="Presidente" nome={nomeDe(pessoas, s.presidente)} />
-            <Item
-              rotulo="Discurso público · 30 min"
-              nome={orador}
-              detalhe={s.tema ? `“${s.tema}”` : undefined}
-              extra={!visita && s.externo ? "de outra congregação" : undefined}
-            />
-            <Item
-              rotulo={`Estudo de A Sentinela · ${visita ? 30 : 60} min`}
-              nome={visita ? "Sem leitor nesta semana" : nomeDe(pessoas, s.leitor)}
-              prefixo={visita ? undefined : "Leitor:"}
-              neutro={visita}
-            />
-            {visita && <Item rotulo="Discurso do superintendente de circuito · 30 min" nome={nomeSuper} />}
-          </ul>
+          <div className="space-y-6">
+            <LinhaPapel icone={User} rotulo="Presidente" nome={nomeDe(pessoas, s.presidente)} aoEditar={abrirEdicao} />
+            <ul className="space-y-3">
+              <CartaoParte
+                icone={Mic}
+                cor="neutra"
+                titulo="Discurso público"
+                minutos={30}
+                nome={orador}
+                primeira
+                detalhe={
+                  [s.tema ? `“${s.tema}”` : null, !visita && s.externo ? "de outra congregação" : null]
+                    .filter(Boolean)
+                    .join(" · ") || undefined
+                }
+                aoEditar={visita ? undefined : abrirEdicao}
+              />
+              <CartaoParte
+                icone={BookOpen}
+                cor="neutra"
+                titulo="Estudo de A Sentinela"
+                minutos={visita ? 30 : 60}
+                nome={visita ? "Sem leitor nesta semana" : nomeDe(pessoas, s.leitor)}
+                prefixoSegundo=""
+                ultima={!visita}
+                aoEditar={visita ? undefined : abrirEdicao}
+              />
+              {visita && (
+                <CartaoParte
+                  icone={Mic}
+                  cor="neutra"
+                  titulo="Discurso do superintendente de circuito"
+                  minutos={30}
+                  nome={nomeSuper}
+                  ultima
+                />
+              )}
+            </ul>
+            {abrirEdicao && faltam && (
+              <Link href="/designacoes/sorteio" className="btn-primary h-12 w-full lg:hidden">
+                <Sparkles className="size-4" />
+                Sugerir quem falta
+              </Link>
+            )}
+          </div>
         )}
         {podeEditar && (salvas.length === 0 || varias) && (
-          <div className="border-t border-slate-100 px-4 py-3 sm:px-5">
+          <div className="px-1 py-1">
             <button
               type="button"
               onClick={() => {
@@ -220,10 +269,15 @@ export function ReuniaoFim({
           {salvando ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
           {salvando ? "Salvando…" : "Salvar"}
         </button>
-        <button type="button" onClick={() => {
+        <button
+          type="button"
+          onClick={() => {
             setV(deParte(salvas));
             setEditando(false);
-          }} disabled={salvando} className="btn-secondary">
+          }}
+          disabled={salvando}
+          className="btn-secondary"
+        >
           Cancelar
         </button>
         {erro && (
@@ -234,42 +288,5 @@ export function ReuniaoFim({
         )}
       </div>
     </section>
-  );
-}
-
-function Item({
-  rotulo,
-  nome,
-  detalhe,
-  extra,
-  prefixo,
-  neutro,
-}: {
-  rotulo: string;
-  nome: string | null;
-  detalhe?: string;
-  extra?: string;
-  prefixo?: string;
-  neutro?: boolean;
-}) {
-  // Destaque da linha: hover no computador; no celular, ao tocar (toque de novo tira).
-  const [marcada, setMarcada] = useState(false);
-  return (
-    <li
-      onClick={() => setMarcada((m) => !m)}
-      className={`flex cursor-pointer flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-3 transition-colors hover:bg-primaria-50 sm:px-5 ${
-        marcada ? "bg-primaria-100/70" : ""
-      }`}
-    >
-      <span className="text-sm text-slate-700">
-        {rotulo}
-        {detalhe && <span className="block text-slate-500">{detalhe}</span>}
-      </span>
-      <span className={`text-sm ${nome && !neutro ? "font-medium text-slate-900" : "text-slate-400"}`}>
-        {prefixo && nome && !neutro ? <span className="font-normal text-slate-500">{prefixo} </span> : null}
-        {nome ?? "A designar"}
-        {extra && <span className="block text-right text-xs font-normal text-slate-500">{extra}</span>}
-      </span>
-    </li>
   );
 }

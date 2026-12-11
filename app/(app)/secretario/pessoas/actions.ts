@@ -39,10 +39,7 @@ function lerData(valor: string): string | null | undefined {
  * (secretário, coordenador, SS) não passam por aqui: só o administrador as
  * define (o banco recusa alterações vindas do app).
  */
-export async function salvarPessoa(
-  _prev: PessoaState,
-  formData: FormData,
-): Promise<PessoaState> {
+export async function salvarPessoa(_prev: PessoaState, formData: FormData): Promise<PessoaState> {
   const texto = (campo: string) => String(formData.get(campo) ?? "").trim();
   const id = texto("id") || null;
   const grupoTexto = texto("grupo_id");
@@ -105,9 +102,7 @@ export async function salvarPessoa(
         .update({ ...dados, ativo: v.ativo })
         .eq("id", id)
         .eq("congregacao_id", secretario.congregacao_id)
-    : await supabase
-        .from("pessoas")
-        .insert({ ...dados, congregacao_id: secretario.congregacao_id });
+    : await supabase.from("pessoas").insert({ ...dados, congregacao_id: secretario.congregacao_id });
 
   if (error) {
     console.error("Erro ao salvar pessoa:", error);

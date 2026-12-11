@@ -3,6 +3,7 @@ import { CircleCheck, Fingerprint, ShieldCheck, Smartphone } from "lucide-react"
 import { codigosRestantes } from "@/lib/doisfatores";
 import { getPessoa } from "@/lib/pessoa";
 import { Cadastro } from "@/app/2fa/cadastro";
+import { TituloCartao } from "../../_administracao/titulo";
 import { AdicionarFator } from "./adicionar-fator";
 import { GerarCodigos } from "./gerar-codigos";
 
@@ -14,23 +15,25 @@ export async function SecaoSeguranca() {
     supabase.auth.mfa.listFactors(),
     supabase.auth.getClaims(),
     pessoa
-      ? supabase.from("congregacoes").select("exigir_2fa").eq("id", pessoa.congregacao_id).maybeSingle<{ exigir_2fa: boolean }>()
+      ? supabase
+          .from("congregacoes")
+          .select("exigir_2fa")
+          .eq("id", pessoa.congregacao_id)
+          .maybeSingle<{ exigir_2fa: boolean }>()
       : Promise.resolve({ data: null }),
   ]);
   const temApp = (fatores?.totp ?? []).length > 0;
   const passkeys = (fatores?.webauthn ?? []).length;
   const cadastrado = temApp || passkeys > 0;
   const confirmado = (claims?.claims as { aal?: string } | undefined)?.aal === "aal2";
-  const exigido = Boolean(congregacao?.exigir_2fa) && (pessoa?.designacao === "anciao" || (pessoa?.funcoes.length ?? 0) > 0);
+  const exigido =
+    Boolean(congregacao?.exigir_2fa) && (pessoa?.designacao === "anciao" || (pessoa?.funcoes.length ?? 0) > 0);
   const restantes = cadastrado ? await codigosRestantes(userId) : 0;
 
   return (
-    <section className="card space-y-3 p-5 sm:p-6">
-      <h2 className="flex items-center gap-2 font-semibold">
-        <ShieldCheck className="size-4 text-primaria-600" />
-        Verificação em duas etapas
-      </h2>
-      <p className="text-sm text-slate-500">
+    <section className="card space-y-4 rounded-3xl p-6">
+      <TituloCartao icone={ShieldCheck}>Verificação em duas etapas</TituloCartao>
+      <p className="text-base text-slate-500">
         Além da senha, você confirma o acesso com biometria ou senha do aparelho (passkey) ou com um código de 6 números
         de um app autenticador.{" "}
         {exigido
@@ -71,7 +74,7 @@ export async function SecaoSeguranca() {
           )}
         </>
       ) : (
-        <div className="max-w-sm">
+        <div className="rounded-2xl bg-slate-100 p-5">
           <Cadastro destino="/configuracoes" />
         </div>
       )}

@@ -3,11 +3,14 @@ import type { Metadata } from "next";
 import { getBaseDesignacoes } from "@/lib/designacoes/dados";
 import { semanaAtual } from "@/lib/designacoes/semana";
 import { getBaseTP } from "@/lib/tp/dados";
+import type { ProgramacaoTP } from "@/lib/tp/tipos";
 import { getPessoa } from "@/lib/pessoa";
 import { CadastroIndisponivel } from "../../_visao/cadastro-indisponivel";
-import { HorariosFixos, type FixoTP } from "../_componentes/painel-turnos";
+import { HorariosFixos } from "../_componentes/horarios-fixos";
 
-export const metadata: Metadata = { title: "Horários fixos de testemunho público" };
+export const metadata: Metadata = {
+  title: "Horários fixos de testemunho público",
+};
 
 export default function Pagina() {
   return (
@@ -23,23 +26,23 @@ async function Conteudo() {
     const { userId, erroPessoa } = await getPessoa();
     return <CadastroIndisponivel userId={userId} erro={erroPessoa?.message} />;
   }
-  const { data, error } = await tp.supabase.rpc("tp_fixos");
+  const { data, error } = await tp.supabase.rpc("tp_programacao");
   if (error) console.error("Erro ao carregar os horários fixos:", error.message);
-  const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const hoje = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  // Fixos fora de saída de campo (os de dentro de uma saída se editam na própria saída).
+  const fixos = ((data ?? []) as ProgramacaoTP[]).filter((t) => t.fixo && t.saida_id === null);
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Horários fixos</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Dupla, ponto e ferramenta que se repetem toda semana (por exemplo, toda segunda das 18h às 19h).
-        </p>
-      </div>
       <HorariosFixos
-        fixos={(data ?? []) as FixoTP[]}
+        fixos={fixos}
         pontos={tp.pontos}
         equipamentos={tp.equipamentos}
         pessoas={base.pessoas}
-        saidas={[]}
         semana={semanaAtual()}
         hoje={hoje}
         podeDesignar={tp.perm.designar}

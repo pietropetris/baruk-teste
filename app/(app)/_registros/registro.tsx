@@ -1,15 +1,7 @@
 import { Fragment } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  ChevronLeft,
-  ChevronRight,
-  CircleCheck,
-  Clock,
-  Gauge,
-  Hourglass,
-  Target,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleCheck, Clock, Gauge, Hourglass, Target } from "lucide-react";
 import { getPessoa } from "@/lib/pessoa";
 import { ehSecretario, getAcessos, veTodosRegistros } from "@/lib/permissoes";
 import { nomeDoGrupo } from "@/lib/grupos";
@@ -195,9 +187,7 @@ export async function Registro({
         {totalHoras > 0 ? (
           <span className="whitespace-nowrap">
             {totalHoras} <span className="font-normal text-slate-500">hrs</span>
-            {totalLdc > 0 && (
-              <span className="text-xs font-medium text-primaria-600"> ({totalLdc} LDC)</span>
-            )}
+            {totalLdc > 0 && <span className="text-xs font-medium text-primaria-600"> ({totalLdc} LDC)</span>}
           </span>
         ) : (
           <span className="text-slate-300">—</span>
@@ -226,8 +216,7 @@ export async function Registro({
     };
   });
 
-  const urlAno = (a: number) =>
-    a === anoAtual ? `${base}/${pessoa.id}` : `${base}/${pessoa.id}?ano=${a}`;
+  const urlAno = (a: number) => (a === anoAtual ? `${base}/${pessoa.id}` : `${base}/${pessoa.id}?ano=${a}`);
   const botao =
     "flex size-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-900";
 
@@ -245,10 +234,8 @@ export async function Registro({
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-slate-500">
-            {proprio ? "Meu registro de publicador" : "Registro de publicador"}
-          </p>
-          <h1 className="mt-1 flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+          <p className="text-sm text-slate-500">{proprio ? "Meu registro de publicador" : "Registro de publicador"}</p>
+          <h1 className="mt-1 flex flex-wrap items-center gap-2 text-3xl font-bold tracking-tight">
             {pessoa.nome}
             {integral && (
               <span
@@ -259,9 +246,7 @@ export async function Registro({
               </span>
             )}
             {!pessoa.ativo && (
-              <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
-                Desativado
-              </span>
+              <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">Desativado</span>
             )}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
@@ -353,7 +338,7 @@ export async function Registro({
                   {cabecalho}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-200">
                 {linhas.map((l) => (
                   <Fragment key={l.mes}>
                     <tr className={l.futuro ? "text-slate-400" : undefined}>{l.celulas}</tr>
@@ -436,10 +421,7 @@ function ObservacoesMes({
     <>
       {secretario && (
         <tr className="bg-slate-50">
-          <td
-            colSpan={colunas}
-            className="px-4 py-2.5 align-middle text-sm whitespace-pre-line text-slate-600 sm:px-5"
-          >
+          <td colSpan={colunas} className="px-4 py-2.5 align-middle text-sm whitespace-pre-line text-slate-600 sm:px-5">
             <span className="font-medium text-slate-700">Observação do secretário: </span>
             {secretario}
           </td>
@@ -447,10 +429,7 @@ function ObservacoesMes({
       )}
       {publicador && (
         <tr className="bg-slate-50">
-          <td
-            colSpan={colunas}
-            className="px-4 py-2.5 align-middle text-sm whitespace-pre-line text-slate-600 sm:px-5"
-          >
+          <td colSpan={colunas} className="px-4 py-2.5 align-middle text-sm whitespace-pre-line text-slate-600 sm:px-5">
             <span className="font-medium text-slate-700">Observação do publicador: </span>
             {publicador}
           </td>
@@ -461,13 +440,7 @@ function ObservacoesMes({
 }
 
 /** Cabeçalho do S-21: dados pessoais e privilégios (somente leitura). */
-function DadosRegistro({
-  pessoa,
-  integral,
-}: {
-  pessoa: PessoaRegistro;
-  integral: ServicoIntegral | null;
-}) {
+function DadosRegistro({ pessoa, integral }: { pessoa: PessoaRegistro; integral: ServicoIntegral | null }) {
   const data = (iso: string | null) =>
     iso ? iso.split("-").reverse().join("/") : <span className="text-slate-300">—</span>;
   const itens: { rotulo: string; valor: React.ReactNode }[] = [
@@ -479,7 +452,10 @@ function DadosRegistro({
     },
     { rotulo: "Esperança", valor: ROTULO_ESPERANCA[pessoa.esperanca] },
     { rotulo: "Designação", valor: ROTULO_DESIGNACAO[pessoa.designacao] },
-    { rotulo: "Tempo integral", valor: integral ? ROTULO_SERVICO[integral] : "—" },
+    {
+      rotulo: "Tempo integral",
+      valor: integral ? ROTULO_SERVICO[integral] : "—",
+    },
   ];
 
   return (
@@ -518,9 +494,7 @@ function Cartao({
         {rotulo}
       </p>
       <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{valor}</p>
-      {detalhe && (
-        <p className={`mt-1 text-xs ${destaque ? "text-primaria-100" : "text-slate-500"}`}>{detalhe}</p>
-      )}
+      {detalhe && <p className={`mt-1 text-xs ${destaque ? "text-primaria-100" : "text-slate-500"}`}>{detalhe}</p>}
     </div>
   );
 }

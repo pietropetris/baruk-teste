@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Nova pessoa" };
 
 export default function NovaPessoaPage() {
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
+    <div className="mx-auto max-w-5xl space-y-5">
       <Link
         href="/secretario/pessoas"
         className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-900"
@@ -19,12 +19,10 @@ export default function NovaPessoaPage() {
         <ChevronLeft className="size-4" />
         Pessoas da Congregação
       </Link>
-      <h1 className="text-2xl font-semibold tracking-tight">Nova pessoa</h1>
-      <section className="card p-5 sm:p-6">
-        <Suspense fallback={<div className="skeleton h-80" />}>
-          <Formulario />
-        </Suspense>
-      </section>
+      <h1 className="text-3xl font-bold tracking-tight">Nova pessoa</h1>
+      <Suspense fallback={<div className="skeleton h-80 rounded-2xl" />}>
+        <Formulario />
+      </Suspense>
     </div>
   );
 }

@@ -9,9 +9,9 @@ import { sair } from "@/app/auth/actions";
 import { ativo, itensDoMenu, type MenuLateral } from "./menu-itens";
 
 const ITEM = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition";
-const NORMAL = "text-slate-600 hover:bg-slate-100 hover:text-slate-900";
-const NORMAL_BASE = "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900";
-const ATUAL = "bg-primaria-100 text-primaria-700 [&_svg]:text-primaria-500";
+const NORMAL = "text-primaria-800/75 hover:bg-primaria-50 hover:text-primaria-900";
+const NORMAL_BASE = "text-primaria-800/75 hover:bg-primaria-50 hover:text-primaria-900";
+const ATUAL = "bg-primaria-100 font-semibold text-primaria-900 [&_svg]:text-primaria-700";
 
 /**
  * Barra lateral do desktop (a partir de "lg"): Baruk e a congregação no topo,
@@ -68,14 +68,14 @@ export function BarraLateral({ menu }: { menu: MenuLateral }) {
                 aria-expanded={aberto}
                 aria-controls={id}
                 onClick={() => setEscolha((e) => ({ ...e, [item.rotulo]: !aberto }))}
-                className={`${ITEM} ${grupoAtual ? "text-primaria-700 [&_svg]:text-primaria-500" : NORMAL}`}
+                className={`${ITEM} ${grupoAtual ? "font-semibold text-primaria-900 [&_svg]:text-primaria-700" : NORMAL}`}
               >
                 <Icone className="size-4 shrink-0" />
                 <span className="flex-1 text-left">{item.rotulo}</span>
                 <ChevronDown className={`size-4 shrink-0 transition ${aberto ? "rotate-180" : ""}`} />
               </button>
               {aberto && (
-                <ul id={id} className="mt-1 mb-2 ml-5 space-y-0.5 border-l border-slate-200 pl-2">
+                <ul id={id} className="mt-1 mb-2 ml-5 space-y-0.5 border-l border-primaria-100 pl-2">
                   {item.subitens.map((s) => {
                     const atual = ativo(pathname, s.href, s.exato);
                     const IconeSub = s.icone;
@@ -100,9 +100,9 @@ export function BarraLateral({ menu }: { menu: MenuLateral }) {
       </nav>
 
       {/* Base um pouco mais escura, para separar a conta do menu. */}
-      <div className="space-y-1 border-t border-slate-200 bg-slate-100/70 px-3 py-4">
-        <p className="flex items-center gap-2.5 px-3 pb-2 text-sm font-medium text-slate-900">
-          <UserRound className="size-4 shrink-0 text-slate-400" />
+      <div className="space-y-1 border-t border-slate-200 px-3 py-4">
+        <p className="flex items-center gap-2.5 px-3 pb-2 text-sm font-medium text-primaria-900">
+          <UserRound className="size-4 shrink-0 text-primaria-700/60" />
           <span className={`truncate ${menu.temCadastro || menu.adminInstalacao ? "" : "text-amber-600"}`}>
             {menu.usuario}
           </span>

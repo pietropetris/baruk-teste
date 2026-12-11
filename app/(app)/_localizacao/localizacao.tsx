@@ -77,7 +77,7 @@ export function LocalizacaoCongregacao({
     <div className={compacto ? "space-y-3" : "card space-y-4 p-5 sm:p-6"}>
       {!compacto && (
         <div>
-          <h3 className="font-semibold">Localização da congregação</h3>
+          <h3 className="text-xl font-bold">Localização da congregação</h3>
           <p className="mt-1 text-sm text-slate-500">
             Município (ou bairro) onde fica a congregação. O mapa de Territórios abre nele.
           </p>
@@ -154,7 +154,9 @@ function FormularioBusca({
       try {
         const params = new URLSearchParams({ q: termo, limit: "8" });
         for (const camada of ["city", "district", "locality", "county"]) params.append("layer", camada);
-        const r = await fetch(`${urlBusca}/api/?${params}`, { signal: controle.signal });
+        const r = await fetch(`${urlBusca}/api/?${params}`, {
+          signal: controle.signal,
+        });
         if (!r.ok) throw new Error(String(r.status));
         const dados = (await r.json()) as { features: FeaturePhoton[] };
         const vistos = new Set<string>();

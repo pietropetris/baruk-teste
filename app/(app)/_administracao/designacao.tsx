@@ -43,17 +43,17 @@ export function Designacao({
       {Object.entries(ocultos).map(([nome, v]) => (
         <input key={nome} type="hidden" name={nome} value={v} />
       ))}
-      <label htmlFor={id} className="label">
+      <label htmlFor={id} className="label text-xs font-semibold">
         {rotulo}
       </label>
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex flex-col gap-3 sm:flex-row">
         <select
           key={`${state.status}-${valor}`}
           id={id}
           name="pessoa_id"
           defaultValue={valor}
           required={!nenhum}
-          className="input"
+          className="input h-12 rounded-xl px-4 text-base"
         >
           {nenhum ? <option value="">{nenhum}</option> : !atualId && <option value="">Escolha…</option>}
           {opcoes.map((o) => (
@@ -62,7 +62,11 @@ export function Designacao({
             </option>
           ))}
         </select>
-        <button type="submit" disabled={pending} className="btn-secondary shrink-0">
+        <button
+          type="submit"
+          disabled={pending}
+          className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-primaria-700 bg-white px-5 text-base font-bold text-primaria-900 transition hover:bg-primaria-50 disabled:opacity-60"
+        >
           {pending ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
           Salvar
         </button>

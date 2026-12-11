@@ -47,7 +47,10 @@ export async function carregarPreferencias() {
     },
     eventos: {
       ativo: data?.eventos_ativo ?? true,
-      lembretes: (data?.eventos_lembretes ?? [1]).map((dias, i) => ({ dias, hora: data?.eventos_horas?.[i] ?? 18 })),
+      lembretes: (data?.eventos_lembretes ?? [1]).map((dias, i) => ({
+        dias,
+        hora: data?.eventos_horas?.[i] ?? 18,
+      })),
     },
     designacoes: {
       ativo: data?.designacoes_ativo ?? true,

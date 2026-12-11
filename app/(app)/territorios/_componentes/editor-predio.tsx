@@ -12,7 +12,12 @@ import type { Imovel } from "../actions";
 type Apto = { id: string | null; rotulo: string };
 type Bloco = { nome: string; terreo: boolean; andares: Apto[][] };
 
-export type ItemUnidade = { id: string | null; numero: string; bloco: string | null; andar: number | null };
+export type ItemUnidade = {
+  id: string | null;
+  numero: string;
+  bloco: string | null;
+  andar: number | null;
+};
 
 const MAX_UNIDADES = 500;
 
@@ -20,12 +25,18 @@ const MAX_UNIDADES = 500;
 const numeroDoAndar = (b: Bloco, indice: number) => (b.terreo ? indice : indice + 1);
 
 /** Rótulo sugerido: térreo "T1", "T2"…; andar 3, apto 2 → "302". */
-const rotuloAuto = (andar: number, indice: number) => (andar === 0 ? `T${indice + 1}` : `${andar}${String(indice + 1).padStart(2, "0")}`);
+const rotuloAuto = (andar: number, indice: number) =>
+  andar === 0 ? `T${indice + 1}` : `${andar}${String(indice + 1).padStart(2, "0")}`;
 
 const prefixo = (nome: string) => (nome.trim() ? `${nome.trim()}-` : "");
 
 /** Remonta blocos e andares a partir das unidades já salvas. */
-type UnidadeBase = { id: string | null; numero: string | null; bloco: string | null; andar: number | null };
+type UnidadeBase = {
+  id: string | null;
+  numero: string | null;
+  bloco: string | null;
+  andar: number | null;
+};
 
 function blocosDeUnidades(unidades: UnidadeBase[]): Bloco[] {
   const grupos = new Map<string, UnidadeBase[]>();
@@ -38,10 +49,17 @@ function blocosDeUnidades(unidades: UnidadeBase[]): Bloco[] {
       .sort((a, b) => a[0] - b[0])
       .map(([, us]) =>
         us
-          .sort((a, b) => (a.numero ?? "").localeCompare(b.numero ?? "", "pt-BR", { numeric: true }))
+          .sort((a, b) =>
+            (a.numero ?? "").localeCompare(b.numero ?? "", "pt-BR", {
+              numeric: true,
+            }),
+          )
           .map((u) => ({
             id: u.id,
-            rotulo: nome && (u.numero ?? "").startsWith(prefixo(nome)) ? (u.numero ?? "").slice(prefixo(nome).length) : (u.numero ?? ""),
+            rotulo:
+              nome && (u.numero ?? "").startsWith(prefixo(nome))
+                ? (u.numero ?? "").slice(prefixo(nome).length)
+                : (u.numero ?? ""),
           })),
       );
     return { nome, terreo, andares };
@@ -74,7 +92,12 @@ function itensDeTexto(texto: string, atuais: ItemUnidade[]): ItemUnidade[] {
     .filter(Boolean)
     .map((numero) => {
       const antigo = porNumero.get(numero.toLowerCase());
-      return { id: antigo?.id ?? null, numero, bloco: antigo?.bloco ?? null, andar: antigo?.andar ?? null };
+      return {
+        id: antigo?.id ?? null,
+        numero,
+        bloco: antigo?.bloco ?? null,
+        andar: antigo?.andar ?? null,
+      };
     });
 }
 
@@ -128,14 +151,28 @@ export function EditorPredio({
       const indice = b.andares.length;
       const qtd = b.andares.length > 0 ? b.andares[b.andares.length - 1].length : 4;
       const num = numeroDoAndar(b, indice);
-      return { ...b, andares: [...b.andares, Array.from({ length: qtd }, (_, j) => ({ id: null, rotulo: rotuloAuto(num, j) }))] };
+      return {
+        ...b,
+        andares: [
+          ...b.andares,
+          Array.from({ length: qtd }, (_, j) => ({
+            id: null,
+            rotulo: rotuloAuto(num, j),
+          })),
+        ],
+      };
     });
   }
 
   function adicionarApto(i: number, a: number) {
     mudarBloco(i, (b) => {
       const num = numeroDoAndar(b, a);
-      return { ...b, andares: b.andares.map((aptos, k) => (k === a ? [...aptos, { id: null, rotulo: rotuloAuto(num, aptos.length) }] : aptos)) };
+      return {
+        ...b,
+        andares: b.andares.map((aptos, k) =>
+          k === a ? [...aptos, { id: null, rotulo: rotuloAuto(num, aptos.length) }] : aptos,
+        ),
+      };
     });
   }
 
@@ -146,7 +183,11 @@ export function EditorPredio({
       return {
         ...novo,
         andares: b.andares.map((aptos, k) =>
-          aptos.map((x, j) => (x.rotulo === rotuloAuto(numeroDoAndar(b, k), j) ? { ...x, rotulo: rotuloAuto(numeroDoAndar(novo, k), j) } : x)),
+          aptos.map((x, j) =>
+            x.rotulo === rotuloAuto(numeroDoAndar(b, k), j)
+              ? { ...x, rotulo: rotuloAuto(numeroDoAndar(novo, k), j) }
+              : x,
+          ),
         ),
       };
     });
@@ -214,7 +255,12 @@ export function EditorPredio({
                       <span className="font-medium text-slate-700">{num === 0 ? "Térreo" : `${num}º andar`}</span>
                       {a === 0 && (
                         <label className="mt-0.5 flex items-center gap-1">
-                          <input type="checkbox" checked={b.terreo} onChange={(e) => alternarTerreo(i, e.target.checked)} className="size-3" />
+                          <input
+                            type="checkbox"
+                            checked={b.terreo}
+                            onChange={(e) => alternarTerreo(i, e.target.checked)}
+                            className="size-3"
+                          />
                           Térreo
                         </label>
                       )}
@@ -227,7 +273,9 @@ export function EditorPredio({
                             onChange={(e) =>
                               mudarBloco(i, (bl) => ({
                                 ...bl,
-                                andares: bl.andares.map((l, k) => (k === a ? l.map((y, m) => (m === j ? { ...y, rotulo: e.target.value } : y)) : l)),
+                                andares: bl.andares.map((l, k) =>
+                                  k === a ? l.map((y, m) => (m === j ? { ...y, rotulo: e.target.value } : y)) : l,
+                                ),
                               }))
                             }
                             maxLength={20}
@@ -259,7 +307,12 @@ export function EditorPredio({
                     </div>
                     <button
                       type="button"
-                      onClick={() => mudarBloco(i, (bl) => ({ ...bl, andares: bl.andares.filter((_, k) => k !== a) }))}
+                      onClick={() =>
+                        mudarBloco(i, (bl) => ({
+                          ...bl,
+                          andares: bl.andares.filter((_, k) => k !== a),
+                        }))
+                      }
                       className="shrink-0 rounded-md p-1 text-slate-300 hover:text-red-600"
                       aria-label="Remover andar"
                     >

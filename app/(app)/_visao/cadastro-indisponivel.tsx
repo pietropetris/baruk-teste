@@ -13,14 +13,9 @@ export function CadastroIndisponivel({ userId, erro }: { userId: string; erro?: 
           ? "A consulta ao seu cadastro retornou um erro:"
           : "Este login não está ligado a nenhum cadastro ativo da congregação. Fale com o secretário e informe o código abaixo."}
       </p>
-      {erro && (
-        <pre className="overflow-x-auto rounded-lg bg-slate-100 p-3 text-xs text-slate-700">
-          {erro}
-        </pre>
-      )}
+      {erro && <pre className="overflow-x-auto rounded-lg bg-slate-100 p-3 text-xs text-slate-700">{erro}</pre>}
       <p className="text-slate-500">
-        Código do seu login:{" "}
-        <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">{userId}</code>
+        Código do seu login: <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">{userId}</code>
       </p>
     </div>
   );

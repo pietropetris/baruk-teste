@@ -49,7 +49,7 @@ export function MenuAcoes({ rotulo, itens }: { rotulo: string; itens: ItemMenu[]
       {aberto && (
         <div
           role="menu"
-          className="absolute top-full right-0 z-20 mt-1 w-max max-w-72 min-w-48 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
+          className="absolute top-full right-0 z-20 mt-1 w-max max-w-72 min-w-48 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
         >
           {itens.map(({ rotulo: r, icone: Icone, onSelect, perigo, desativado, dica }) => (
             <button
@@ -71,9 +71,7 @@ export function MenuAcoes({ rotulo, itens }: { rotulo: string; itens: ItemMenu[]
               <Icone className="size-4" />
               <span>
                 {r}
-                {desativado && dica && (
-                  <span className="block text-xs text-slate-400">{dica}</span>
-                )}
+                {desativado && dica && <span className="block text-xs text-slate-400">{dica}</span>}
               </span>
             </button>
           ))}

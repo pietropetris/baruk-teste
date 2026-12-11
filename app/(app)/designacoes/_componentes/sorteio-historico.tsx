@@ -20,7 +20,11 @@ const AREA: Record<string, string> = {
   campo: "campo",
 };
 
-const QUANDO = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
+const QUANDO = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "America/Sao_Paulo",
+});
 
 /** Últimas decisões sobre prévias de sorteio (migração 047), para auditar e melhorar o processo. */
 export async function HistoricoSorteio() {
@@ -43,7 +47,7 @@ export async function HistoricoSorteio() {
       {data.length === 0 ? (
         <p className="text-sm text-slate-500">Nenhuma ainda. Cada decisão sobre uma prévia fica registrada aqui.</p>
       ) : (
-        <ul className="divide-y divide-slate-100 text-sm">
+        <ul className="divide-y divide-slate-200 text-sm">
           {data.map((l) => {
             const primeira = l.semanas[0];
             const ultima = l.semanas[l.semanas.length - 1];
@@ -67,9 +71,10 @@ export async function HistoricoSorteio() {
                     </span>
                   </p>
                   <p className="text-xs text-slate-500">
-                    {QUANDO.format(new Date(l.decidido_em))} · {l.semanas.length} {l.semanas.length === 1 ? "semana" : "semanas"} (
-                    {rotuloSemana(primeira)}
-                    {l.semanas.length > 1 ? ` … ${rotuloSemana(ultima)}` : ""}) · {l.areas.map((a) => AREA[a] ?? a).join(", ")}
+                    {QUANDO.format(new Date(l.decidido_em))} · {l.semanas.length}{" "}
+                    {l.semanas.length === 1 ? "semana" : "semanas"} ({rotuloSemana(primeira)}
+                    {l.semanas.length > 1 ? ` … ${rotuloSemana(ultima)}` : ""}) ·{" "}
+                    {l.areas.map((a) => AREA[a] ?? a).join(", ")}
                   </p>
                 </div>
               </li>

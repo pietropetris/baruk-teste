@@ -74,10 +74,18 @@ async function Edicao({ id }: { id: string }) {
       .neq("id", id)
       .order("nome")
       .overrideTypes<
-        { id: string; nome: string; contatos: { telefone: string | null } | null }[],
+        {
+          id: string;
+          nome: string;
+          contatos: { telefone: string | null } | null;
+        }[],
         { merge: false }
       >(),
-    supabase.from("situacoes_partes").select("situacao").eq("pessoa_id", id).maybeSingle<{ situacao: SituacaoPartes }>(),
+    supabase
+      .from("situacoes_partes")
+      .select("situacao")
+      .eq("pessoa_id", id)
+      .maybeSingle<{ situacao: SituacaoPartes }>(),
     supabase
       .from("familias_membros")
       .select("familias(nome)")
@@ -86,7 +94,9 @@ async function Edicao({ id }: { id: string }) {
     supabase.rpc("situacao_dirigente_campo", { alvo: id }),
   ]);
   if (dirigenteRes.error) console.error("Erro ao carregar o dirigente de campo:", dirigenteRes.error);
-  const dirigente = (dirigenteRes.data as { efetivo: boolean; editavel: boolean; motivo: string | null }[] | null)?.[0] ?? {
+  const dirigente = (
+    dirigenteRes.data as { efetivo: boolean; editavel: boolean; motivo: string | null }[] | null
+  )?.[0] ?? {
     efetivo: false,
     editavel: false,
     motivo: "Não foi possível carregar.",
@@ -120,7 +130,7 @@ async function Edicao({ id }: { id: string }) {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">{pessoa.nome}</h1>
+      <h1 className="text-3xl font-bold tracking-tight">{pessoa.nome}</h1>
 
       <section className="card p-5 sm:p-6">
         <PessoaForm
@@ -150,13 +160,8 @@ async function Edicao({ id }: { id: string }) {
         />
       </section>
 
-      <section className="card divide-y divide-slate-100 text-sm">
-        <AcessoApp
-          pessoaId={pessoa.id}
-          nome={pessoa.nome}
-          estado={estado}
-          bloqueioRemocao={bloqueioRemocao}
-        />
+      <section className="card divide-y divide-slate-200 text-sm">
+        <AcessoApp pessoaId={pessoa.id} nome={pessoa.nome} estado={estado} bloqueioRemocao={bloqueioRemocao} />
         <Link
           href={`/secretario/registros/${pessoa.id}?ano=${anoDeServico(ultimoMesFechado())}&mes=${ultimoMesFechado()}`}
           className="flex items-center gap-3 p-5 transition hover:bg-slate-50 sm:px-6"
@@ -171,4 +176,3 @@ async function Edicao({ id }: { id: string }) {
     </>
   );
 }
-

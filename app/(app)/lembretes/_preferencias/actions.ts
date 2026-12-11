@@ -17,9 +17,14 @@ const hora = (v: unknown, min: number, max: number): v is number =>
 async function gravar(campos: Record<string, boolean | number | string | number[] | null>): Promise<Resultado> {
   const { supabase, pessoa } = await getPessoa();
   if (!pessoa) return falha("Seu cadastro não está ativo.");
-  const { error } = await supabase
-    .from("notificacoes_preferencias")
-    .upsert({ pessoa_id: pessoa.id, ...campos, atualizado_em: new Date().toISOString() }, { onConflict: "pessoa_id" });
+  const { error } = await supabase.from("notificacoes_preferencias").upsert(
+    {
+      pessoa_id: pessoa.id,
+      ...campos,
+      atualizado_em: new Date().toISOString(),
+    },
+    { onConflict: "pessoa_id" },
+  );
   if (error) {
     console.error("Erro ao salvar preferências de lembretes:", error);
     return falha("Não foi possível salvar a escolha.");
@@ -48,8 +53,13 @@ export async function salvarAvisoEventos(ativo: unknown, lembretes: unknown): Pr
 }
 
 export async function salvarAvisoDesignacoes(ativo: unknown, dia: unknown, horario: unknown): Promise<Resultado> {
-  if (typeof ativo !== "boolean" || (dia !== 0 && dia !== 1) || !hora(horario, 7, 22)) return falha("Escolha inválida.");
-  return gravar({ designacoes_ativo: ativo, designacoes_dia: dia, hora_designacoes: horario });
+  if (typeof ativo !== "boolean" || (dia !== 0 && dia !== 1) || !hora(horario, 7, 22))
+    return falha("Escolha inválida.");
+  return gravar({
+    designacoes_ativo: ativo,
+    designacoes_dia: dia,
+    hora_designacoes: horario,
+  });
 }
 
 export async function salvarAvisoVespera(ativo: unknown, horario: unknown): Promise<Resultado> {
@@ -64,11 +74,17 @@ export async function salvarAvisoEditor(ativo: unknown, horario: unknown): Promi
 
 export async function salvarSilencio(ativo: unknown, inicio: unknown, fim: unknown): Promise<Resultado> {
   if (typeof ativo !== "boolean" || !hora(inicio, 0, 23) || !hora(fim, 0, 23)) return falha("Escolha inválida.");
-  return gravar({ silencio_ativo: ativo, silencio_inicio: inicio, silencio_fim: fim });
+  return gravar({
+    silencio_ativo: ativo,
+    silencio_inicio: inicio,
+    silencio_fim: fim,
+  });
 }
 
 /** Pausa todos os avisos por alguns dias (hoje inclusive) ou, com null, retoma. */
 export async function pausarAvisos(dias: unknown): Promise<Resultado> {
   if (dias !== null && !hora(dias, 1, 90)) return falha("Escolha inválida.");
-  return gravar({ pausa_ate: dias === null ? null : somarDias(dataAtual(), dias - 1) });
+  return gravar({
+    pausa_ate: dias === null ? null : somarDias(dataAtual(), dias - 1),
+  });
 }

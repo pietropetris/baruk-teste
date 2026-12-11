@@ -2,13 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { CircleAlert, LoaderCircle, Pencil, Save, X } from "lucide-react";
-import {
-  ehPioneiro,
-  ROTULO_SERVICO,
-  TIPOS_SERVICO,
-  type ServicoIntegral,
-  type TipoServico,
-} from "@/lib/types";
+import { ehPioneiro, ROTULO_SERVICO, TIPOS_SERVICO, type ServicoIntegral, type TipoServico } from "@/lib/types";
 import { CampoAbono } from "../_visao/campo-abono";
 import { salvarObservacaoSecretario, salvarRelatorio, type EdicaoState } from "./actions";
 
@@ -68,9 +62,7 @@ export function MesEditavel({
             aria-label={`${aberto ? "Fechar edição de" : "Editar"} ${rotuloMes}`}
             title={aberto ? "Fechar" : "Editar mês"}
             className={`inline-flex size-8 items-center justify-center rounded-lg transition ${
-              aberto
-                ? "bg-primaria-100 text-primaria-700"
-                : "text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              aberto ? "bg-primaria-100 text-primaria-700" : "text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             }`}
           >
             {aberto ? <X className="size-4" /> : <Pencil className="size-4" />}
@@ -118,23 +110,16 @@ function EditorRelatorio({
 }) {
   // Relatórios não são excluídos: o registro permanece (no máximo, o mês fica
   // como publicador que não participou).
-  const [salvo, salvar, salvando] = useActionState(
-    async (prev: EdicaoState, formData: FormData) => {
-      const r = await salvarRelatorio(prev, formData);
-      if (r.status === "sucesso") onConcluir();
-      return r;
-    },
-    inicial,
-  );
-  const [tipo, setTipo] = useState<TipoServico>(
-    relatorio?.tipo_servico ?? servicoIntegral ?? "publicador",
-  );
+  const [salvo, salvar, salvando] = useActionState(async (prev: EdicaoState, formData: FormData) => {
+    const r = await salvarRelatorio(prev, formData);
+    if (r.status === "sucesso") onConcluir();
+    return r;
+  }, inicial);
+  const [tipo, setTipo] = useState<TipoServico>(relatorio?.tipo_servico ?? servicoIntegral ?? "publicador");
 
   return (
-    <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
-      <h3 className="text-sm font-semibold text-slate-900">
-        {relatorio ? "Editar relatório" : "Lançar relatório"}
-      </h3>
+    <section className="space-y-4 rounded-2xl bg-white p-4 shadow-sm">
+      <h3 className="text-sm font-semibold text-slate-900">{relatorio ? "Editar relatório" : "Lançar relatório"}</h3>
       <form action={salvar} className="space-y-4">
         <input type="hidden" name="pessoa_id" value={pessoaId} />
         <input type="hidden" name="mes" value={mes} />
@@ -172,18 +157,10 @@ function EditorRelatorio({
               <span className="font-medium text-slate-900">Participou</span>
             </label>
           )}
-          <Numero
-            id={`estudos-${mes}`}
-            nome="estudos"
-            rotulo="Estudos bíblicos"
-            max={999}
-            valor={relatorio?.estudos}
-          />
+          <Numero id={`estudos-${mes}`} nome="estudos" rotulo="Estudos bíblicos" max={999} valor={relatorio?.estudos} />
         </div>
 
-        {tipo === "pioneiro_regular" && (
-          <CampoAbono id={`abono-${mes}`} valorInicial={relatorio?.horas_abono} />
-        )}
+        {tipo === "pioneiro_regular" && <CampoAbono id={`abono-${mes}`} valorInicial={relatorio?.horas_abono} />}
 
         <Aviso estado={salvo} />
 
@@ -209,22 +186,18 @@ function EditorObservacao({
   texto?: string | null;
   onConcluir: () => void;
 }) {
-  const [estado, salvar, salvando] = useActionState(
-    async (prev: EdicaoState, formData: FormData) => {
-      const r = await salvarObservacaoSecretario(prev, formData);
-      if (r.status === "sucesso") onConcluir();
-      return r;
-    },
-    inicial,
-  );
+  const [estado, salvar, salvando] = useActionState(async (prev: EdicaoState, formData: FormData) => {
+    const r = await salvarObservacaoSecretario(prev, formData);
+    if (r.status === "sucesso") onConcluir();
+    return r;
+  }, inicial);
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4">
+    <section className="flex flex-col gap-4 rounded-2xl bg-white p-4 shadow-sm">
       <div>
         <h3 className="text-sm font-semibold text-slate-900">Observação do secretário</h3>
         <p className="text-xs text-slate-500">
-          Visível para a comissão de serviço e o superintendente do grupo, não para o
-          publicador.
+          Visível para a comissão de serviço e o superintendente do grupo, não para o publicador.
         </p>
       </div>
       <form action={salvar} className="flex flex-1 flex-col gap-4">

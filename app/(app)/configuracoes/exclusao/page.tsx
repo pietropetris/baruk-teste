@@ -6,7 +6,9 @@ import { getPessoa } from "@/lib/pessoa";
 import { formatarData } from "@/lib/mes";
 import { FormularioExclusao } from "./formulario";
 
-export const metadata: Metadata = { title: "Solicitar exclusão dos meus dados" };
+export const metadata: Metadata = {
+  title: "Solicitar exclusão dos meus dados",
+};
 
 export default function ExclusaoPage() {
   return (
@@ -19,7 +21,7 @@ export default function ExclusaoPage() {
         Configurações
       </Link>
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Solicitar exclusão dos meus dados</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Solicitar exclusão dos meus dados</h1>
         <p className="mt-1 text-sm text-slate-500">
           O pedido vai para o administrador da instalação, que combina com a congregação o que será feito. Veja{" "}
           <Link href="/privacidade" className="font-medium text-primaria-600 hover:underline">
@@ -61,7 +63,7 @@ async function Pedidos() {
   return (
     <>
       {pedidos.length > 0 && (
-        <section className="card divide-y divide-slate-100">
+        <section className="card divide-y divide-slate-200">
           {pedidos.map((p) => (
             <div key={p.id} className="space-y-1.5 p-5 text-sm sm:px-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -87,7 +89,7 @@ async function Pedidos() {
 
       {!pendente && (
         <section className="card p-5 sm:p-6">
-          <h2 className="mb-4 font-semibold">{pedidos.length > 0 ? "Novo pedido" : "Pedido"}</h2>
+          <h2 className="mb-4 text-xl font-bold">{pedidos.length > 0 ? "Novo pedido" : "Pedido"}</h2>
           <FormularioExclusao />
         </section>
       )}

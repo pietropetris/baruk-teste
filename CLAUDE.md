@@ -33,8 +33,8 @@ aberto: [docs/roadmap.md](docs/roadmap.md).
   então não use `begin`/`commit` nas novas. `000_base.sql` é o estado completo
   até a 016 (cria um banco novo); as antigas 002–016 ficam em
   `supabase/migracoes-antigas/`, só como histórico. Após cada migração,
-  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **055**
-  (a próxima é a **056**).
+  atualize `supabase/schema.sql` (estado completo, para leitura). Última: **057**
+  (a próxima é a **058**).
 - Páginas com dados do usuário: componente async dentro de `<Suspense>`
   (exigência do `cacheComponents`); `params`/`searchParams` são Promises.
   Hooks como `usePathname` também precisam de `<Suspense>`.
@@ -109,11 +109,12 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
     Notificações (só *onde receber*: aparelho e e-mail) e Privacidade (links para
     os textos e `exclusao/`, o pedido de exclusão).
   - `lembretes/` — área Lembretes, para todos (escondida sem canal de
-    notificação): abas Relatório, Funções (`_funcoes/`, só para quem tem
+    notificação): item único do menu, com abas em pílulas no topo
+    (`abas.tsx`): Relatório, Contas (rota `funcoes/`, `_funcoes/`, só para quem tem
     lembretes de função), Manutenção (só o Contato de Manutenção, migração 039),
-    Eventos (o secretário cadastra), Designações,
-    Silêncio e Histórico (migração 036). Cartão "Onde
-    você recebe" ao lado no desktop. Menu mobile: ícones no cabeçalho + ⋮
+    Designações, Eventos (o secretário cadastra), Silêncio e Enviados (rota
+    `historico/`, migração 036). Cartão "Onde você recebe" ao lado no desktop
+    e embaixo no celular. Menu mobile: ícones no cabeçalho + ⋮
     (`menu-celular.tsx`) com todos os itens pelo nome; a lista de itens é
     única (`menu-itens.ts`, usada também pela barra lateral).
   - `_administracao/` — seção Administração (funções, SGs, histórico), na aba **Funções**
@@ -124,15 +125,22 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
     abre `/administracao` vai para `/secretario/funcoes`.
   - `instalacao/` — administrador da instalação (congregações e coordenadores);
     `instalacao/integracoes/` é o esqueleto do painel de Integrações (IA, e-mail, WhatsApp).
-  - `designacoes/` — Designações, para todos (abas: Meio de semana, Fim de
-    semana, Campo, Limpeza, Indicadores e som; seletor de semana `?semana=`).
+  - `designacoes/` — Designações, para todos (abas: **Reunião** — página com as abas internas Meio de semana e Fim de
+    semana (`/designacoes` e `/designacoes/fim-de-semana`), em cartões com seções coloridas —, Campo, Limpeza, Indicadores e som; seletor de semana `?semana=`).
     Componentes em `designacoes/_componentes/`; regras e dados em `lib/designacoes/`.
-  - `testemunho-publico/` — área Testemunho público (abas Horários, Horários fixos, Equipamentos e Pontos; migração 053).
-  - `territorios/` — área Territórios com abas (`territorios/abas.tsx`, acesso em `lib/territorios/acesso.ts`): **Usar em campo**
+  - `testemunho-publico/` — seção **Testemunho público** do menu (abas `abas.tsx`): **Horários** (`/testemunho-publico`: só testemunho público, a semana em
+    linhas por dia com "Adicionar" e o painel "Novo horário" ao lado no desktop / tela cheia no celular, `_componentes/horarios-semana.tsx` e `painel-horario.tsx`),
+    **Horários fixos** (`fixos/`, recorrentes por dia da semana), **Equipamentos** e **Pontos** (mapa dos pontos de TP). O formulário comum
+    (`campo/_componentes/form-turno.tsx`, ferramenta em cartões + "Quantos usar") serve às duas telas e à Editar programação.
+  - `campo/` — `campo/programacao` (**Editar programação**, aberta a partir de Designações → Campo: saídas de campo e testemunho público avulsos ou fixos;
+    TP dentro da saída em passos de 15 min, migração 056), `campo/horarios` (saídas de campo e TP juntos, sem item no menu) e os componentes/ações de TP
+    compartilhados (`campo/actions.ts`, `campo/_componentes/`).
+  - `territorios/` — área Territórios com abas (`territorios/abas.tsx`, acesso em `lib/territorios/acesso.ts`; no celular a barra inferior traz as abas):
+    **Usar em campo**
     (`/campo-territorio`: todo publicador vê os territórios em leitura; o dirigente registra o que trabalhou do território da saída, migração 033; toque na quadra
     abre "Marcar quadra como feita", migração 048), **Análise de territórios** (`territorios/analise/`: comissão, servo de
     territórios e SGs; registros por data, última cobertura e médias) e **Editar territórios** (`/territorios`; para quem só
-    vê, "Mapa dos territórios"). O layout das duas rotas é o mesmo (`AreaTerritorios`).
+    vê, "Mapa dos territórios"). O layout das rotas é o mesmo (`AreaTerritorios`).
   - `_visao/` e `_registros/` — componentes compartilhados (pastas privadas);
     `_visao/captura-voz.tsx` é a captura de voz comum aos microfones.
   - `_assistente/` — assistente de voz (microfone flutuante, no layout).
@@ -180,7 +188,7 @@ Leia o arquivo do módulo **antes** de mexer nele (e atualize-o junto com o cód
 - [docs/diario-offline.md](docs/diario-offline.md) — Registrar horas (diário no aparelho) e modo offline.
 - [docs/2fa.md](docs/2fa.md) — segundo fator dos anciãos (TOTP): exigência por congregação, códigos de recuperação, redefinição.
 - [docs/instalacao.md](docs/instalacao.md) — pacote de instalação (botão da Vercel, migrações no build, `/instalar`).
-- [docs/testemunho-publico.md](docs/testemunho-publico.md) — carrinhos, displays e mesas, pontos azuis no mapa, horários (avulsos, em saída e fixos).
+- [docs/testemunho-publico.md](docs/testemunho-publico.md) — carrinhos, displays e mesas, pontos azuis no mapa, horários (avulsos, fixos e dentro da saída de campo).
 - [docs/territorios.md](docs/territorios.md) — Territórios (etapa 1 feita): PostGIS, VIDA, acesso pela saída de campo, IA dos cartões.
 
 ## Regras de domínio

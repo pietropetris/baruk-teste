@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { ShieldCheck } from "lucide-react";
 import { exigirSecretario } from "@/lib/permissoes";
 import { SecaoAdministracao } from "../../_administracao/secao";
 
@@ -22,10 +21,7 @@ async function Funcoes() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-          <ShieldCheck className="size-6 text-primaria-600" />
-          Administração de Funções na Congregação
-        </h1>
+        <h1 className="text-3xl font-bold tracking-tight">Administração de Funções</h1>
         <p className="mt-1 text-sm text-slate-500">Funções, superintendentes de grupo e histórico.</p>
       </div>
       <SecaoAdministracao supabase={supabase} pessoa={pessoa} />

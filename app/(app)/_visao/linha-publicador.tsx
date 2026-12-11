@@ -26,7 +26,7 @@ export function LinhaPublicador({
   return (
     <>
       <tr className={`hover:bg-slate-50/60 ${aberto ? "bg-slate-50/60" : ""}`}>
-        <td className="px-4 py-3 font-medium sm:px-5">
+        <td className="px-5 py-3.5 font-medium">
           <span className="flex items-center gap-2">
             {nome}
             {observacoes && (

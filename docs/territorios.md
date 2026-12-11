@@ -186,7 +186,7 @@ tomadas em nov/2026; **etapa 1 feita** (migração 028), o resto planejado.
 
 ## Abas, quadra feita e Análise (migração 048)
 
-- **Abas** (`territorios/abas.tsx`; `getAcessoTerritorios`): Usar em campo (`/campo-territorio`), Análise de territórios
+- **Abas** (`territorios/abas.tsx`; `getAcessoTerritorios`): Mapa (`/campo-territorio`), Análise de territórios
   (`/territorios/analise`) e Editar territórios (`/territorios`; "Mapa dos territórios" para quem só vê), nessa ordem. Menu: um
   item "Territórios" com as abas como subitens. A rota do campo não mudou (service worker, lembretes e notificações apontam
   para ela).
@@ -210,10 +210,10 @@ tomadas em nov/2026; **etapa 1 feita** (migração 028), o resto planejado.
 
 ## Territórios para todos e cobertura manual (migração 049)
 
-- **Ver**: todo publicador com cadastro vê, em Usar em campo, os territórios só para leitura (`territorios_leitura`,
+- **Ver**: todo publicador com cadastro vê, em Mapa, os territórios só para leitura (`territorios_leitura`,
   `territorio_leitura`): limites, quadras e casas, sem observações e sem estado de registros. A marca "não visitar" só vai para
   quem já a via (comissão, servo, dirigentes de campo e SGs). Marcar casas continua só com o dirigente da saída e os capitães.
-- **Editar a cobertura** (botão "Editar a cobertura dos territórios" em Usar em campo): só o superintendente de serviço e o
+- **Editar a cobertura** (botão "Editar a cobertura dos territórios" em Mapa): só o superintendente de serviço e o
   servo de territórios (`edita_cobertura_da`). `registrar_cobertura` marca uma quadra (ou o território) como feita numa **data e
   hora obrigatórias** (não futuras): cria um registro sem saída, com as casas da unidade como feitas, e só conta no ciclo se a data
   for do ciclo atual. `desfazer_cobertura` remove só a cobertura manual (`territorio_trabalhos.manual`, migração 052); o registro de uma saída de campo não se apaga (um ciclo já fechado não reabre). Na Análise, esses registros
@@ -221,7 +221,7 @@ tomadas em nov/2026; **etapa 1 feita** (migração 028), o resto planejado.
 
 ## Mapa geral e saída em curso (migração 050)
 
-- **Usar em campo** abre no **mapa geral** (`mapa-geral.tsx`): todos os territórios só com o contorno e o preenchimento suaves,
+- **Mapa** abre no **mapa geral** (`mapa-geral.tsx`): todos os territórios só com o contorno e o preenchimento suaves,
   nenhum selecionado; tocar no território ou no número dele (ou nos botões acima do mapa) o seleciona e abre o mapa de leitura,
   com "Todos os territórios" para voltar. Os mapas têm o botão de três pontos que mostra ou esconde as opções.
 - **Saída em curso**: `saidas_campo.duracao_minutos` (padrão 120 min, campo "Duração" no cadastro da saída em Designações → Campo).
@@ -244,7 +244,7 @@ tomadas em nov/2026; **etapa 1 feita** (migração 028), o resto planejado.
 - **Saídas no mesmo horário** para grupos diferentes são só linhas diferentes. A sequência automática (`proxima_unidade`) usa os
   territórios do grupo e os sem grupo (saída sem grupo usa qualquer um) e a reserva já existente (`unidade_reservada`) impede que
   duas saídas usem a mesma unidade.
-- **Quem vê** (Usar em campo): a saída em curso considera o grupo de campo da pessoa (`pessoas.grupo_id`; sem grupo = só as saídas
+- **Quem vê** (Mapa): a saída em curso considera o grupo de campo da pessoa (`pessoas.grupo_id`; sem grupo = só as saídas
   da congregação toda). Sem saída em curso, todos veem todos os territórios; ao abrir o de outro grupo aparece um aviso discreto.
 - Excluir um grupo deixa as saídas e os territórios dele sem grupo (`on delete set null`).
 

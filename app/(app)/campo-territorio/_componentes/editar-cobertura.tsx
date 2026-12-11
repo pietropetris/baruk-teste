@@ -22,7 +22,10 @@ export function EditarCobertura({ territorios }: { territorios: TerritorioLista[
   const [unidades, setUnidades] = useState<CoberturaUnidade[] | null>(null);
   const [marcando, setMarcando] = useState<string | null>(null);
   const [desfazendo, setDesfazendo] = useState<string | null>(null);
-  const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [mensagem, setMensagem] = useState<{
+    ok: boolean;
+    texto: string;
+  } | null>(null);
   const [trabalhando, iniciar] = useTransition();
 
   const chave = (u: CoberturaUnidade) => u.divisao_id ?? "inteiro";
@@ -51,7 +54,10 @@ export function EditarCobertura({ territorios }: { territorios: TerritorioLista[
     const data = String(f.get("data") ?? "");
     const hora = String(f.get("hora") ?? "");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) {
-      setMensagem({ ok: false, texto: "Informe a data completa (dd/mm/aaaa)." });
+      setMensagem({
+        ok: false,
+        texto: "Informe a data completa (dd/mm/aaaa).",
+      });
       return;
     }
     setMensagem(null);
@@ -83,7 +89,7 @@ export function EditarCobertura({ territorios }: { territorios: TerritorioLista[
       <button
         type="button"
         onClick={() => setAberto(true)}
-        className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:border-primaria-300 focus-visible:outline-2 focus-visible:outline-primaria-600 sm:p-5"
+        className="flex w-full items-center gap-3 rounded-2xl border-2 border-transparent bg-white p-4 text-left shadow-sm transition hover:border-primaria-300 focus-visible:outline-2 focus-visible:outline-primaria-600 sm:p-5"
       >
         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primaria-100 text-primaria-700">
           <ClipboardCheck className="size-5" />
@@ -97,16 +103,24 @@ export function EditarCobertura({ territorios }: { territorios: TerritorioLista[
   }
 
   return (
-    <section className="space-y-4 rounded-2xl border border-primaria-200 bg-white p-4 sm:p-5" aria-label="Editar a cobertura dos territórios">
+    <section
+      className="space-y-4 rounded-2xl border border-primaria-200 bg-white p-4 sm:p-5"
+      aria-label="Editar a cobertura dos territórios"
+    >
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-slate-900">Editar a cobertura dos territórios</h2>
           <p className="text-xs text-slate-500">
-            Marcar uma quadra como feita exige a data (e a hora). As casas da quadra entram como feitas. Só o superintendente de
-            serviço e o servo de territórios fazem isso.
+            Marcar uma quadra como feita exige a data (e a hora). As casas da quadra entram como feitas. Só o
+            superintendente de serviço e o servo de territórios fazem isso.
           </p>
         </div>
-        <button type="button" onClick={() => setAberto(false)} aria-label="Fechar" className="rounded p-1 text-slate-400 hover:text-slate-700">
+        <button
+          type="button"
+          onClick={() => setAberto(false)}
+          aria-label="Fechar"
+          className="rounded p-1 text-slate-400 hover:text-slate-700"
+        >
           <X className="size-5" />
         </button>
       </div>
@@ -132,8 +146,15 @@ export function EditarCobertura({ territorios }: { territorios: TerritorioLista[
       </ul>
 
       {mensagem && (
-        <p role="alert" className={`flex items-start gap-1.5 text-sm ${mensagem.ok ? "text-primaria-700" : "text-red-700"}`}>
-          {mensagem.ok ? <CircleCheck className="mt-0.5 size-4 shrink-0" /> : <CircleAlert className="mt-0.5 size-4 shrink-0" />}
+        <p
+          role="alert"
+          className={`flex items-start gap-1.5 text-sm ${mensagem.ok ? "text-primaria-700" : "text-red-700"}`}
+        >
+          {mensagem.ok ? (
+            <CircleCheck className="mt-0.5 size-4 shrink-0" />
+          ) : (
+            <CircleAlert className="mt-0.5 size-4 shrink-0" />
+          )}
           {mensagem.texto}
         </p>
       )}
@@ -144,7 +165,7 @@ export function EditarCobertura({ territorios }: { territorios: TerritorioLista[
       )}
 
       {unidades && (
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-slate-200">
           {unidades.map((u) => {
             const k = chave(u);
             const nome = u.divisao_nome ?? "Território inteiro";
@@ -156,7 +177,8 @@ export function EditarCobertura({ territorios }: { territorios: TerritorioLista[
                     <p className="text-xs text-slate-500">
                       {u.atividade_id && u.data_local ? (
                         <>
-                          Última cobertura: {dataBR(u.data_local)} ({DIAS[(new Date(`${u.data_local}T12:00:00Z`).getUTCDay() + 6) % 7 + 1]}) ·{" "}
+                          Última cobertura: {dataBR(u.data_local)} (
+                          {DIAS[((new Date(`${u.data_local}T12:00:00Z`).getUTCDay() + 6) % 7) + 1]}) ·{" "}
                           {u.manual ? "informada" : "pelo campo"} · {u.no_ciclo ? "neste ciclo" : "ciclo anterior"}
                         </>
                       ) : (
@@ -166,12 +188,20 @@ export function EditarCobertura({ territorios }: { territorios: TerritorioLista[
                   </div>
                   <div className="flex gap-2">
                     {u.atividade_id && (
-                      <button type="button" onClick={() => setDesfazendo(desfazendo === k ? null : k)} className="btn-secondary py-1.5 text-sm">
+                      <button
+                        type="button"
+                        onClick={() => setDesfazendo(desfazendo === k ? null : k)}
+                        className="btn-secondary py-1.5 text-sm"
+                      >
                         <Undo2 className="size-4" />
                         Desfazer
                       </button>
                     )}
-                    <button type="button" onClick={() => setMarcando(marcando === k ? null : k)} className="btn-primary py-1.5 text-sm">
+                    <button
+                      type="button"
+                      onClick={() => setMarcando(marcando === k ? null : k)}
+                      className="btn-primary py-1.5 text-sm"
+                    >
                       <CircleCheck className="size-4" />
                       Marcar como feita
                     </button>
@@ -181,14 +211,22 @@ export function EditarCobertura({ territorios }: { territorios: TerritorioLista[
                 {desfazendo === k && u.atividade_id && (
                   <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                     <span>Desfazer a última cobertura de {nome}? A quadra volta a ficar pendente neste ciclo.</span>
-                    <button type="button" onClick={() => aoDesfazer(u)} disabled={trabalhando} className="btn-primary py-1.5 text-sm">
+                    <button
+                      type="button"
+                      onClick={() => aoDesfazer(u)}
+                      disabled={trabalhando}
+                      className="btn-primary py-1.5 text-sm"
+                    >
                       Confirmar
                     </button>
                   </div>
                 )}
 
                 {marcando === k && (
-                  <form onSubmit={(e) => aoMarcar(e, u)} className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <form
+                    onSubmit={(e) => aoMarcar(e, u)}
+                    className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3"
+                  >
                     <div className="w-44">
                       <CampoData id={`cob-data-${k}`} name="data" rotulo="Data da cobertura" semDica />
                     </div>

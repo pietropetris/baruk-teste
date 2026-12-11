@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, ClipboardPen } from "lucide-react";
+import { ChevronRight, ClipboardList, Send, Users } from "lucide-react";
 import { AVISOS, COLUNAS_PREFERENCIAS, escolhasDe, type LinhaPreferencias } from "@/lib/notificacoes/avisos";
 import { ehSecretario } from "@/lib/permissoes";
 import { exigirLembretes } from "./_acesso";
+import { TituloCartao } from "../_administracao/titulo";
 import { ListaAvisos } from "./_relatorio/avisos";
 
 export const metadata: Metadata = { title: "Lembretes" };
@@ -32,33 +33,33 @@ async function Relatorio() {
 
   return (
     <>
-      <section className="card overflow-hidden">
-        <div className="px-5 pt-5 pb-4 sm:px-6">
-          <h2 className="font-semibold">Relatório de serviço</h2>
-          <p className="mt-1 text-sm text-slate-500">
+      <section className="card overflow-hidden rounded-3xl">
+        <div className="space-y-3 px-6 pt-6 pb-5">
+          <TituloCartao icone={ClipboardList}>Relatório de serviço</TituloCartao>
+          <p className="text-base text-slate-500">
             Avisamos se o relatório do mês que fechou ainda não foi enviado. Quem já enviou não recebe nada.
           </p>
         </div>
-        <div className="border-t border-slate-100">
+        <div className="border-t border-slate-200">
           <ListaAvisos definicoes={AVISOS.filter((a) => !a.secretario)} escolhas={escolhas} />
         </div>
         <Link
           href="/publicador"
-          className="flex items-center gap-3 border-t border-slate-100 px-5 py-3.5 text-sm font-medium text-primaria-700 transition hover:bg-slate-50 sm:px-6"
+          className="flex items-center gap-4 border-t border-slate-200 px-6 py-5 text-lg font-bold text-primaria-900 transition hover:bg-slate-50"
         >
-          <ClipboardPen className="size-4 shrink-0" />
+          <Send className="size-5 shrink-0 text-slate-500" />
           <span className="flex-1">Enviar meu relatório agora</span>
-          <ChevronRight className="size-4 shrink-0 text-slate-300" />
+          <ChevronRight className="size-5 shrink-0 text-slate-400" />
         </Link>
       </section>
 
       {secretario && (
-        <section className="card overflow-hidden">
-          <div className="px-5 pt-5 pb-4 sm:px-6">
-            <h2 className="font-semibold">Para o secretário</h2>
-            <p className="mt-1 text-sm text-slate-500">Um resumo, sem nomes, de quem ainda falta.</p>
+        <section className="card overflow-hidden rounded-3xl">
+          <div className="space-y-3 px-6 pt-6 pb-5">
+            <TituloCartao icone={Users}>Para o secretário</TituloCartao>
+            <p className="text-base text-slate-500">Um resumo, sem nomes, de quem ainda falta.</p>
           </div>
-          <div className="border-t border-slate-100">
+          <div className="border-t border-slate-200">
             <ListaAvisos definicoes={AVISOS.filter((a) => a.secretario)} escolhas={escolhas} />
           </div>
         </section>

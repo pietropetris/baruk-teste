@@ -27,7 +27,10 @@ const FORMATOS = {
 type Formato = keyof typeof FORMATOS;
 
 function erro(status: number, mensagem: string) {
-  return new Response(mensagem, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  return new Response(mensagem, {
+    status,
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
 }
 
 export async function GET(request: NextRequest) {
@@ -80,7 +83,10 @@ export async function GET(request: NextRequest) {
   const quem = pessoas.length === 1 ? pessoas[0].nome : dados.congregacao.nome;
   const titulo = formato === "pdf" ? "S-21" : "Registros";
   const nomeArquivo = `${titulo} - ${quem} - ${periodo}.${formato}`;
-  const ascii = nomeArquivo.normalize("NFD").replace(/[^\x20-\x7e]/g, "").replace(/"/g, "");
+  const ascii = nomeArquivo
+    .normalize("NFD")
+    .replace(/[^\x20-\x7e]/g, "")
+    .replace(/"/g, "");
 
   return new Response(conteudo, {
     headers: {

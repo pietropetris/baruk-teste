@@ -1,7 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { CalendarSearch, ChartLine, CircleAlert, ClipboardCheck, Loader2, MapPinCheck, PartyPopper, Search, UserRound } from "lucide-react";
+import {
+  CalendarSearch,
+  ChartLine,
+  CircleAlert,
+  ClipboardCheck,
+  Loader2,
+  MapPinCheck,
+  PartyPopper,
+  Search,
+  UserRound,
+} from "lucide-react";
 import {
   agruparRegistros,
   dataBR,
@@ -23,17 +33,44 @@ import { MapaAnalise as Mapa } from "./mapa-analise";
 
 type Modo = "registro" | "ultima" | "medias";
 
-const MODOS: { id: Modo; rotulo: string; detalhe: string; icone: typeof ChartLine }[] = [
-  { id: "registro", rotulo: "Registros", detalhe: "Um dia ou um período, quadra a quadra", icone: CalendarSearch },
-  { id: "ultima", rotulo: "Última cobertura", detalhe: "O último fechamento de cada quadra", icone: MapPinCheck },
-  { id: "medias", rotulo: "Médias", detalhe: "Dia da semana e período, nos últimos meses", icone: ChartLine },
+const MODOS: {
+  id: Modo;
+  rotulo: string;
+  detalhe: string;
+  icone: typeof ChartLine;
+}[] = [
+  {
+    id: "registro",
+    rotulo: "Registros",
+    detalhe: "Um dia ou um período, quadra a quadra",
+    icone: CalendarSearch,
+  },
+  {
+    id: "ultima",
+    rotulo: "Última cobertura",
+    detalhe: "O último fechamento de cada quadra",
+    icone: MapPinCheck,
+  },
+  {
+    id: "medias",
+    rotulo: "Médias",
+    detalhe: "Dia da semana e período, nos últimos meses",
+    icone: ChartLine,
+  },
 ];
 
 const MAXIMO_NO_MAPA = 400;
 
+/** Nomes curtos para as abas do celular. */
+const ROTULO_CURTO: Record<Modo, string> = {
+  registro: "Registros",
+  ultima: "Última",
+  medias: "Médias",
+};
+
 function Secao({ titulo, children, dica }: { titulo: string; children: React.ReactNode; dica?: string }) {
   return (
-    <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+    <section className="space-y-3 rounded-2xl bg-white p-4 shadow-sm sm:p-5">
       <div>
         <h2 className="text-sm font-semibold text-slate-900">{titulo}</h2>
         {dica && <p className="mt-0.5 text-xs text-slate-500">{dica}</p>}
@@ -151,13 +188,14 @@ export function Analise({ config, hoje }: { config: ConfigMapa; hoje: string }) 
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Análise de territórios</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Análise de territórios</h1>
         <p className="mt-1 text-sm text-slate-500">
           Como foi a cobertura: casas feitas e pendentes no mapa, por dia da semana, horário e feriado.
         </p>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="O que analisar">
+      {/* Desktop: três cartões. Celular: abas com ícone e a descrição da escolhida embaixo. */}
+      <div className="hidden gap-4 lg:grid lg:grid-cols-3" role="radiogroup" aria-label="O que analisar">
         {MODOS.map(({ id, rotulo, detalhe, icone: Icone }) => {
           const marcado = modo === id;
           return (
@@ -167,44 +205,96 @@ export function Analise({ config, hoje }: { config: ConfigMapa; hoje: string }) 
               role="radio"
               aria-checked={marcado}
               onClick={() => trocarModo(id)}
-              className={`flex items-center gap-3 rounded-xl border p-3 text-left transition focus-visible:outline-2 focus-visible:outline-primaria-600 ${
-                marcado ? "border-primaria-600 bg-primaria-50 ring-1 ring-primaria-600" : "border-slate-200 bg-white opacity-70 hover:opacity-100"
+              className={`flex items-center gap-4 rounded-2xl p-4 text-left shadow-sm transition focus-visible:outline-2 focus-visible:outline-primaria-600 ${
+                marcado
+                  ? "border-2 border-primaria-600 bg-primaria-100"
+                  : "border-2 border-transparent bg-white hover:border-primaria-300"
               }`}
             >
-              <Icone className={`size-5 shrink-0 ${marcado ? "text-primaria-700" : "text-slate-500"}`} />
+              <span
+                className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${marcado ? "bg-white text-primaria-800" : "bg-primaria-100 text-primaria-700"}`}
+              >
+                <Icone className="size-6" />
+              </span>
               <span className="min-w-0">
-                <span className="block text-sm font-medium text-slate-900">{rotulo}</span>
-                <span className="block text-xs text-slate-500">{detalhe}</span>
+                <span className="block text-lg font-bold text-slate-900">{rotulo}</span>
+                <span className="block text-base text-slate-600">{detalhe}</span>
               </span>
             </button>
           );
         })}
       </div>
+      <div className="space-y-3 lg:hidden">
+        <div
+          role="tablist"
+          aria-label="O que analisar"
+          className="grid grid-cols-3 gap-1 rounded-2xl bg-slate-200/60 p-1"
+        >
+          {MODOS.map(({ id, icone: Icone }) => {
+            const marcado = modo === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={marcado}
+                onClick={() => trocarModo(id)}
+                className={`flex flex-col items-center gap-1 rounded-xl px-2 py-2.5 text-base font-semibold transition ${
+                  marcado ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                <Icone className="size-5" />
+                {ROTULO_CURTO[id]}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-base text-slate-500">{MODOS.find((m) => m.id === modo)?.detalhe}</p>
+      </div>
 
       {modo === "registro" && (
-        <form onSubmit={aoBuscarDatas} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+        <form
+          onSubmit={aoBuscarDatas}
+          className="flex flex-col gap-4 rounded-3xl bg-white p-5 shadow-sm lg:grid lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-end lg:gap-5"
+        >
           <div className="space-y-1.5">
-            <span className="label">Data</span>
-            <div className="flex w-fit rounded-lg border border-slate-200 p-0.5 text-sm" role="group" aria-label="Um dia ou um período">
+            <span className="label hidden lg:block">Data</span>
+            <div
+              className="flex w-full gap-1 rounded-2xl bg-slate-200/60 p-1 lg:w-auto"
+              role="group"
+              aria-label="Um dia ou um período"
+            >
               {(["dia", "periodo"] as const).map((t) => (
                 <button
                   key={t}
                   type="button"
                   onClick={() => setTipoData(t)}
                   aria-pressed={tipoData === t}
-                  className={`rounded-md px-3 py-1.5 font-medium transition ${tipoData === t ? "bg-primaria-600 text-white" : "text-slate-600 hover:text-slate-900"}`}
+                  className={`flex-1 rounded-xl px-5 py-3 text-base font-semibold whitespace-nowrap transition ${tipoData === t ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
                 >
                   {t === "dia" ? "Um dia" : "Período"}
                 </button>
               ))}
             </div>
           </div>
-          <div key={tipoData} className="flex flex-wrap items-center gap-3 [&>*]:w-40">
-            <CampoData id="analise-de" name="de" rotulo={tipoData === "dia" ? "Dia" : "De"} valorInicial={tipoData === "dia" ? hoje : menosDias(hoje, 30)} semDica />
-            {tipoData === "periodo" && <CampoData id="analise-ate" name="ate" rotulo="Até" valorInicial={hoje} semDica />}
+          <div key={tipoData} className="grid grid-cols-2 gap-3 lg:max-w-md lg:[&>*]:min-w-0">
+            <CampoData
+              id="analise-de"
+              name="de"
+              rotulo={tipoData === "dia" ? "Dia" : "De"}
+              valorInicial={tipoData === "dia" ? hoje : menosDias(hoje, 30)}
+              semDica
+            />
+            {tipoData === "periodo" && (
+              <CampoData id="analise-ate" name="ate" rotulo="Até" valorInicial={hoje} semDica />
+            )}
           </div>
-          <div className="ml-auto">
-            <button type="submit" disabled={buscando} className="btn-primary">
+          <div>
+            <button
+              type="submit"
+              disabled={buscando}
+              className="btn-primary h-12 w-full gap-2 px-6 text-base whitespace-nowrap lg:w-auto"
+            >
               {buscando ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
               Ver registros
             </button>
@@ -213,8 +303,8 @@ export function Analise({ config, hoje }: { config: ConfigMapa; hoje: string }) 
       )}
 
       {modo === "medias" && (
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-4">
-          <span className="text-sm text-slate-600">Últimos</span>
+        <div className="flex flex-wrap items-center gap-2 rounded-3xl bg-white p-5 shadow-sm">
+          <span className="text-base text-slate-600">Últimos</span>
           {([3, 6, 12] as const).map((n) => (
             <button
               key={n}
@@ -224,8 +314,10 @@ export function Analise({ config, hoje }: { config: ConfigMapa; hoje: string }) 
                 setMeses(n);
                 buscar({ modo: "medias", meses: n });
               }}
-              className={`rounded-full border px-4 py-1.5 text-sm font-medium transition ${
-                meses === n ? "border-primaria-600 bg-primaria-50 text-primaria-800" : "border-slate-200 bg-white text-slate-600 hover:border-primaria-300"
+              className={`rounded-xl border-2 px-5 py-2.5 text-base font-semibold transition ${
+                meses === n
+                  ? "border-primaria-600 bg-primaria-100 text-primaria-900"
+                  : "border-transparent bg-slate-100 text-slate-600 hover:border-primaria-300"
               }`}
             >
               {n} meses
@@ -247,11 +339,17 @@ export function Analise({ config, hoje }: { config: ConfigMapa; hoje: string }) 
       )}
 
       {atividades && atividades.length === 0 && (
-        <p className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-8 text-center text-sm text-slate-500">
-          {modo === "ultima"
-            ? "Ainda não há quadra concluída registrada."
-            : "Nenhuma quadra foi dada como feita neste período. Escolha outro período."}
-        </p>
+        <div className="flex flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-slate-300 px-6 py-14 text-center">
+          <span className="flex size-16 items-center justify-center rounded-2xl bg-primaria-100 text-primaria-800">
+            <CalendarSearch className="size-8" />
+          </span>
+          <p className="text-xl font-bold text-slate-900">
+            {modo === "ultima"
+              ? "Ainda não há quadra concluída registrada"
+              : "Nenhuma quadra foi dada como feita neste período"}
+          </p>
+          {modo !== "ultima" && <p className="text-base text-slate-500">Escolha outro período.</p>}
+        </div>
       )}
 
       {atividades && atividades.length > 0 && (
@@ -262,7 +360,11 @@ export function Analise({ config, hoje }: { config: ConfigMapa; hoje: string }) 
               dica="Toque para escolher um ou mais; o mapa e os gráficos mostram só os escolhidos."
             >
               <div className="flex flex-wrap gap-3 text-xs font-medium text-primaria-700">
-                <button type="button" onClick={() => setEscolhidos(new Set(registros.map((r) => r.chave)))} className="hover:underline">
+                <button
+                  type="button"
+                  onClick={() => setEscolhidos(new Set(registros.map((r) => r.chave)))}
+                  className="hover:underline"
+                >
                   Escolher todos
                 </button>
                 <button type="button" onClick={() => setEscolhidos(new Set())} className="hover:underline">
@@ -287,7 +389,9 @@ export function Analise({ config, hoje }: { config: ConfigMapa; hoje: string }) 
                           })
                         }
                         className={`w-full rounded-xl border p-3 text-left transition focus-visible:outline-2 focus-visible:outline-primaria-600 ${
-                          marcado ? "border-primaria-600 bg-primaria-50 ring-1 ring-primaria-600" : "border-slate-200 bg-white hover:border-primaria-300"
+                          marcado
+                            ? "border-primaria-600 bg-primaria-50 ring-1 ring-primaria-600"
+                            : "border-slate-200 bg-white hover:border-primaria-300"
                         }`}
                       >
                         <span className="flex items-baseline justify-between gap-2">
@@ -299,7 +403,8 @@ export function Analise({ config, hoje }: { config: ConfigMapa; hoje: string }) 
                         </span>
                         {r.manual ? (
                           <span className="mt-0.5 flex items-center gap-1 text-xs text-slate-600">
-                            <ClipboardCheck className="size-3.5" /> Informada{r.informadoPor ? ` por ${r.informadoPor}` : ""}
+                            <ClipboardCheck className="size-3.5" /> Informada
+                            {r.informadoPor ? ` por ${r.informadoPor}` : ""}
                           </span>
                         ) : (
                           r.dirigente && (
@@ -334,25 +439,45 @@ export function Analise({ config, hoje }: { config: ConfigMapa; hoje: string }) 
               <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
                 {modo === "medias" ? (
                   <>
-                    <Indicador valor={String(totais.atividades)} rotulo="Quadras concluídas" detalhe={`em ${meses} meses`} />
                     <Indicador
-                      valor={(totais.atividades ? totais.feitas / totais.atividades : 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}
+                      valor={String(totais.atividades)}
+                      rotulo="Quadras concluídas"
+                      detalhe={`em ${meses} meses`}
+                    />
+                    <Indicador
+                      valor={(totais.atividades ? totais.feitas / totais.atividades : 0).toLocaleString("pt-BR", {
+                        maximumFractionDigits: 1,
+                      })}
                       rotulo="Casas feitas por quadra"
                       cor={COR.feito}
                     />
                     <Indicador
-                      valor={(totais.atividades ? totais.pendentes / totais.atividades : 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}
+                      valor={(totais.atividades ? totais.pendentes / totais.atividades : 0).toLocaleString("pt-BR", {
+                        maximumFractionDigits: 1,
+                      })}
                       rotulo="Pendentes por quadra"
                       cor={COR.pendente}
                     />
-                    <Indicador valor={`${cobertura}%`} rotulo="Cobertura das casas" detalhe={`${totais.feitas} de ${totais.total}`} />
+                    <Indicador
+                      valor={`${cobertura}%`}
+                      rotulo="Cobertura das casas"
+                      detalhe={`${totais.feitas} de ${totais.total}`}
+                    />
                   </>
                 ) : (
                   <>
                     <Indicador valor={String(totais.feitas)} rotulo="Casas feitas" cor={COR.feito} />
-                    <Indicador valor={String(totais.naoEncontradas)} rotulo="Não encontradas" cor={COR.nao_encontrado} />
+                    <Indicador
+                      valor={String(totais.naoEncontradas)}
+                      rotulo="Não encontradas"
+                      cor={COR.nao_encontrado}
+                    />
                     <Indicador valor={String(totais.pendentes)} rotulo="Pendentes" cor={COR.pendente} />
-                    <Indicador valor={`${cobertura}%`} rotulo="Cobertura" detalhe={`${totais.atividades} ${totais.atividades === 1 ? "quadra" : "quadras"}`} />
+                    <Indicador
+                      valor={`${cobertura}%`}
+                      rotulo="Cobertura"
+                      detalhe={`${totais.atividades} ${totais.atividades === 1 ? "quadra" : "quadras"}`}
+                    />
                   </>
                 )}
               </div>
@@ -366,7 +491,10 @@ export function Analise({ config, hoje }: { config: ConfigMapa; hoje: string }) 
                 <Secao titulo="Feitas e pendentes" dica="Todas as casas dos registros escolhidos.">
                   <BarraProporcao t={totais} />
                 </Secao>
-                <Secao titulo="Feriado ou dia comum" dica="Média de casas feitas por quadra. Feriados nacionais; os municipais não entram.">
+                <Secao
+                  titulo="Feriado ou dia comum"
+                  dica="Média de casas feitas por quadra. Feriados nacionais; os municipais não entram."
+                >
                   <FeriadoContraComum {...feriados} />
                 </Secao>
               </div>
@@ -384,7 +512,7 @@ export function Analise({ config, hoje }: { config: ConfigMapa; hoje: string }) 
                 </Secao>
               )}
 
-              <details className="rounded-2xl border border-slate-200 bg-white p-4 text-sm">
+              <details className="rounded-2xl bg-white p-4 text-sm shadow-sm">
                 <summary className="cursor-pointer font-medium text-slate-700">Ver como tabela</summary>
                 <div className="mt-3 overflow-x-auto">
                   <table className="w-full min-w-[34rem] text-left text-xs">
@@ -399,7 +527,7 @@ export function Analise({ config, hoje }: { config: ConfigMapa; hoje: string }) 
                         <th className="py-1 text-right font-medium">Pendentes</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 text-slate-700">
+                    <tbody className="divide-y divide-slate-200 text-slate-700">
                       {emFoco.slice(0, 300).map((a) => (
                         <tr key={a.atividade_id}>
                           <td className="py-1 pr-3 whitespace-nowrap">
@@ -410,9 +538,16 @@ export function Analise({ config, hoje }: { config: ConfigMapa; hoje: string }) 
                             {DIAS[a.dia_semana]}, {a.hora_local.slice(0, 5)}
                           </td>
                           <td className="py-1 pr-3">
-                            T{a.territorio_numero} · {a.territorio_inteiro || !a.divisao_nome ? "inteiro" : a.divisao_nome}
+                            T{a.territorio_numero} ·{" "}
+                            {a.territorio_inteiro || !a.divisao_nome ? "inteiro" : a.divisao_nome}
                           </td>
-                          {comNomes && <td className="py-1 pr-3">{a.manual ? `Informada${a.informado_por ? ` por ${a.informado_por}` : ""}` : (a.dirigente_nome ?? "—")}</td>}
+                          {comNomes && (
+                            <td className="py-1 pr-3">
+                              {a.manual
+                                ? `Informada${a.informado_por ? ` por ${a.informado_por}` : ""}`
+                                : (a.dirigente_nome ?? "—")}
+                            </td>
+                          )}
                           <td className="py-1 pr-3 text-right tabular-nums">{a.casas_feitas}</td>
                           <td className="py-1 pr-3 text-right tabular-nums">{a.casas_nao_encontradas}</td>
                           <td className="py-1 text-right tabular-nums">{a.casas_pendentes}</td>

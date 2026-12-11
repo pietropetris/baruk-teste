@@ -33,7 +33,10 @@ async function carregar(pessoaId: string) {
   if (!UUID.test(pessoaId)) return { erro: "Pessoa inválida." } as const;
 
   const ctx = await funcaoDaAcao(["secretario", "coordenador"]);
-  if (!ctx) return { erro: "Apenas o secretário ou o coordenador pode gerenciar acessos." } as const;
+  if (!ctx)
+    return {
+      erro: "Apenas o secretário ou o coordenador pode gerenciar acessos.",
+    } as const;
 
   const { data: pessoa } = await ctx.supabase
     .from("pessoas")
@@ -48,7 +51,9 @@ async function carregar(pessoaId: string) {
 
 /** Envia o convite por e-mail e liga o novo login à pessoa. */
 export async function convidarPessoa(_prev: AcessoState, formData: FormData): Promise<AcessoState> {
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const email = String(formData.get("email") ?? "")
+    .trim()
+    .toLowerCase();
   if (!EMAIL.test(email)) return { status: "erro", mensagem: "Informe um e-mail válido." };
 
   const r = await carregar(String(formData.get("pessoa_id") ?? ""));
@@ -56,7 +61,11 @@ export async function convidarPessoa(_prev: AcessoState, formData: FormData): Pr
   const { pessoa } = r;
 
   if (pessoa.usuario_id) return { status: "erro", mensagem: "Esta pessoa já tem acesso ao app." };
-  if (!pessoa.ativo) return { status: "erro", mensagem: "Reative o cadastro antes de convidar." };
+  if (!pessoa.ativo)
+    return {
+      status: "erro",
+      mensagem: "Reative o cadastro antes de convidar.",
+    };
 
   const erro = await enviarConvite(pessoa, email);
   if (erro) return { status: "erro", mensagem: erro };
@@ -76,7 +85,10 @@ export async function removerAcesso(_prev: AcessoState, formData: FormData): Pro
 
   if (!pessoa.usuario_id) return { status: "erro", mensagem: "Esta pessoa não tem acesso ao app." };
   if (pessoa.id === r.quemPede.id) {
-    return { status: "erro", mensagem: "Você não pode remover o seu próprio acesso." };
+    return {
+      status: "erro",
+      mensagem: "Você não pode remover o seu próprio acesso.",
+    };
   }
   if (pessoa.funcoes.length > 0) {
     return {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CircleAlert, CircleCheck, LoaderCircle, Plus, X } from "lucide-react";
+import { Bell, CircleAlert, CircleCheck, CirclePause, LoaderCircle, Moon, Plus, X } from "lucide-react";
 import { Interruptor } from "../../_visao/interruptor";
 import { DIAS_ANTES_EVENTO, MAX_DIAS_ANTES_EVENTO, MAX_LEMBRETES_EVENTO } from "@/lib/eventos";
 import { HORAS } from "@/lib/notificacoes/avisos";
@@ -39,7 +39,7 @@ function useEscolha<T extends object>(inicial: T, gravar: (v: T) => Promise<Resu
 function Erro({ mensagem }: { mensagem: string | null }) {
   if (!mensagem) return null;
   return (
-    <p role="alert" className="flex items-center gap-2 px-5 pb-4 text-sm text-red-700 sm:px-6">
+    <p role="alert" className="flex items-center gap-2 px-6 pb-4 text-sm text-red-700">
       <CircleAlert className="size-4 shrink-0" />
       {mensagem}
     </p>
@@ -58,7 +58,12 @@ function SeletorHora({
   horas?: number[];
 }) {
   return (
-    <select value={valor} onChange={(e) => aoMudar(Number(e.target.value))} aria-label={rotulo} className="input w-auto py-1.5">
+    <select
+      value={valor}
+      onChange={(e) => aoMudar(Number(e.target.value))}
+      aria-label={rotulo}
+      className="input h-12 w-auto rounded-xl px-4 text-base"
+    >
       {horas.map((h) => (
         <option key={h} value={h}>
           {h}h
@@ -69,8 +74,7 @@ function SeletorHora({
 }
 
 const TODAS_AS_HORAS = Array.from({ length: 24 }, (_, i) => i);
-const LINHA_AJUSTE =
-  "flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3 text-sm text-slate-600 sm:px-6";
+const LINHA_AJUSTE = "flex flex-wrap items-center gap-3 bg-slate-50 px-6 py-4 text-base text-slate-600";
 
 export type LembreteEvento = { dias: number; hora: number };
 export type EscolhaEventos = { ativo: boolean; lembretes: LembreteEvento[] };
@@ -103,7 +107,7 @@ function LinhaLembrete({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-3">
       <select
         value={outro ? "outro" : dias}
         onChange={(e) => {
@@ -116,7 +120,7 @@ function LinhaLembrete({
           }
         }}
         aria-label="Quando avisar"
-        className="input w-auto py-1.5"
+        className="input h-12 w-auto rounded-xl px-4 text-base"
       >
         {DIAS_ANTES_EVENTO.map((d) => (
           <option key={d.valor} value={d.valor}>
@@ -137,7 +141,7 @@ function LinhaLembrete({
             onBlur={confirmar}
             onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), confirmar())}
             aria-label="Dias antes do evento"
-            className="input w-20 py-1.5"
+            className="input h-12 w-24 rounded-xl px-4 text-base"
           />
           dias antes
         </span>
@@ -168,7 +172,9 @@ export function AvisoEventos({ inicial }: { inicial: EscolhaEventos }) {
       return;
     }
     setAviso(null);
-    mudar({ lembretes: valor.lembretes.map((l, i) => (i === indice ? { ...l, ...mudanca } : l)) });
+    mudar({
+      lembretes: valor.lembretes.map((l, i) => (i === indice ? { ...l, ...mudanca } : l)),
+    });
   }
 
   function adicionar() {
@@ -181,17 +187,21 @@ export function AvisoEventos({ inicial }: { inicial: EscolhaEventos }) {
 
   return (
     <>
-      <div className="flex items-start gap-3 px-5 py-4 sm:px-6">
-        <label htmlFor="avisar-eventos" className="min-w-0 flex-1 cursor-pointer text-sm">
-          <span className="block font-medium text-slate-900">Avisar sobre os eventos</span>
-          <span className="block text-slate-500">
-            Até {MAX_LEMBRETES_EVENTO} lembretes por evento, nos horários que você escolher.
+      <div className="flex items-start gap-4 px-6 py-5">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primaria-100 text-primaria-800">
+          <Bell className="size-5" />
+        </span>
+        <label htmlFor="avisar-eventos" className="min-w-0 flex-1 cursor-pointer text-base">
+          <span className="block text-xl leading-10 font-bold text-slate-900">Avisar sobre os eventos</span>
+          <span className="mt-1 block text-slate-500">
+            Até {MAX_LEMBRETES_EVENTO} lembretes por evento, de “no dia” até 6 meses antes, cada um no horário que você
+            escolher.
           </span>
         </label>
         <Interruptor id="avisar-eventos" ligado={valor.ativo} aoMudar={(ativo) => mudar({ ativo })} />
       </div>
       {valor.ativo && (
-        <div className="space-y-2.5 border-t border-slate-100 bg-slate-50/60 px-5 py-3 text-sm text-slate-600 sm:px-6">
+        <div className="space-y-3 bg-slate-50 px-6 py-4 text-base text-slate-600">
           {valor.lembretes.map((l, i) => (
             <LinhaLembrete
               key={`${i}-${valor.lembretes.length}`}
@@ -205,7 +215,11 @@ export function AvisoEventos({ inicial }: { inicial: EscolhaEventos }) {
             />
           ))}
           {valor.lembretes.length < MAX_LEMBRETES_EVENTO && (
-            <button type="button" onClick={adicionar} className="flex items-center gap-1 font-medium text-primaria-700 hover:underline">
+            <button
+              type="button"
+              onClick={adicionar}
+              className="flex items-center gap-2 text-base font-bold text-primaria-900 hover:underline"
+            >
               <Plus className="size-4" /> Adicionar lembrete
             </button>
           )}
@@ -223,10 +237,10 @@ export function AvisoDesignacoes({ inicial }: { inicial: EscolhaDesignacoes }) {
   const { valor, mudar, erro } = useEscolha(inicial, (v) => salvarAvisoDesignacoes(v.ativo, v.dia, v.hora));
   return (
     <>
-      <div className="flex items-start gap-3 px-5 py-4 sm:px-6">
-        <label htmlFor="avisar-designacoes" className="min-w-0 flex-1 cursor-pointer text-sm">
-          <span className="block font-medium text-slate-900">Resumo das minhas designações</span>
-          <span className="block text-slate-500">
+      <div className="flex items-start gap-4 px-6 py-5">
+        <label htmlFor="avisar-designacoes" className="min-w-0 flex-1 cursor-pointer text-base">
+          <span className="block text-xl font-bold text-slate-900">Resumo das minhas designações</span>
+          <span className="mt-1 block text-slate-500">
             Um aviso por semana, só se você tiver algo: partes das reuniões, indicador, som, saída de campo (se for o
             dirigente) e limpeza do Salão. Se alguma delas mudar depois do resumo, você recebe um aviso da mudança.
           </span>
@@ -239,7 +253,7 @@ export function AvisoDesignacoes({ inicial }: { inicial: EscolhaDesignacoes }) {
             value={valor.dia}
             onChange={(e) => mudar({ dia: Number(e.target.value) })}
             aria-label="Quando avisar"
-            className="input w-auto py-1.5"
+            className="input h-12 w-auto rounded-xl px-4 text-base"
           >
             <option value={0}>No domingo (semana seguinte)</option>
             <option value={1}>Na segunda (semana atual)</option>
@@ -272,10 +286,10 @@ function AvisoComHorario({
   const { valor, mudar, erro } = useEscolha(inicial, (v) => gravar(v.ativo, v.hora));
   return (
     <>
-      <div className="flex items-start gap-3 px-5 py-4 sm:px-6">
-        <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer text-sm">
-          <span className="block font-medium text-slate-900">{titulo}</span>
-          <span className="block text-slate-500">{descricao}</span>
+      <div className="flex items-start gap-4 px-6 py-5">
+        <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer text-base">
+          <span className="block text-xl font-bold text-slate-900">{titulo}</span>
+          <span className="mt-1 block text-slate-500">{descricao}</span>
         </label>
         <Interruptor id={id} ligado={valor.ativo} aoMudar={(ativo) => mudar({ ativo })} />
       </div>
@@ -320,9 +334,12 @@ export function HorarioSilencio({ inicial }: { inicial: EscolhaSilencio }) {
   const { valor, mudar, erro } = useEscolha(inicial, (v) => salvarSilencio(v.ativo, v.inicio, v.fim));
   return (
     <>
-      <div className="flex items-start gap-3 px-5 py-4 sm:px-6">
-        <label htmlFor="silencio-ativo" className="min-w-0 flex-1 cursor-pointer text-sm">
-          <span className="block font-medium text-slate-900">Não perturbe</span>
+      <div className="flex items-start gap-4 px-6 py-5">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-slate-200/70 text-slate-600">
+          <Moon className="size-5" />
+        </span>
+        <label htmlFor="silencio-ativo" className="min-w-0 flex-1 cursor-pointer text-base">
+          <span className="block text-xl font-bold text-slate-900">Não perturbe</span>
           <span className="block text-slate-500">Nenhum aviso chega neste período, todos os dias.</span>
         </label>
         <Interruptor id="silencio-ativo" ligado={valor.ativo} aoMudar={(ativo) => mudar({ ativo })} />
@@ -330,9 +347,19 @@ export function HorarioSilencio({ inicial }: { inicial: EscolhaSilencio }) {
       {valor.ativo && (
         <div className={LINHA_AJUSTE}>
           Das
-          <SeletorHora valor={valor.inicio} aoMudar={(inicio) => mudar({ inicio })} rotulo="Início do silêncio" horas={TODAS_AS_HORAS} />
+          <SeletorHora
+            valor={valor.inicio}
+            aoMudar={(inicio) => mudar({ inicio })}
+            rotulo="Início do silêncio"
+            horas={TODAS_AS_HORAS}
+          />
           às
-          <SeletorHora valor={valor.fim} aoMudar={(fim) => mudar({ fim })} rotulo="Fim do silêncio" horas={TODAS_AS_HORAS} />
+          <SeletorHora
+            valor={valor.fim}
+            aoMudar={(fim) => mudar({ fim })}
+            rotulo="Fim do silêncio"
+            horas={TODAS_AS_HORAS}
+          />
         </div>
       )}
       <Erro mensagem={erro} />
@@ -364,32 +391,46 @@ export function PausaAvisos({ ate }: { ate: string | null }) {
   }
 
   return (
-    <div className="space-y-3 px-5 py-4 sm:px-6">
-      <div className="text-sm">
-        <p className="font-medium text-slate-900">Pausar todos os avisos</p>
-        <p className="text-slate-500">
-          {pausado ? (
-            pausado.ate ? (
-              <>
-                Pausados até <strong className="text-slate-800">{pausado.ate}</strong>.
-              </>
+    <div className="space-y-4 px-6 py-5">
+      <div className="flex items-start gap-4">
+        <CirclePause className="mt-1 size-6 shrink-0 text-slate-600" />
+        <div className="text-base">
+          <p className="text-xl font-bold text-slate-900">Pausar todos os avisos</p>
+          <p className="text-slate-500">
+            {pausado ? (
+              pausado.ate ? (
+                <>
+                  Pausados até <strong className="text-slate-800">{pausado.ate}</strong>.
+                </>
+              ) : (
+                "Pausados."
+              )
             ) : (
-              "Pausados."
-            )
-          ) : (
-            "Para as férias, uma viagem ou uma semana corrida."
-          )}
-        </p>
+              "Para as férias, uma viagem ou uma semana corrida."
+            )}
+          </p>
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-3">
         {PAUSAS.map((p) => (
-          <button key={p.dias} type="button" disabled={ocupado} onClick={() => pausar(p.dias)} className="btn-secondary px-3 py-1.5 text-xs">
+          <button
+            key={p.dias}
+            type="button"
+            disabled={ocupado}
+            onClick={() => pausar(p.dias)}
+            className="inline-flex h-12 items-center rounded-xl border-2 border-slate-200 bg-white px-5 text-base font-bold text-slate-900 transition hover:bg-slate-50 disabled:opacity-60"
+          >
             {p.rotulo}
           </button>
         ))}
         {pausado && (
-          <button type="button" disabled={ocupado} onClick={() => pausar(null)} className="btn-primary px-3 py-1.5 text-xs">
-            <CircleCheck className="size-3.5" />
+          <button
+            type="button"
+            disabled={ocupado}
+            onClick={() => pausar(null)}
+            className="btn-primary h-12 rounded-xl px-5 text-base font-bold"
+          >
+            <CircleCheck className="size-4" />
             Retomar agora
           </button>
         )}

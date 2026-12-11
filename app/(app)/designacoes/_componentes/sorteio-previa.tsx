@@ -1,5 +1,6 @@
 "use client";
 
+import { LinhaMarcavel } from "../../_visao/linha-marcavel";
 import { horaCurta } from "@/lib/designacoes/campo";
 import { NOMES_DIAS, rotuloSemana } from "@/lib/designacoes/semana";
 import type { AreaSorteio, SemanaSorteio } from "@/lib/designacoes/sorteio";
@@ -17,11 +18,21 @@ import {
 } from "@/lib/designacoes/tipos";
 import { EscolherPessoa, nomeDe } from "./escolher-pessoa";
 
-type Saida = { id: number; dirigente_fixo_id: string | null; dia_semana: number; horario: string };
+type Saida = {
+  id: number;
+  dirigente_fixo_id: string | null;
+  dia_semana: number;
+  horario: string;
+};
 
 /** Onde a pessoa mexeu na prévia (uma designação). */
 export type Lugar =
-  | { tipo: "parte"; reuniao: Reuniao; indice: number; campo: "designado_id" | "ajudante_id" }
+  | {
+      tipo: "parte";
+      reuniao: Reuniao;
+      indice: number;
+      campo: "designado_id" | "ajudante_id";
+    }
   | { tipo: "apoio"; chave: string }
   | { tipo: "campo"; saida: number };
 
@@ -62,7 +73,8 @@ export function SorteioPrevia({
         if (semReuniao(s.evento)) {
           return (
             <section key={s.semana} className="card px-3 py-2 text-xs text-slate-500">
-              <span className="font-medium text-slate-700">{rotuloSemana(s.semana)}</span> — {ROTULO_EVENTO[s.evento]}: sem reuniões.
+              <span className="font-medium text-slate-700">{rotuloSemana(s.semana)}</span> — {ROTULO_EVENTO[s.evento]}:
+              sem reuniões.
             </section>
           );
         }
@@ -96,18 +108,43 @@ export function SorteioPrevia({
             const titulo = p.tipo === "personalizada" && p.tema ? p.tema : ROTULO_PARTE[p.tipo];
             const par = comAjudante(p.tipo) || p.tipo === "estudo_biblico";
             return (
-              <li key={`${reuniao}-${j}`} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 py-0.5">
+              <LinhaMarcavel
+                key={`${reuniao}-${j}`}
+                className="-mx-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-md px-1.5 py-1.5"
+              >
                 <span className="text-slate-600">{titulo}</span>
                 <span className="flex flex-wrap items-center gap-1">
-                  {celula({ tipo: "parte", reuniao, indice: j, campo: "designado_id" }, p.designado_id, ant?.designado_id, regraDaParte(reuniao, p.tipo), `${titulo}: designado`)}
+                  {celula(
+                    {
+                      tipo: "parte",
+                      reuniao,
+                      indice: j,
+                      campo: "designado_id",
+                    },
+                    p.designado_id,
+                    ant?.designado_id,
+                    regraDaParte(reuniao, p.tipo),
+                    `${titulo}: designado`,
+                  )}
                   {par && (p.ajudante_id || editando) && (
                     <>
                       <span className="text-slate-400">{p.tipo === "estudo_biblico" ? "leitor" : "/"}</span>
-                      {celula({ tipo: "parte", reuniao, indice: j, campo: "ajudante_id" }, p.ajudante_id, ant?.ajudante_id, regraAjudante(p.tipo), `${titulo}: ajudante`)}
+                      {celula(
+                        {
+                          tipo: "parte",
+                          reuniao,
+                          indice: j,
+                          campo: "ajudante_id",
+                        },
+                        p.ajudante_id,
+                        ant?.ajudante_id,
+                        regraAjudante(p.tipo),
+                        `${titulo}: ajudante`,
+                      )}
                     </>
                   )}
                 </span>
-              </li>
+              </LinhaMarcavel>
             );
           });
 
@@ -116,19 +153,21 @@ export function SorteioPrevia({
           <section key={s.semana} className="card space-y-2 p-3 text-xs">
             <h3 className="text-sm font-semibold">
               {rotuloSemana(s.semana)}
-              {s.evento !== "normal" && <span className="ml-2 text-xs font-normal text-slate-500">{ROTULO_EVENTO[s.evento]}</span>}
+              {s.evento !== "normal" && (
+                <span className="ml-2 text-xs font-normal text-slate-500">{ROTULO_EVENTO[s.evento]}</span>
+              )}
             </h3>
             <div className="grid gap-x-5 gap-y-2 sm:grid-cols-2">
               {areas.has("meio_semana") && (
                 <div>
                   <h4 className={TITULO}>Meio de semana</h4>
-                  <ul className="divide-y divide-slate-100">{linhasDe("meio_semana", s.meio, a.meio)}</ul>
+                  <ul className="divide-y divide-slate-200">{linhasDe("meio_semana", s.meio, a.meio)}</ul>
                 </div>
               )}
               {areas.has("fim_semana") && (
                 <div>
                   <h4 className={TITULO}>Fim de semana</h4>
-                  <ul className="divide-y divide-slate-100">{linhasDe("fim_semana", s.fim, a.fim)}</ul>
+                  <ul className="divide-y divide-slate-200">{linhasDe("fim_semana", s.fim, a.fim)}</ul>
                 </div>
               )}
               {areas.has("indicadores") && (
@@ -142,7 +181,13 @@ export function SorteioPrevia({
                         return (
                           <span key={chave} className="inline-flex items-center">
                             {k > 0 && !editando ? <span className="mr-1 text-slate-400">,</span> : null}
-                            {celula({ tipo: "apoio", chave }, s.apoio[chave] ?? null, a.apoio[chave], regraApoio(v.tipo as TipoApoio, incluirIrmas), `${v.tipo} ${r}`)}
+                            {celula(
+                              { tipo: "apoio", chave },
+                              s.apoio[chave] ?? null,
+                              a.apoio[chave],
+                              regraApoio(v.tipo as TipoApoio, incluirIrmas),
+                              `${v.tipo} ${r}`,
+                            )}
                           </span>
                         );
                       })}
@@ -155,12 +200,21 @@ export function SorteioPrevia({
                   <h4 className={TITULO}>Campo</h4>
                   <ul>
                     {semCampoFixo.map((x) => (
-                      <li key={x.id} className="flex items-center justify-between gap-2 py-0.5">
+                      <LinhaMarcavel
+                        key={x.id}
+                        className="-mx-1.5 flex items-center justify-between gap-2 rounded-md px-1.5 py-1.5"
+                      >
                         <span className="text-slate-600">
                           {NOMES_DIAS[x.dia_semana]} · {horaCurta(x.horario)}
                         </span>
-                        {celula({ tipo: "campo", saida: x.id }, s.campo[x.id] ?? null, a.campo[x.id], "dirigente_campo", `Campo ${NOMES_DIAS[x.dia_semana]}`)}
-                      </li>
+                        {celula(
+                          { tipo: "campo", saida: x.id },
+                          s.campo[x.id] ?? null,
+                          a.campo[x.id],
+                          "dirigente_campo",
+                          `Campo ${NOMES_DIAS[x.dia_semana]}`,
+                        )}
+                      </LinhaMarcavel>
                     ))}
                   </ul>
                 </div>

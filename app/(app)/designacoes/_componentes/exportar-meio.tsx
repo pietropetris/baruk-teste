@@ -1,7 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, CircleAlert, FileImage, FileText, LoaderCircle, Plus, Share, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  FileImage,
+  FileText,
+  LoaderCircle,
+  Plus,
+  Share,
+  X,
+} from "lucide-react";
 import { carregarFontes } from "@/lib/designacoes/exportacao/desenho";
 import {
   baixar,
@@ -81,7 +91,15 @@ export function ExportarMeio({ semana }: { semana: string }) {
         const todas = folhasMeio(dados);
         const indice = Math.min(folhaAtual, todas.length - 1);
         const canvas = document.createElement("canvas");
-        desenharFolhaMeio(canvas, MODELO.dpiPrevia, fontes, congregacao.current, todas[indice], indice + 1, todas.length);
+        desenharFolhaMeio(
+          canvas,
+          MODELO.dpiPrevia,
+          fontes,
+          congregacao.current,
+          todas[indice],
+          indice + 1,
+          todas.length,
+        );
         setPrevia(canvas.toDataURL("image/jpeg", 0.9));
         setFolhas(todas.length);
         if (indice !== folhaAtual) setFolhaAtual(indice);
@@ -115,8 +133,10 @@ export function ExportarMeio({ semana }: { semana: string }) {
     setBaixando("Preparando…");
     try {
       const [dados, fontes] = await Promise.all([dadosDe(escolhidas), carregarFontes()]);
-      const jpegs = await gerarJpegsMeio({ congregacao: congregacao.current, semanas: dados }, fontes, (feitas, total) =>
-        setBaixando(`Folha ${feitas} de ${total}…`),
+      const jpegs = await gerarJpegsMeio(
+        { congregacao: congregacao.current, semanas: dados },
+        fontes,
+        (feitas, total) => setBaixando(`Folha ${feitas} de ${total}…`),
       );
       const base = `designacoes-meio-de-semana-${escolhidas[0]}${escolhidas.length > 1 ? `-a-${escolhidas.at(-1)}` : ""}`;
       if (formato === "pdf") {
@@ -151,7 +171,7 @@ export function ExportarMeio({ semana }: { semana: string }) {
             className="flex max-h-[95dvh] w-full max-w-5xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:rounded-2xl"
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
-              <h2 className="font-semibold">Exportar reunião do meio de semana</h2>
+              <h2 className="text-xl font-bold">Exportar reunião do meio de semana</h2>
               <button
                 type="button"
                 onClick={() => setAberto(false)}
@@ -176,7 +196,7 @@ export function ExportarMeio({ semana }: { semana: string }) {
                       </button>
                     </span>
                   </div>
-                  <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">
+                  <ul className="max-h-72 divide-y divide-slate-200 overflow-y-auto rounded-xl border border-slate-200">
                     {lista.map((s) => (
                       <li key={s}>
                         <label className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-slate-50">
@@ -191,7 +211,11 @@ export function ExportarMeio({ semana }: { semana: string }) {
                       </li>
                     ))}
                   </ul>
-                  <button type="button" onClick={() => setQuantas((q) => q + 4)} className="btn-secondary w-full py-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setQuantas((q) => q + 4)}
+                    className="btn-secondary w-full py-1.5"
+                  >
                     <Plus className="size-4" />
                     Exibir mais semanas
                   </button>

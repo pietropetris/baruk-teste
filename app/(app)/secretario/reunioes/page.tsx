@@ -3,13 +3,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { CalendarDays, Sun, Users } from "lucide-react";
-import {
-  REUNIOES,
-  resumoDoAno,
-  resumoDoMes,
-  type Assistencia,
-  type Resumo,
-} from "@/lib/assistencia";
+import { REUNIOES, resumoDoAno, resumoDoMes, type Assistencia, type Resumo } from "@/lib/assistencia";
 import {
   anoDeServico,
   deslocarMes,
@@ -81,10 +75,11 @@ async function Conteudo({ mesParam }: { mesParam: string | string[] | undefined 
       {/* Celular: título e ⋮ na 1ª linha, seletor de mês embaixo. A partir de
           "sm": título, ⋮ e seletor na mesma linha (seletor no canto direito). */}
       <div className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-4 sm:grid-cols-[1fr_auto_auto]">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Assistência às reuniões</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Assistência às reuniões</h1>
         <OpcoesMedias valor={mediasAnuais} />
         <div className="col-span-2 sm:col-span-1">
           <SeletorMes
+            solto
             mes={mes}
             anterior={`/secretario/reunioes?mes=${deslocarMes(mes, -1)}`}
             proximo={deslocarMes(mes, 1) <= hoje ? `/secretario/reunioes?mes=${deslocarMes(mes, 1)}` : null}
@@ -122,14 +117,14 @@ async function Conteudo({ mesParam }: { mesParam: string | string[] | undefined 
           coluna. Tela larga: as quatro numa linha (fim de semana anual no fim). */}
       <div className={`grid grid-cols-2 gap-3 ${mostrarAnuais ? "lg:grid-cols-4" : ""}`}>
         <Metrica
-          icone={<Sun className="size-3.5" />}
+          icone={<Sun className="size-5" />}
           titulo="Fim de semana"
           periodo="Média mensal"
           copia={`média do fim de semana de ${nomeMes}`}
           resumo={resumoDoMes(lista, mes, fds)}
         />
         <Metrica
-          icone={<Users className="size-3.5" />}
+          icone={<Users className="size-5" />}
           titulo="Meio de semana"
           periodo="Média mensal"
           copia={`média do meio de semana de ${nomeMes}`}
@@ -156,8 +151,7 @@ async function Conteudo({ mesParam }: { mesParam: string | string[] | undefined 
         )}
       </div>
 
-      <section className="space-y-3">
-        <h2 className="font-semibold text-slate-900">Relatório de Assistência</h2>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <FormAssistencia
           key={mes}
           mes={mes}
@@ -165,11 +159,10 @@ async function Conteudo({ mesParam }: { mesParam: string | string[] | undefined 
           lancadas={lista.filter((a) => a.mes === mes)}
           leituraIa={leituraIaDisponivel()}
         />
-      </section>
-
-      <AnoDeServico lista={lista} ano={anoMes} hoje={hoje} mesAtivo={mes}>
-        <ExportarS88 ano={anoMes} modelo={await modeloS88} />
-      </AnoDeServico>
+        <AnoDeServico lista={lista} ano={anoMes} hoje={hoje} mesAtivo={mes}>
+          <ExportarS88 ano={anoMes} modelo={await modeloS88} />
+        </AnoDeServico>
+      </div>
     </div>
   );
 }
@@ -200,22 +193,22 @@ function Metrica({
     <div
       className={`${destaque ? "rounded-2xl bg-primaria-600 p-4 text-white shadow-sm sm:p-5" : "card p-4 sm:p-5"} ${className}`}
     >
-      <p
-        className={`flex items-center gap-[11px] text-xs font-medium ${destaque ? "text-primaria-100" : "text-slate-500"}`}
-      >
-        <span className="shrink-0">{icone}</span>
-        <span>
-          {titulo}
-          <span className="block">{periodo}</span>
+      <p className="flex items-center gap-3">
+        <span
+          className={`flex size-9 shrink-0 items-center justify-center rounded-xl sm:size-10 ${destaque ? "bg-white/15 text-white" : "bg-primaria-100 text-primaria-700"}`}
+        >
+          {icone}
+        </span>
+        <span className={`text-xs leading-tight ${destaque ? "text-primaria-100" : "text-slate-500"}`}>
+          <span className={`block text-sm font-bold ${destaque ? "text-white" : "text-slate-900"}`}>{titulo}</span>
+          {periodo}
         </span>
       </p>
-      <div className="mt-[13px] mb-[5px] flex items-center gap-2">
-        <p className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
-          {resumo.media?.toLocaleString("pt-BR") ?? "—"}
-        </p>
-        {resumo.media !== null && <CopiarBotao valor={resumo.media} rotulo={copia} claro={destaque} />}
+      <div className="mt-3 mb-1 flex items-center gap-2.5">
+        <p className="text-4xl font-bold tracking-tight tabular-nums">{resumo.media?.toLocaleString("pt-BR") ?? "—"}</p>
+        {resumo.media !== null && <CopiarBotao valor={resumo.media} rotulo={copia} claro={destaque} caixa />}
       </div>
-      <p className={`mt-1 text-xs ${destaque ? "text-primaria-100" : "text-slate-500"}`}>
+      <p className={`mt-1 text-xs sm:text-sm ${destaque ? "text-primaria-100" : "text-slate-500"}`}>
         {resumo.reunioes === 0
           ? "Nenhuma reunião lançada"
           : `${resumo.reunioes} ${resumo.reunioes === 1 ? "reunião" : "reuniões"} · total ${resumo.total.toLocaleString("pt-BR")}`}
@@ -245,8 +238,8 @@ function AnoDeServico({
       <span className="text-slate-300">—</span>
     ) : (
       <>
-        <span className="font-medium text-slate-900 tabular-nums">{r.media}</span>
-        <span className="ml-1.5 hidden text-xs text-slate-400 sm:inline">
+        <span className="text-base font-bold text-slate-900 tabular-nums">{r.media}</span>
+        <span className="ml-1.5 text-xs text-slate-400">
           {r.reunioes} reun. · {r.total.toLocaleString("pt-BR")}
         </span>
       </>
@@ -254,26 +247,26 @@ function AnoDeServico({
 
   return (
     <section className="card overflow-hidden">
-      <h2 className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 font-semibold text-slate-900 sm:px-5">
-        <CalendarDays className="size-4 text-primaria-600" />
+      <h2 className="flex items-center gap-2.5 px-5 pt-5 pb-3 text-xl font-bold text-slate-900">
+        <CalendarDays className="size-5 text-primaria-700" />
         Ano de serviço {rotuloAnoDeServico(ano)}
       </h2>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium tracking-wide text-slate-500 uppercase">
-              <th className="px-4 py-2.5 sm:px-5">Mês</th>
+            <tr className="bg-slate-200/50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+              <th className="px-5 py-3">Mês</th>
               {REUNIOES.map((r) => (
-                <th key={r.valor} className="px-4 py-2.5">
-                  {r.rotulo} <span className="normal-case">(média)</span>
+                <th key={r.valor} className="px-2 py-3 sm:px-4">
+                  {r.rotulo} <span>(média)</span>
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody>
             {meses.map((m) => (
-              <tr key={m} className={m === mesAtivo ? "bg-primaria-50/50" : m > hoje ? "text-slate-300" : ""}>
-                <td className="px-4 py-2.5 sm:px-5">
+              <tr key={m} className={m === mesAtivo ? "bg-primaria-100" : m > hoje ? "text-slate-400" : ""}>
+                <td className="px-5 py-2.5">
                   {m > hoje ? (
                     rotuloMesTitulo(m)
                   ) : (
@@ -283,7 +276,7 @@ function AnoDeServico({
                   )}
                 </td>
                 {REUNIOES.map((r) => (
-                  <td key={r.valor} className="px-4 py-2.5">
+                  <td key={r.valor} className="px-2 py-2.5 sm:px-4">
                     {m > hoje ? null : celula(resumoDoMes(lista, m, r.valor))}
                   </td>
                 ))}
@@ -291,10 +284,10 @@ function AnoDeServico({
             ))}
           </tbody>
           <tfoot>
-            <tr className="border-t border-slate-200 bg-slate-50 font-medium">
-              <td className="px-4 py-2.5 sm:px-5">Ano</td>
+            <tr className="border-t border-slate-200 bg-slate-200/50 font-bold">
+              <td className="px-5 py-3.5">Ano</td>
               {REUNIOES.map((r) => (
-                <td key={r.valor} className="px-4 py-2.5">
+                <td key={r.valor} className="px-2 py-3.5 sm:px-4">
                   {celula(resumoDoAno(lista, ano, r.valor))}
                 </td>
               ))}

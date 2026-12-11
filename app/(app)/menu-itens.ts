@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import type { Aba } from "./_visao/abas-area";
 import { ABAS_MEU_RELATORIO } from "./(meu)/abas";
-import { abasLembretes } from "./lembretes/abas";
 import { abasDoSecretario } from "./secretario/abas";
 import { ABAS_ADMINISTRACAO } from "./administracao/abas";
 import { abasDesignacoes } from "./designacoes/abas";
@@ -47,7 +46,12 @@ export type Item = { rotulo: string; icone: LucideIcon } & ({ href: string } | {
 /** Itens do menu, na ordem; os de área com abas trazem os `subitens`. Usado pela barra lateral e pelo ⋮ do celular. */
 export function itensDoMenu(m: MenuLateral): Item[] {
   const itens: Item[] = [];
-  if (m.temCadastro) itens.push({ rotulo: "Meu Relatório", icone: ClipboardPen, subitens: ABAS_MEU_RELATORIO });
+  if (m.temCadastro)
+    itens.push({
+      rotulo: "Meu Relatório",
+      icone: ClipboardPen,
+      subitens: ABAS_MEU_RELATORIO,
+    });
   if (m.temCadastro && !m.secretario) {
     itens.push({
       rotulo: m.registros === "proprio" ? "Meu Registro" : "Registros",
@@ -55,19 +59,42 @@ export function itensDoMenu(m: MenuLateral): Item[] {
       href: "/registros",
     });
   }
-  if (m.temCadastro) itens.push({ rotulo: "Designações", icone: CalendarRange, subitens: abasDesignacoes(m.sorteioDesignacoes) });
+  if (m.temCadastro)
+    itens.push({
+      rotulo: "Designações",
+      icone: CalendarRange,
+      subitens: abasDesignacoes(m.sorteioDesignacoes),
+    });
   if (m.territorios) {
     const abas = abasTerritorios(m.territorios);
     if (abas.length) itens.push({ rotulo: "Territórios", icone: IconeMapa, subitens: abas });
   }
-  if (m.temCadastro) itens.push({ rotulo: "Testemunho público", icone: Megaphone, subitens: ABAS_TP });
+  if (m.temCadastro)
+    itens.push({
+      rotulo: "Testemunho público",
+      icone: Megaphone,
+      subitens: ABAS_TP,
+    });
   if (m.superintendente) itens.push({ rotulo: "Meu Grupo", icone: UsersRound, href: "/grupo" });
-  if (m.secretario) itens.push({ rotulo: "Visão Congregacional", icone: Users, subitens: abasDoSecretario() });
-  if (m.lembretes) itens.push({ rotulo: "Lembretes", icone: Bell, subitens: abasLembretes(m.lembretes.funcoes, m.lembretes.manutencao) });
+  if (m.secretario)
+    itens.push({
+      rotulo: "Visão Congregacional",
+      icone: Users,
+      subitens: abasDoSecretario(),
+    });
+  if (m.lembretes) itens.push({ rotulo: "Lembretes", icone: Bell, href: "/lembretes" });
   if (m.administracao === "completa") {
-    itens.push({ rotulo: "Administração", icone: ShieldCheck, subitens: ABAS_ADMINISTRACAO });
+    itens.push({
+      rotulo: "Administração",
+      icone: ShieldCheck,
+      subitens: ABAS_ADMINISTRACAO,
+    });
   } else if (m.administracao === "funcoes") {
-    itens.push({ rotulo: "Administração", icone: ShieldCheck, href: "/administracao" });
+    itens.push({
+      rotulo: "Administração",
+      icone: ShieldCheck,
+      href: "/administracao",
+    });
   }
   if (m.adminInstalacao) itens.push({ rotulo: "Instalação", icone: Server, href: "/instalacao" });
   return itens;

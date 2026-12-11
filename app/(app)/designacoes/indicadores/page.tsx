@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { Info } from "lucide-react";
 import type { Metadata } from "next";
 import { apoioRecente, getBaseDesignacoes, getSemana, type BaseDesignacoes } from "@/lib/designacoes/dados";
 import { deslocarSemana, quantasSemanas, semanaDaUrl } from "@/lib/designacoes/semana";
@@ -44,22 +45,25 @@ async function Conteudo({
 
   return (
     <div className="space-y-5">
-      <Cabecalho
-        titulo="Indicadores e som"
-        caminho={CAMINHO}
-        semana={semana}
-        semanas={quantas}
-      />
+      <Cabecalho titulo="Indicadores e som" caminho={CAMINHO} semana={semana} semanas={quantas} />
       {listaSemanas(semana, quantas).map((s) => (
         <Semana key={s} semana={s} varias={quantas > 1} base={base} />
       ))}
       {quantas > 1 && <MaisSemanas caminho={CAMINHO} semana={semana} quantas={quantas} />}
-      <p className="text-xs text-slate-500">
-        Indicadores: irmãos batizados. Som e microfone volante: batizados (irmãs com &quot;Incluir irmãs&quot;). A lista
-        de cada vaga começa por quem não tem parte na reunião, depois por quem tem menos partes e menos minutos, e
-        alterna com quem fez essas designações nas últimas {SEMANAS_HISTORICO} semanas.
+      <p className="flex items-start gap-3 rounded-2xl bg-slate-200/50 p-4 text-sm leading-relaxed text-slate-600">
+        <Info className="mt-0.5 size-5 shrink-0" />
+        <span>
+          Indicadores: irmãos batizados. Som e microfone volante: batizados (irmãs com &quot;Incluir irmãs&quot;). A
+          lista de cada vaga começa por quem não tem parte na reunião, depois por quem tem menos partes e menos minutos,
+          e alterna com quem fez essas designações nas últimas {SEMANAS_HISTORICO} semanas.
+        </span>
       </p>
-      <RodapeAcoes caminho={CAMINHO} semana={semana} semanas={quantas} podeMultiplas={base.areas.has("indicadores")} />
+      <RodapeAcoes
+        caminho={CAMINHO}
+        semana={semana}
+        semanas={quantas}
+        podeMultiplas={base.areas.has("indicadores") && quantas > 1}
+      />
     </div>
   );
 }
@@ -83,6 +87,7 @@ async function Semana({ semana, varias, base }: { semana: string; varias: boolea
           pessoas={base.pessoas}
           podeEditar={base.areas.has("indicadores")}
           apoioRecente={Object.fromEntries(recente)}
+          varias={varias}
         />
       )}
     </BlocoSemana>

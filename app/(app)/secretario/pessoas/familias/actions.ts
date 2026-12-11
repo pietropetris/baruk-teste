@@ -29,7 +29,10 @@ export async function definirSituacaoPartes(pessoaId: unknown, situacao: unknown
   if (!SITUACOES.includes(situacao as SituacaoPartes)) return falha("Situação inválida.");
   const ctx = await secretarioDaAcao();
   if (!ctx) return falha("Apenas o secretário define a situação para partes.");
-  const { error } = await ctx.supabase.rpc("definir_situacao_partes", { alvo: pessoaId, nova_situacao: situacao });
+  const { error } = await ctx.supabase.rpc("definir_situacao_partes", {
+    alvo: pessoaId,
+    nova_situacao: situacao,
+  });
   return resultado(error, "Não foi possível salvar a situação.");
 }
 
@@ -39,7 +42,10 @@ export async function definirDirigenteCampo(pessoaId: unknown, ligado: unknown):
   if (typeof ligado !== "boolean") return falha("Valor inválido.");
   const ctx = await secretarioDaAcao();
   if (!ctx) return falha("Apenas o secretário define o dirigente de campo.");
-  const { error } = await ctx.supabase.rpc("definir_dirigente_campo", { alvo: pessoaId, novo: ligado });
+  const { error } = await ctx.supabase.rpc("definir_dirigente_campo", {
+    alvo: pessoaId,
+    novo: ligado,
+  });
   return resultado(error, "Não foi possível salvar.");
 }
 

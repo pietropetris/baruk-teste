@@ -22,18 +22,38 @@ export async function solicitarExclusao(_prev: ExclusaoState, formData: FormData
   const valores = { abrangencia, mensagem };
 
   if (abrangencia !== "todos" && abrangencia !== "acesso") {
-    return { status: "erro", mensagem: "Escolha o que deve ser excluído.", valores };
+    return {
+      status: "erro",
+      mensagem: "Escolha o que deve ser excluído.",
+      valores,
+    };
   }
-  if (mensagem.length > 1000) return { status: "erro", mensagem: "A mensagem pode ter até 1000 caracteres.", valores };
+  if (mensagem.length > 1000)
+    return {
+      status: "erro",
+      mensagem: "A mensagem pode ter até 1000 caracteres.",
+      valores,
+    };
   if (formData.get("ciente") !== "1") {
-    return { status: "erro", mensagem: "Confirme que leu como o pedido é tratado.", valores };
+    return {
+      status: "erro",
+      mensagem: "Confirme que leu como o pedido é tratado.",
+      valores,
+    };
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc("solicitar_exclusao", { abrangencia, mensagem: mensagem || null });
+  const { error } = await supabase.rpc("solicitar_exclusao", {
+    abrangencia,
+    mensagem: mensagem || null,
+  });
   if (error) {
     console.error("Erro ao solicitar exclusão:", error);
-    return { status: "erro", mensagem: mensagemDoBanco(error, "Não foi possível enviar o pedido."), valores };
+    return {
+      status: "erro",
+      mensagem: mensagemDoBanco(error, "Não foi possível enviar o pedido."),
+      valores,
+    };
   }
 
   // E-mail ao administrador (se o SMTP estiver configurado), depois da resposta.
@@ -41,5 +61,8 @@ export async function solicitarExclusao(_prev: ExclusaoState, formData: FormData
   after(() => avisarAdministradoresExclusao(origem));
 
   refresh();
-  return { status: "sucesso", mensagem: "Pedido enviado. Você verá a resposta nesta tela." };
+  return {
+    status: "sucesso",
+    mensagem: "Pedido enviado. Você verá a resposta nesta tela.",
+  };
 }

@@ -37,7 +37,7 @@ async function Eventos() {
   return (
     <>
       {prefs && (
-        <section className="card overflow-hidden">
+        <section className="card overflow-hidden rounded-3xl">
           <AvisoEventos inicial={prefs.eventos} />
         </section>
       )}

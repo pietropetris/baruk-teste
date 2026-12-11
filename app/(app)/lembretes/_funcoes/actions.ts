@@ -24,7 +24,11 @@ export async function salvarLembreteFuncao(tipo: unknown, dados: unknown): Promi
     .select("funcao")
     .eq("pessoa_id", pessoa.id)
     .eq("congregacao_id", pessoa.congregacao_id);
-  const papel = papelLembrete(tipo, pessoa.funcoes, (servos ?? []).map((s) => s.funcao as FuncaoServo));
+  const papel = papelLembrete(
+    tipo,
+    pessoa.funcoes,
+    (servos ?? []).map((s) => s.funcao as FuncaoServo),
+  );
   if (!papel) return falha("Este lembrete não faz parte da sua função.");
   const config = lerConfig(tipo, dados, papel);
   if (!config) return falha("Escolha inválida.");
@@ -45,7 +49,11 @@ export async function responderLembrete(tipo: unknown, referencia: unknown, resp
   }
   const { supabase, pessoa } = await getPessoa();
   if (!pessoa) return falha("Seu cadastro não está ativo.");
-  const { error } = await supabase.rpc("responder_lembrete", { tipo_lembrete: tipo, ciclo: referencia, resposta });
+  const { error } = await supabase.rpc("responder_lembrete", {
+    tipo_lembrete: tipo,
+    ciclo: referencia,
+    resposta,
+  });
   if (error) {
     console.error("Erro ao responder lembrete:", error);
     return falha(mensagemDoBanco(error, "Não foi possível registrar a resposta."));

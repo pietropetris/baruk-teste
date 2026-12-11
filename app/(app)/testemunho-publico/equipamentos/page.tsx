@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { getBaseTP } from "@/lib/tp/dados";
 import { getPessoa } from "@/lib/pessoa";
 import { CadastroIndisponivel } from "../../_visao/cadastro-indisponivel";
-import { Equipamentos } from "../_componentes/equipamentos";
+import { Equipamentos } from "../../campo/_componentes/equipamentos";
 
 export const metadata: Metadata = { title: "Carrinhos, displays e mesas" };
 
@@ -24,9 +24,10 @@ async function Conteudo() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Carrinhos, displays e mesas</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Carrinhos, displays e mesas</h1>
         <p className="mt-1 text-sm text-slate-500">
-          O superintendente de serviço cadastra conforme a quantia real. Em manutenção, a unidade fica indisponível para os horários.
+          O superintendente de serviço cadastra conforme a quantia real. Em manutenção, a unidade fica indisponível para
+          os horários.
         </p>
       </div>
       <Equipamentos equipamentos={tp.equipamentos} grupos={tp.grupos} perm={tp.perm} />

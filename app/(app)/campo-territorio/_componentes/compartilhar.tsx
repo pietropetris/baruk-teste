@@ -33,7 +33,10 @@ export function Compartilhar({
   const [lista, setLista] = useState<Compartilhamento[]>([]);
   const [capitao, setCapitao] = useState("");
   const [parte, setParte] = useState(CASAS_SEM_MARCAR);
-  const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [mensagem, setMensagem] = useState<{
+    ok: boolean;
+    texto: string;
+  } | null>(null);
   const [ocupado, iniciar] = useTransition();
 
   useEffect(() => {
@@ -83,7 +86,7 @@ export function Compartilhar({
       </p>
 
       {lista.length > 0 && (
-        <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100 text-sm">
+        <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 text-sm">
           {lista.map((c) => (
             <li key={c.id} className="flex items-center justify-between gap-2 px-3 py-2">
               <span>

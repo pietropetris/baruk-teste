@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { CalendarPlus, CircleAlert, LoaderCircle, Pencil, Trash2, X } from "lucide-react";
+import { CalendarDays, CalendarPlus, CircleAlert, LoaderCircle, Pencil, Trash2, X } from "lucide-react";
 import { CampoData } from "../../../_visao/campo-data";
 import { TIPOS_EVENTO, horaCurta, nomeDoEvento, quandoDoEvento, type Evento } from "@/lib/eventos";
 import { excluirEvento, salvarEvento, type EventoState } from "./actions";
@@ -33,15 +33,19 @@ export function AgendaEventos({ eventos, hoje, podeEditar }: { eventos: Evento[]
 
   return (
     // Sem overflow-hidden: o calendário do campo de data abre por cima da borda do card.
-    <section className="card">
-      <div className="flex items-center gap-3 px-5 pt-5 pb-4 sm:px-6">
+    <section className="card rounded-3xl">
+      <div className="flex items-center gap-3 px-6 py-5">
         <div className="min-w-0 flex-1">
-          <h2 className="font-semibold">Próximos eventos</h2>
-          <p className="mt-1 text-sm text-slate-500">Os eventos da congregação, em ordem de data.</p>
+          <h2 className="text-xl font-bold">Próximos eventos</h2>
+          <p className="mt-1 text-base text-slate-500">Os eventos da congregação, em ordem de data.</p>
         </div>
         {podeEditar && editando === null && (
-          <button type="button" onClick={() => setEditando(0)} className="btn-primary shrink-0">
-            <CalendarPlus className="size-4" />
+          <button
+            type="button"
+            onClick={() => setEditando(0)}
+            className="btn-primary h-12 shrink-0 rounded-xl px-5 text-base font-bold"
+          >
+            <CalendarPlus className="size-5" />
             <span className="hidden sm:inline">Novo evento</span>
             <span className="sr-only sm:hidden">Novo evento</span>
           </button>
@@ -49,24 +53,31 @@ export function AgendaEventos({ eventos, hoje, podeEditar }: { eventos: Evento[]
       </div>
 
       {podeEditar && editando === 0 && (
-        <div className="border-t border-slate-100 bg-slate-50/60 px-5 py-4 sm:px-6">
+        <div className="border-t border-slate-200 bg-slate-50/60 px-5 py-4 sm:px-6">
           <FormularioEvento aoFechar={() => setEditando(null)} />
         </div>
       )}
 
       {erro && (
-        <p role="alert" className="flex items-center gap-2 border-t border-slate-100 px-5 py-3 text-sm text-red-700 sm:px-6">
+        <p
+          role="alert"
+          className="flex items-center gap-2 border-t border-slate-200 px-5 py-3 text-sm text-red-700 sm:px-6"
+        >
           <CircleAlert className="size-4 shrink-0" />
           {erro}
         </p>
       )}
 
       {eventos.length === 0 ? (
-        <p className="border-t border-slate-100 px-5 py-6 text-sm text-slate-500 sm:px-6">
-          Nenhum evento marcado.{podeEditar ? " Use “Novo evento” para adicionar o primeiro." : ""}
-        </p>
+        <div className="flex flex-col items-center gap-4 border-t border-slate-200 px-6 py-12 text-center text-base text-slate-500">
+          <CalendarDays className="size-10 text-slate-400" />
+          <p>
+            Nenhum evento marcado.
+            {podeEditar ? " Use “Novo evento” para adicionar o primeiro." : ""}
+          </p>
+        </div>
       ) : (
-        <ul className="divide-y divide-slate-100 border-t border-slate-100">
+        <ul className="divide-y divide-slate-200 border-t border-slate-200">
           {eventos.map((e) => {
             const p = partesDaData(e.data);
             if (podeEditar && editando === e.id) {
@@ -86,12 +97,12 @@ export function AgendaEventos({ eventos, hoje, podeEditar }: { eventos: Evento[]
                   <span className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
                     {nomeDoEvento(e)}
                     {e.data === hoje && (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-normal text-amber-800">hoje</span>
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-normal text-amber-800">
+                        hoje
+                      </span>
                     )}
                   </span>
-                  <span className="block text-slate-500">
-                    {quandoDoEvento(e)}
-                  </span>
+                  <span className="block text-slate-500">{quandoDoEvento(e)}</span>
                   {e.observacao && <span className="block text-slate-600">{e.observacao}</span>}
                 </span>
                 {podeEditar && (
@@ -111,7 +122,11 @@ export function AgendaEventos({ eventos, hoje, podeEditar }: { eventos: Evento[]
                       aria-label={`Excluir ${nomeDoEvento(e)}`}
                       className="rounded-md p-2 text-slate-400 transition hover:bg-slate-100 hover:text-red-600"
                     >
-                      {excluindo === e.id ? <LoaderCircle className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                      {excluindo === e.id ? (
+                        <LoaderCircle className="size-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="size-4" />
+                      )}
                     </button>
                   </span>
                 )}
@@ -144,7 +159,14 @@ function FormularioEvento({ evento, aoFechar }: { evento?: Evento; aoFechar: () 
           <label htmlFor={`tipo-${sufixo}`} className="label">
             Tipo de evento
           </label>
-          <select id={`tipo-${sufixo}`} name="tipo" required value={tipo} onChange={(e) => setTipo(e.target.value)} className="input">
+          <select
+            id={`tipo-${sufixo}`}
+            name="tipo"
+            required
+            value={tipo}
+            onChange={(e) => setTipo(e.target.value)}
+            className="input"
+          >
             <option value="" disabled>
               Escolha…
             </option>

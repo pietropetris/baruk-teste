@@ -4,10 +4,19 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { EllipsisVertical, type LucideIcon } from "lucide-react";
 
-export type Aba = { href: string; rotulo: string; icone: LucideIcon; exato?: boolean };
+export type Aba = {
+  href: string;
+  rotulo: string;
+  icone: LucideIcon;
+  exato?: boolean;
+  /** Outros endereços em que a aba também fica ativa (ex.: abas internas da mesma página). */
+  tambem?: string[];
+};
 
 const ativa = (pathname: string | null, a: Aba) =>
-  pathname !== null && (a.exato ? pathname === a.href : pathname.startsWith(a.href));
+  pathname !== null &&
+  ((a.exato ? pathname === a.href : pathname.startsWith(a.href)) ||
+    (a.tambem ?? []).some((p) => pathname.startsWith(p)));
 
 /**
  * Abas de uma área (secretário, Meu relatório): no topo a partir de "sm" e
@@ -40,7 +49,10 @@ export function AbasArea({
  */
 function AbasTopo({ rotulo, abas, pathname }: { rotulo: string; abas: Aba[]; pathname: string | null }) {
   return (
-    <nav aria-label={rotulo} className="hidden justify-center gap-1 shadow-[inset_0_-1px_0_var(--color-slate-200)] sm:flex lg:hidden">
+    <nav
+      aria-label={rotulo}
+      className="hidden justify-center gap-1 shadow-[inset_0_-1px_0_var(--color-slate-200)] sm:flex lg:hidden"
+    >
       {abas.map((a) => {
         const atual = ativa(pathname, a);
         const Icone = a.icone;
@@ -152,7 +164,7 @@ function BarraInferior({
             {aberto && (
               <div
                 role="menu"
-                className="absolute right-2 bottom-full mb-2 w-44 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
+                className="absolute right-2 bottom-full mb-2 w-44 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
               >
                 {secundarias.map((a) => {
                   const atual = ativa(pathname, a);

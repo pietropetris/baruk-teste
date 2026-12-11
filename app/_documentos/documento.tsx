@@ -26,12 +26,12 @@ export function Documento({
         Voltar ao Baruk
       </Link>
       <article className="card mt-4 space-y-6 p-6 sm:p-8">
-        <header className="space-y-3 border-b border-slate-100 pb-5">
+        <header className="space-y-3 border-b border-slate-200 pb-5">
           <p className="flex items-center gap-2 text-sm font-semibold text-primaria-700">
             <LogoPena className="size-5" />
             Baruk
           </p>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{titulo}</h1>
+          <h1 className="text-3xl font-bold tracking-tight">{titulo}</h1>
           <p className="text-sm text-slate-500">Última alteração: {ultimaAlteracao}</p>
           {aviso}
         </header>

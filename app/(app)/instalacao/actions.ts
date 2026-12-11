@@ -25,18 +25,32 @@ export async function criarCongregacao(_prev: InstalacaoState, formData: FormDat
   const valores = { numero: numeroTexto, nome };
   const numero = Number(numeroTexto);
   if (!/^\d{1,9}$/.test(numeroTexto) || numero <= 0) {
-    return { status: "erro", mensagem: "Informe o número oficial da congregação.", valores };
+    return {
+      status: "erro",
+      mensagem: "Informe o número oficial da congregação.",
+      valores,
+    };
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc("criar_congregacao", { numero, nome_congregacao: nome });
+  const { error } = await supabase.rpc("criar_congregacao", {
+    numero,
+    nome_congregacao: nome,
+  });
   if (error) {
     console.error("Erro ao criar congregação:", error);
-    return { status: "erro", mensagem: mensagemDoBanco(error, "Não foi possível criar a congregação."), valores };
+    return {
+      status: "erro",
+      mensagem: mensagemDoBanco(error, "Não foi possível criar a congregação."),
+      valores,
+    };
   }
 
   refresh();
-  return { status: "sucesso", mensagem: "Congregação criada. Agora defina o coordenador." };
+  return {
+    status: "sucesso",
+    mensagem: "Congregação criada. Agora defina o coordenador.",
+  };
 }
 
 /**
@@ -45,8 +59,12 @@ export async function criarCongregacao(_prev: InstalacaoState, formData: FormDat
  */
 export async function definirCoordenador(_prev: InstalacaoState, formData: FormData): Promise<InstalacaoState> {
   const congregacao = Number(formData.get("congregacao") ?? "");
-  const nome = String(formData.get("nome") ?? "").trim().replace(/\s+/g, " ");
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const nome = String(formData.get("nome") ?? "")
+    .trim()
+    .replace(/\s+/g, " ");
+  const email = String(formData.get("email") ?? "")
+    .trim()
+    .toLowerCase();
   const acumular = formData.get("acumular") === "1";
   const valores = { nome, email };
 
@@ -64,7 +82,9 @@ export async function definirCoordenador(_prev: InstalacaoState, formData: FormD
     console.error("Erro ao definir coordenador:", error);
     return {
       status: "erro",
-      mensagem: error ? mensagemDoBanco(error, "Não foi possível definir o coordenador.") : "Não foi possível definir o coordenador.",
+      mensagem: error
+        ? mensagemDoBanco(error, "Não foi possível definir o coordenador.")
+        : "Não foi possível definir o coordenador.",
       valores,
     };
   }
@@ -79,16 +99,29 @@ export async function definirCoordenador(_prev: InstalacaoState, formData: FormD
     .maybeSingle<{ id: string; nome: string; usuario_id: string | null }>();
 
   if (pessoa?.usuario_id) {
-    return { status: "sucesso", mensagem: `${nome} é o coordenador. Ele já tem acesso ao app.` };
+    return {
+      status: "sucesso",
+      mensagem: `${nome} é o coordenador. Ele já tem acesso ao app.`,
+    };
   }
   if (!email || !pessoa) {
-    return { status: "sucesso", mensagem: `${nome} é o coordenador. Informe o e-mail dele para enviar o convite.` };
+    return {
+      status: "sucesso",
+      mensagem: `${nome} é o coordenador. Informe o e-mail dele para enviar o convite.`,
+    };
   }
   const erroConvite = await enviarConvite(pessoa, email);
   if (erroConvite) {
-    return { status: "erro", mensagem: `${nome} é o coordenador, mas o convite falhou: ${erroConvite}`, valores };
+    return {
+      status: "erro",
+      mensagem: `${nome} é o coordenador, mas o convite falhou: ${erroConvite}`,
+      valores,
+    };
   }
-  return { status: "sucesso", mensagem: `${nome} é o coordenador. Convite enviado para ${email}.` };
+  return {
+    status: "sucesso",
+    mensagem: `${nome} é o coordenador. Convite enviado para ${email}.`,
+  };
 }
 
 /** Responde um pedido de exclusão de dados (concluído ou recusado). */
@@ -99,9 +132,14 @@ export async function responderExclusao(_prev: InstalacaoState, formData: FormDa
   const valores = { resposta };
 
   if (!Number.isInteger(solicitacao) || solicitacao <= 0) return { status: "erro", mensagem: "Pedido inválido." };
-  if (situacao !== "concluida" && situacao !== "recusada") return { status: "erro", mensagem: "Escolha a resposta.", valores };
+  if (situacao !== "concluida" && situacao !== "recusada")
+    return { status: "erro", mensagem: "Escolha a resposta.", valores };
   if (situacao === "recusada" && !resposta) {
-    return { status: "erro", mensagem: "Explique o motivo ao recusar.", valores };
+    return {
+      status: "erro",
+      mensagem: "Explique o motivo ao recusar.",
+      valores,
+    };
   }
 
   const supabase = await createClient();
@@ -112,7 +150,11 @@ export async function responderExclusao(_prev: InstalacaoState, formData: FormDa
   });
   if (error) {
     console.error("Erro ao responder pedido de exclusão:", error);
-    return { status: "erro", mensagem: mensagemDoBanco(error, "Não foi possível responder o pedido."), valores };
+    return {
+      status: "erro",
+      mensagem: mensagemDoBanco(error, "Não foi possível responder o pedido."),
+      valores,
+    };
   }
 
   refresh();
@@ -128,14 +170,19 @@ export async function desligarExigir2FA(congregacao: number): Promise<{ ok: true
   const { error } = await supabase.rpc("desligar_exigir_2fa", { congregacao });
   if (error) {
     console.error("Erro ao desligar a exigência do 2FA:", error);
-    return { ok: false, mensagem: mensagemDoBanco(error, "Não foi possível desligar a exigência.") };
+    return {
+      ok: false,
+      mensagem: mensagemDoBanco(error, "Não foi possível desligar a exigência."),
+    };
   }
   refresh();
   return { ok: true };
 }
 
 /** Remove o app autenticador do coordenador de uma congregação; ele cadastra outro no próximo acesso. */
-export async function redefinir2FACoordenador(congregacao: number): Promise<{ ok: true } | { ok: false; mensagem: string }> {
+export async function redefinir2FACoordenador(
+  congregacao: number,
+): Promise<{ ok: true } | { ok: false; mensagem: string }> {
   if (!Number.isInteger(congregacao) || congregacao <= 0) return { ok: false, mensagem: "Congregação inválida." };
   const supabase = await createClient();
   // Confere (no banco) que quem chama é o administrador da instalação.
@@ -150,9 +197,17 @@ export async function redefinir2FACoordenador(congregacao: number): Promise<{ ok
     .eq("ativo", true)
     .contains("funcoes", ["coordenador"])
     .maybeSingle<{ usuario_id: string | null }>();
-  if (!coordenador?.usuario_id) return { ok: false, mensagem: "O coordenador ainda não tem acesso ao app." };
+  if (!coordenador?.usuario_id)
+    return {
+      ok: false,
+      mensagem: "O coordenador ainda não tem acesso ao app.",
+    };
   const ok = await redefinirSegundoFator(coordenador.usuario_id);
-  if (!ok) return { ok: false, mensagem: "Não foi possível redefinir agora. Tente de novo." };
+  if (!ok)
+    return {
+      ok: false,
+      mensagem: "Não foi possível redefinir agora. Tente de novo.",
+    };
   refresh();
   return { ok: true };
 }

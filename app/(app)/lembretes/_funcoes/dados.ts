@@ -63,7 +63,9 @@ export async function carregarLembretes(): Promise<ItemLembrete[] | null> {
         }
       : configPadrao(def.tipo, servos, pessoa.funcoes);
     const ciclo = cicloAtual(def.tipo, config, agora);
-    const estado = estadoDe((ciclosRes.data ?? []).find((c) => c.tipo === def.tipo && c.referencia === ciclo.referencia));
+    const estado = estadoDe(
+      (ciclosRes.data ?? []).find((c) => c.tipo === def.tipo && c.referencia === ciclo.referencia),
+    );
     return {
       tipo: def.tipo,
       papel,

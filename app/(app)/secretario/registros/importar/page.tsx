@@ -19,10 +19,10 @@ export default function ImportarRegistrosPage() {
         Registros de Publicador
       </Link>
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Importar registros</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Importar registros</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Histórico de quem vem de outra congregação (JSON exportado pelo Baruk) ou de planilhas
-          antigas (CSV no formato da exportação). Nada é gravado antes da sua confirmação.
+          Histórico de quem vem de outra congregação (JSON exportado pelo Baruk) ou de planilhas antigas (CSV no formato
+          da exportação). Nada é gravado antes da sua confirmação.
         </p>
       </div>
       <Suspense fallback={<div className="skeleton h-64 rounded-2xl" />}>

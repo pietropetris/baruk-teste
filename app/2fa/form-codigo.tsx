@@ -61,12 +61,19 @@ export function FormCodigo({ fatorPasskey, temApp }: { fatorPasskey: string | nu
             />
           </div>
           {estado.erro && (
-            <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+            <p
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700"
+            >
               <CircleAlert className="mt-0.5 size-4 shrink-0" />
               {estado.erro}
             </p>
           )}
-          <button type="submit" disabled={pendente} className={`${fatorPasskey && !recuperando ? "btn-secondary" : "btn-primary"} w-full`}>
+          <button
+            type="submit"
+            disabled={pendente}
+            className={`${fatorPasskey && !recuperando ? "btn-secondary" : "btn-primary"} w-full`}
+          >
             {pendente && <LoaderCircle className="size-4 animate-spin" />}
             {recuperando ? "Usar código de recuperação" : "Entrar com o código"}
           </button>

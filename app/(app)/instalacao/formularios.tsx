@@ -30,7 +30,7 @@ export function NovaCongregacao() {
 
   return (
     <section className="card p-5 sm:p-6">
-      <h2 className="mb-4 font-semibold">Nova congregação</h2>
+      <h2 className="mb-4 text-xl font-bold">Nova congregação</h2>
       <form action={formAction} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-[10rem_1fr]">
           <div className="space-y-1.5">
@@ -51,7 +51,15 @@ export function NovaCongregacao() {
             <label htmlFor="nome-congregacao" className="label">
               Nome
             </label>
-            <input key={`nome-${state.mensagem}`} id="nome-congregacao" name="nome" required maxLength={100} defaultValue={v?.nome} className="input" />
+            <input
+              key={`nome-${state.mensagem}`}
+              id="nome-congregacao"
+              name="nome"
+              required
+              maxLength={100}
+              defaultValue={v?.nome}
+              className="input"
+            />
           </div>
         </div>
         <Aviso state={state} />
@@ -126,8 +134,8 @@ export function DefinirCoordenador({ congregacao, temCoordenador }: { congregaca
         </div>
       </div>
       <p className="text-xs text-slate-500">
-        Se já houver um cadastro ativo com esse nome na congregação, ele é usado; senão, é criado um cadastro de
-        ancião. O convite só é enviado a quem ainda não tem acesso. O coordenador anterior deixa a função.
+        Se já houver um cadastro ativo com esse nome na congregação, ele é usado; senão, é criado um cadastro de ancião.
+        O convite só é enviado a quem ainda não tem acesso. O coordenador anterior deixa a função.
       </p>
 
       {state.status === "confirmar" ? (

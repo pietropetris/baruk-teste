@@ -18,7 +18,11 @@ import type { ConfigMapa } from "@/lib/territorios/config";
 // Tela cheia com a pré-visualização do cartão (mesmo desenho do PDF) e as opções
 // de mostrar/esconder cada elemento. "Baixar PDF" gera o arquivo com as mesmas opções.
 
-type Previa = { imagem: string; rotulos: { texto: string; x: number; y: number }[]; legenda: ItemLegenda[] };
+type Previa = {
+  imagem: string;
+  rotulos: { texto: string; x: number; y: number }[];
+  legenda: ItemLegenda[];
+};
 
 export function PreviaCartao({
   dados,
@@ -80,7 +84,11 @@ export function PreviaCartao({
       try {
         const r = await desenharMapaCartao(dados, opcoes);
         if (minha !== sequencia.current) return;
-        setPrevia({ imagem: r.imagem, rotulos: r.rotulos, legenda: legendaCartao(r.casas) });
+        setPrevia({
+          imagem: r.imagem,
+          rotulos: r.rotulos,
+          legenda: legendaCartao(r.casas),
+        });
       } catch (e) {
         if (minha !== sequencia.current) return;
         console.error("Erro na pré-visualização:", e);

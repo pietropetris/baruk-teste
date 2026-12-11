@@ -8,9 +8,21 @@ import { definirDirigenteCampo, definirSituacaoPartes, type SituacaoPartes } fro
 
 const OPCOES: { valor: SituacaoPartes; rotulo: string; ajuda: string }[] = [
   { valor: "normal", rotulo: "Normal", ajuda: "Recebe partes normalmente." },
-  { valor: "limitado", rotulo: "Idoso ou limitado", ajuda: "Recebe poucas partes no sorteio." },
-  { valor: "nao_habilitado", rotulo: "Não habilitado para partes", ajuda: "Não recebe partes por outros motivos." },
-  { valor: "repreendido", rotulo: "Repreendido(a)", ajuda: "Não recebe partes nas reuniões." },
+  {
+    valor: "limitado",
+    rotulo: "Idoso ou limitado",
+    ajuda: "Recebe poucas partes no sorteio.",
+  },
+  {
+    valor: "nao_habilitado",
+    rotulo: "Não habilitado para partes",
+    ajuda: "Não recebe partes por outros motivos.",
+  },
+  {
+    valor: "repreendido",
+    rotulo: "Repreendido(a)",
+    ajuda: "Não recebe partes nas reuniões.",
+  },
 ];
 
 /**
@@ -38,7 +50,7 @@ export function SituacaoPartesCard({
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="font-semibold">Designações nas reuniões</h2>
+        <h2 className="text-xl font-bold">Designações nas reuniões</h2>
         <p className="mt-1 text-sm text-slate-500">
           Quem monta as designações vê só se a pessoa recebe partes, nunca o motivo.
         </p>
@@ -145,7 +157,11 @@ function DirigenteCampo({
           />
         </span>
       </div>
-      {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
+      {erro && (
+        <p role="alert" className="text-sm text-red-700">
+          {erro}
+        </p>
+      )}
     </div>
   );
 }

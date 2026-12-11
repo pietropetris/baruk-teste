@@ -13,7 +13,10 @@ export type Resultado = { ok: true } | { ok: false; mensagem: string };
 
 const falha = (mensagem: string): Resultado => ({ ok: false, mensagem });
 
-type InscricaoJson = { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
+type InscricaoJson = {
+  endpoint?: unknown;
+  keys?: { p256dh?: unknown; auth?: unknown };
+};
 
 function lerInscricao(dados: InscricaoJson) {
   const { endpoint, keys } = dados ?? {};
@@ -34,9 +37,11 @@ export async function salvarInscricao(dados: InscricaoJson, aparelho: string): P
   // (celular compartilhado), a inscrição passa para quem ativou agora.
   await createAdminClient().from("push_inscricoes").delete().eq("endpoint", inscricao.endpoint);
 
-  const { error } = await supabase
-    .from("push_inscricoes")
-    .insert({ ...inscricao, pessoa_id: pessoa.id, aparelho: aparelho.slice(0, 100) || null });
+  const { error } = await supabase.from("push_inscricoes").insert({
+    ...inscricao,
+    pessoa_id: pessoa.id,
+    aparelho: aparelho.slice(0, 100) || null,
+  });
   if (error) {
     console.error("Erro ao salvar inscrição de notificações:", error);
     return falha("Não foi possível ativar as notificações.");
@@ -79,9 +84,14 @@ export async function testarNotificacao(endpoint: string): Promise<Resultado> {
 export async function salvarPreferenciaEmail(ativo: boolean): Promise<Resultado> {
   const { supabase, pessoa } = await getPessoa();
   if (!pessoa) return falha("Seu cadastro não está ativo.");
-  const { error } = await supabase
-    .from("notificacoes_preferencias")
-    .upsert({ pessoa_id: pessoa.id, email: ativo, atualizado_em: new Date().toISOString() }, { onConflict: "pessoa_id" });
+  const { error } = await supabase.from("notificacoes_preferencias").upsert(
+    {
+      pessoa_id: pessoa.id,
+      email: ativo,
+      atualizado_em: new Date().toISOString(),
+    },
+    { onConflict: "pessoa_id" },
+  );
   if (error) {
     console.error("Erro ao salvar preferência de e-mail:", error);
     return falha("Não foi possível salvar a preferência.");

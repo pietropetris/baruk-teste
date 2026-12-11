@@ -45,7 +45,7 @@ export function EditoresDesignacoes({
           {editores.map((e) => (
             <li
               key={e.id}
-              className="inline-flex items-center gap-1 rounded-full bg-primaria-50 py-1 pr-1 pl-3 text-sm font-medium text-primaria-800"
+              className="inline-flex h-11 items-center gap-1 rounded-xl bg-slate-200/70 pr-2 pl-4 text-base font-semibold text-slate-800"
             >
               {e.nome}
               {podeEditar ? (
@@ -54,7 +54,7 @@ export function EditoresDesignacoes({
                   disabled={ocupado}
                   onClick={() => definir(e.id, false)}
                   aria-label={`Tirar ${e.nome} dos editores`}
-                  className="flex size-6 items-center justify-center rounded-full text-primaria-500 hover:bg-primaria-100 hover:text-primaria-800"
+                  className="flex size-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-200 hover:text-slate-900"
                 >
                   <X className="size-3.5" />
                 </button>
@@ -71,9 +71,11 @@ export function EditoresDesignacoes({
           disabled={ocupado}
           onChange={(e) => e.target.value && definir(e.target.value, true)}
           aria-label="Incluir editor de designações"
-          className="input w-full px-2.5 py-1.5 sm:w-72"
+          className="input h-12 w-full rounded-xl px-4 text-base sm:w-80"
         >
-          <option value="">+ Incluir editor ({editores.length} de {MAXIMO})</option>
+          <option value="">
+            + Incluir editor ({editores.length} de {MAXIMO})
+          </option>
           {opcoes
             .filter((p) => !ids.has(p.id))
             .map((p) => (

@@ -64,7 +64,13 @@ function lerRelatorio(formData: FormData, chave: string, nome: string): CamposRe
   // Abono (LDC) é só de pioneiros regulares.
   const abono = tipo === "pioneiro_regular" ? inteiro(formData.get(`abono_${chave}`), 744) : 0;
   if (abono === null) return `${nome}: o abono deve ser um número inteiro de horas.`;
-  return { tipo_servico: tipo, horas, horas_abono: abono, estudos, participou_ministerio: horas > 0 };
+  return {
+    tipo_servico: tipo,
+    horas,
+    horas_abono: abono,
+    estudos,
+    participou_ministerio: horas > 0,
+  };
 }
 
 /**
@@ -74,10 +80,7 @@ function lerRelatorio(formData: FormData, chave: string, nome: string): CamposRe
  * com tipo vazio ficam sem relatório. Um único upsert: grava tudo ou nada, e
  * não toca nas observações do publicador.
  */
-export async function salvarRelatoriosEmMassa(
-  _prev: EdicaoState,
-  formData: FormData,
-): Promise<EdicaoState> {
+export async function salvarRelatoriosEmMassa(_prev: EdicaoState, formData: FormData): Promise<EdicaoState> {
   const pessoaId = String(formData.get("pessoa_id") ?? "");
   if (!UUID.test(pessoaId)) return erro("Publicador inválido.");
 
@@ -100,9 +103,7 @@ export async function salvarRelatoriosEmMassa(
 
   // Novos relatórios recebem enviado_em pelo padrão do banco; os existentes
   // mantêm a data de envio e as observações do publicador.
-  const { error } = await ctx.supabase
-    .from("relatorios")
-    .upsert(linhas, { onConflict: "publicador_id,mes" });
+  const { error } = await ctx.supabase.from("relatorios").upsert(linhas, { onConflict: "publicador_id,mes" });
 
   if (error) {
     console.error("Erro ao salvar registros em massa:", error);
@@ -216,14 +217,14 @@ export async function salvarRelatorio(_prev: EdicaoState, formData: FormData): P
   }
 
   refresh();
-  return { status: "sucesso", mensagem: existente ? "Relatório editado." : "Relatório lançado." };
+  return {
+    status: "sucesso",
+    mensagem: existente ? "Relatório editado." : "Relatório lançado.",
+  };
 }
 
 /** Grava a observação do secretário do mês; texto vazio a remove. */
-export async function salvarObservacaoSecretario(
-  _prev: EdicaoState,
-  formData: FormData,
-): Promise<EdicaoState> {
+export async function salvarObservacaoSecretario(_prev: EdicaoState, formData: FormData): Promise<EdicaoState> {
   const alvo = lerAlvo(formData);
   if (!alvo) return erro("Publicador ou mês inválido.");
 
@@ -236,10 +237,7 @@ export async function salvarObservacaoSecretario(
   const { error } = texto
     ? await ctx.supabase
         .from("observacoes_registro")
-        .upsert(
-          { publicador_id: alvo.pessoaId, mes: paraData(alvo.mes), texto },
-          { onConflict: "publicador_id,mes" },
-        )
+        .upsert({ publicador_id: alvo.pessoaId, mes: paraData(alvo.mes), texto }, { onConflict: "publicador_id,mes" })
     : await ctx.supabase
         .from("observacoes_registro")
         .delete()
@@ -253,5 +251,8 @@ export async function salvarObservacaoSecretario(
   }
 
   refresh();
-  return { status: "sucesso", mensagem: texto ? "Observação salva." : "Observação removida." };
+  return {
+    status: "sucesso",
+    mensagem: texto ? "Observação salva." : "Observação removida.",
+  };
 }

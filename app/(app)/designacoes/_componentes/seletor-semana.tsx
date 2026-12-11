@@ -11,8 +11,18 @@ import { deslocarSemana, rotuloSemana, segundaDe, somarDias } from "@/lib/design
 // para uma semana. A lista de várias semanas usa ?semanas=4, 8, 12…
 
 const MESES = [
-  "janeiro", "fevereiro", "março", "abril", "maio", "junho",
-  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+  "janeiro",
+  "fevereiro",
+  "março",
+  "abril",
+  "maio",
+  "junho",
+  "julho",
+  "agosto",
+  "setembro",
+  "outubro",
+  "novembro",
+  "dezembro",
 ];
 const DIAS = ["S", "T", "Q", "Q", "S", "S", "D"];
 const NOMES_DIAS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"];
@@ -24,14 +34,17 @@ export function SeletorSemana({
   caminho,
   semana,
   semanas,
+  extra = "",
 }: {
+  /** Parâmetros a manter na URL ao trocar de semana (ex.: "&filtro=tp"). */
+  extra?: string;
   caminho: string;
   semana: string;
   /** Quantas semanas a lista mostra (1 = uma semana só). */
   semanas: number;
 }) {
   const multiplas = semanas > 1;
-  const sufixo = multiplas ? `&semanas=${semanas}` : "";
+  const sufixo = (multiplas ? `&semanas=${semanas}` : "") + extra;
   const ir = (s: string) => `${caminho}?semana=${s}${sufixo}`;
 
   return (
@@ -45,15 +58,21 @@ export function SeletorSemana({
           <ChevronRight className="size-5" />
         </Link>
       </div>
-      <CalendarioSemana caminho={caminho} semana={semana} sufixo={sufixo} />
+      {/* No celular, o calendário fica no topo direito da página (Cabecalho). */}
+      <div className="hidden sm:block">
+        <CalendarioSemana caminho={caminho} semana={semana} sufixo={sufixo} />
+      </div>
     </div>
   );
 }
 
-function CalendarioSemana({ caminho, semana, sufixo }: { caminho: string; semana: string; sufixo: string }) {
+export function CalendarioSemana({ caminho, semana, sufixo }: { caminho: string; semana: string; sufixo: string }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
-  const [visivel, setVisivel] = useState({ ano: Number(semana.slice(0, 4)), mes: Number(semana.slice(5, 7)) - 1 });
+  const [visivel, setVisivel] = useState({
+    ano: Number(semana.slice(0, 4)),
+    mes: Number(semana.slice(5, 7)) - 1,
+  });
   const raiz = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -73,7 +92,10 @@ function CalendarioSemana({ caminho, semana, sufixo }: { caminho: string; semana
   }, [aberto]);
 
   function abrir() {
-    setVisivel({ ano: Number(semana.slice(0, 4)), mes: Number(semana.slice(5, 7)) - 1 });
+    setVisivel({
+      ano: Number(semana.slice(0, 4)),
+      mes: Number(semana.slice(5, 7)) - 1,
+    });
     setAberto((a) => !a);
   }
 
@@ -93,7 +115,7 @@ function CalendarioSemana({ caminho, semana, sufixo }: { caminho: string; semana
   const inicioGrade = segundaDe(primeiro);
   const diasNoMes = new Date(Date.UTC(visivel.ano, visivel.mes + 1, 0)).getUTCDate();
   const ultimo = `${visivel.ano}-${String(visivel.mes + 1).padStart(2, "0")}-${String(diasNoMes).padStart(2, "0")}`;
-  const linhas = Math.ceil((((new Date(ultimo).getTime() - new Date(inicioGrade).getTime()) / 86_400_000) + 1) / 7);
+  const linhas = Math.ceil(((new Date(ultimo).getTime() - new Date(inicioGrade).getTime()) / 86_400_000 + 1) / 7);
   const anoBase = Number(semana.slice(0, 4));
   const anos = Array.from({ length: 13 }, (_, i) => anoBase - 3 + i);
   const fimSelecionada = somarDias(semana, 6);
@@ -190,7 +212,9 @@ function CalendarioSemana({ caminho, semana, sufixo }: { caminho: string; semana
               );
             })}
           </div>
-          <p className="mt-2 border-t border-slate-100 pt-2 text-xs text-slate-500">Toque num dia para abrir a semana dele.</p>
+          <p className="mt-2 border-t border-slate-200 pt-2 text-xs text-slate-500">
+            Toque num dia para abrir a semana dele.
+          </p>
         </div>
       )}
     </div>

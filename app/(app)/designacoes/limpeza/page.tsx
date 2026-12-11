@@ -46,10 +46,10 @@ async function Conteudo({
       .select("id, nome, ordem")
       .eq("congregacao_id", congregacaoId)
       .overrideTypes<GrupoLimpeza[], { merge: false }>(),
-    supabase.from("grupos_limpeza_membros").select("pessoa_id, grupo_id").overrideTypes<
-      { pessoa_id: string; grupo_id: number }[],
-      { merge: false }
-    >(),
+    supabase
+      .from("grupos_limpeza_membros")
+      .select("pessoa_id, grupo_id")
+      .overrideTypes<{ pessoa_id: string; grupo_id: number }[], { merge: false }>(),
     supabase
       .from("limpeza_config")
       .select("semana_inicio")
@@ -68,12 +68,7 @@ async function Conteudo({
 
   return (
     <div className="space-y-5">
-      <Cabecalho
-        titulo="Limpeza do Salão"
-        caminho={CAMINHO}
-        semana={semana}
-        semanas={quantas}
-      />
+      <Cabecalho titulo="Limpeza do Salão" caminho={CAMINHO} semana={semana} semanas={quantas} />
       {quantas > 1 ? (
         <>
           <LimpezaSemanas
@@ -86,17 +81,20 @@ async function Conteudo({
           <MaisSemanas caminho={CAMINHO} semana={semana} quantas={quantas} />
         </>
       ) : (
-      <Limpeza
-        semana={semana}
-        grupos={gruposRes.data ?? []}
-        membros={Object.fromEntries((membrosRes.data ?? []).map((m) => [m.pessoa_id, m.grupo_id]))}
-        inicio={configRes.data?.semana_inicio ?? null}
-        excecoes={(excecoesRes.data ?? []).map((e) => [e.semana, e.grupo_id])}
-        pessoas={base.pessoas}
-        podeEditar={base.areas.has("limpeza")}
-      />
+        <Limpeza
+          semana={semana}
+          grupos={gruposRes.data ?? []}
+          membros={Object.fromEntries((membrosRes.data ?? []).map((m) => [m.pessoa_id, m.grupo_id]))}
+          inicio={configRes.data?.semana_inicio ?? null}
+          excecoes={(excecoesRes.data ?? []).map((e) => [e.semana, e.grupo_id])}
+          pessoas={base.pessoas}
+          podeEditar={base.areas.has("limpeza")}
+          linkVariasSemanas={base.areas.has("limpeza") ? `${CAMINHO}?semana=${semana}&semanas=4` : undefined}
+        />
       )}
-      <RodapeAcoes caminho={CAMINHO} semana={semana} semanas={quantas} podeMultiplas={base.areas.has("limpeza")} />
+      <div className={quantas === 1 ? "lg:hidden" : undefined}>
+        <RodapeAcoes caminho={CAMINHO} semana={semana} semanas={quantas} podeMultiplas={base.areas.has("limpeza")} />
+      </div>
     </div>
   );
 }

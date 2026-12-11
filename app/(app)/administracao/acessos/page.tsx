@@ -16,7 +16,9 @@ export default function AcessosPage() {
   );
 }
 
-type PessoaAcesso = Pick<Pessoa, "id" | "nome" | "designacao" | "funcoes"> & { usuario_id: string | null };
+type PessoaAcesso = Pick<Pessoa, "id" | "nome" | "designacao" | "funcoes"> & {
+  usuario_id: string | null;
+};
 
 async function Acessos() {
   const { supabase, pessoa: coordenador } = await exigirCoordenador();
@@ -35,14 +37,18 @@ async function Acessos() {
   const estados = await estadosDosAcessos(pessoas.flatMap((p) => (p.usuario_id ? [p.usuario_id] : [])));
   const estadoDe = (p: PessoaAcesso): EstadoAcesso =>
     p.usuario_id
-      ? (estados.get(p.usuario_id) ?? { tipo: "ativo", email: "(e-mail indisponível)", ultimoAcesso: null })
+      ? (estados.get(p.usuario_id) ?? {
+          tipo: "ativo",
+          email: "(e-mail indisponível)",
+          ultimoAcesso: null,
+        })
       : { tipo: "sem-acesso" };
   const comAcesso = pessoas.filter((p) => p.usuario_id).length;
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Acessos ao app</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Acessos ao app</h1>
         <p className="mt-1 text-sm text-slate-500">
           {comAcesso} de {pessoas.length} com acesso. Toque numa pessoa para convidar ou ver o acesso.
         </p>
@@ -51,7 +57,7 @@ async function Acessos() {
       {pessoas.length === 0 ? (
         <div className="card p-10 text-center text-sm text-slate-500">Nenhuma pessoa cadastrada ainda.</div>
       ) : (
-        <ul className="card divide-y divide-slate-100 overflow-hidden">
+        <ul className="card divide-y divide-slate-200 overflow-hidden">
           {pessoas.map((p) => {
             const estado = estadoDe(p);
             return (
@@ -65,7 +71,7 @@ async function Acessos() {
                     <Situacao estado={estado} />
                     <ChevronDown className="size-4 shrink-0 text-slate-300 transition group-open:rotate-180" />
                   </summary>
-                  <div className="border-t border-slate-100 bg-slate-50/40">
+                  <div className="border-t border-slate-200 bg-slate-50/40">
                     <AcessoApp
                       pessoaId={p.id}
                       nome={p.nome}
@@ -92,7 +98,10 @@ async function Acessos() {
 function Situacao({ estado }: { estado: EstadoAcesso }) {
   if (estado.tipo === "convite-pendente") {
     return (
-      <span className="flex items-center gap-1 text-xs text-amber-700" title="Convite enviado, aguardando o primeiro acesso">
+      <span
+        className="flex items-center gap-1 text-xs text-amber-700"
+        title="Convite enviado, aguardando o primeiro acesso"
+      >
         <MailCheck className="size-3.5" />
         <span className="hidden sm:inline">Convite pendente</span>
       </span>

@@ -5,7 +5,20 @@ import { useActionState, useEffect, useMemo, useRef, useState, useTransition } f
 import type { Map as MapaMapLibre, GeoJSONSource, LngLatBoundsLike } from "maplibre-gl";
 import type { TerraDraw } from "terra-draw";
 import type { Feature, FeatureCollection, Polygon, Position } from "geojson";
-import { Building2, Layers, Scan, Type, Loader2, MapPin, Pencil, Plus, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
+import {
+  Building2,
+  Layers,
+  Scan,
+  Type,
+  Loader2,
+  MapPin,
+  Pencil,
+  Plus,
+  Trash2,
+  TriangleAlert,
+  Undo2,
+  X,
+} from "lucide-react";
 import { criarAderencia } from "@/lib/territorios/aderencia";
 import { interiorAEsquerda } from "@/lib/territorios/cartao";
 import { mostrarConstrucoesDoMapa } from "@/lib/territorios/camadas";
@@ -23,7 +36,15 @@ import {
   type Imovel,
   type TerritorioState,
 } from "../actions";
-import { COR_TIPO, DetalheCasa, type TipoDesenhoCasa, FormCasa, PainelImportar, ResumoCasas, ROTULO_TIPO } from "./casas";
+import {
+  COR_TIPO,
+  DetalheCasa,
+  type TipoDesenhoCasa,
+  FormCasa,
+  PainelImportar,
+  ResumoCasas,
+  ROTULO_TIPO,
+} from "./casas";
 import { AjudaMapa } from "./ajuda-mapa";
 import { GrupoDoTerritorio } from "./grupo-do-territorio";
 import { Historico } from "./historico";
@@ -49,17 +70,17 @@ function colecaoCasas(imoveis: Imovel[], selecionada: string | null): FeatureCol
       .filter((i) => i.tipo !== "unidade")
       .sort((a, b) => Number(b.tipo === "condominio") - Number(a.tipo === "condominio"))
       .map((i) => ({
-      type: "Feature",
-      geometry: i.contorno,
-      properties: {
-        id: i.id,
-        nao_visitar: i.nao_visitar,
-        selecionada: i.id === selecionada,
-        tipo: i.tipo,
-        // Prédio e condomínio só mostram título se tiverem nome.
-        titulo: i.nome ?? (i.tipo === "moradia_irmao" || i.tipo === "salao" ? ROTULO_TIPO[i.tipo] : ""),
-      },
-    })),
+        type: "Feature",
+        geometry: i.contorno,
+        properties: {
+          id: i.id,
+          nao_visitar: i.nao_visitar,
+          selecionada: i.id === selecionada,
+          tipo: i.tipo,
+          // Prédio e condomínio só mostram título se tiverem nome.
+          titulo: i.nome ?? (i.tipo === "moradia_irmao" || i.tipo === "salao" ? ROTULO_TIPO[i.tipo] : ""),
+        },
+      })),
   };
 }
 
@@ -92,7 +113,12 @@ function caixa(coordenadas: Position[][][]): LngLatBoundsLike | null {
         l = Math.max(l, x);
         n = Math.max(n, y);
       }
-  return Number.isFinite(o) ? [[o, s], [l, n]] : null;
+  return Number.isFinite(o)
+    ? [
+        [o, s],
+        [l, n],
+      ]
+    : null;
 }
 
 function dentro(ponto: Position, anel: Position[]) {
@@ -107,9 +133,7 @@ function dentro(ponto: Position, anel: Position[]) {
 
 /** Ponto dentro da maior parte do território, o mais perto do centro (para o número). */
 function pontoCentral(limite: Territorio["limite"]): Position {
-  const anel = limite.coordinates
-    .map((p) => p[0])
-    .sort((a, b) => Math.abs(areaAnel(b)) - Math.abs(areaAnel(a)))[0];
+  const anel = limite.coordinates.map((p) => p[0]).sort((a, b) => Math.abs(areaAnel(b)) - Math.abs(areaAnel(a)))[0];
   const [o, s, l, n] = anel.reduce(
     (c, [x, y]) => [Math.min(c[0], x), Math.min(c[1], y), Math.max(c[2], x), Math.max(c[3], y)],
     [Infinity, Infinity, -Infinity, -Infinity],
@@ -160,7 +184,12 @@ function colecao(territorios: Territorio[], selecionado: string | null, oculto: 
         type: "Feature",
         id: t.id,
         geometry: t.limite,
-        properties: { id: t.id, numero: t.numero, selecionado: t.id === selecionado, rural: t.tipo === "rural" },
+        properties: {
+          id: t.id,
+          numero: t.numero,
+          selecionado: t.id === selecionado,
+          rural: t.tipo === "rural",
+        },
       })),
   };
 }
@@ -309,7 +338,12 @@ export function MapaTerritorios({
       });
       mapa.current = m;
       m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
-      m.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), "top-right");
+      m.addControl(
+        new maplibregl.GeolocateControl({
+          positionOptions: { enableHighAccuracy: true },
+        }),
+        "top-right",
+      );
       m.on("error", (e) => {
         if (!m.isStyleLoaded()) setFalhaMapa(true);
         console.error("Erro no mapa:", e.error?.message);
@@ -327,12 +361,20 @@ export function MapaTerritorios({
             attribution: sateliteAtribuicao,
           });
           m.addLayer(
-            { id: "satelite", type: "raster", source: "satelite", layout: { visibility: "none" } },
+            {
+              id: "satelite",
+              type: "raster",
+              source: "satelite",
+              layout: { visibility: "none" },
+            },
             primeiroRotulo,
           );
         }
 
-        m.addSource("territorios", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        m.addSource("territorios", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] },
+        });
         m.addLayer({
           id: "territorios-fundo",
           type: "fill",
@@ -352,7 +394,10 @@ export function MapaTerritorios({
             "line-dasharray": ["case", ["get", "rural"], ["literal", [3, 2]], ["literal", [1, 0]]],
           },
         });
-        m.addSource("divisoes", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        m.addSource("divisoes", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] },
+        });
         m.addLayer({
           id: "divisoes-fundo",
           type: "fill",
@@ -363,9 +408,17 @@ export function MapaTerritorios({
           id: "divisoes-borda",
           type: "line",
           source: "divisoes",
-          paint: { "line-color": VERDE, "line-width": 2, "line-offset": -1, "line-dasharray": [4, 2] },
+          paint: {
+            "line-color": VERDE,
+            "line-width": 2,
+            "line-offset": -1,
+            "line-dasharray": [4, 2],
+          },
         });
-        m.addSource("casas", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        m.addSource("casas", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] },
+        });
         m.addLayer({
           id: "casas-fundo",
           type: "fill",
@@ -408,15 +461,25 @@ export function MapaTerritorios({
             "line-width": ["case", ["get", "selecionada"], 2.5, ["==", ["get", "tipo"], "predio"], 2.5, 1],
           },
         });
-        m.addSource("previa", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        m.addSource("previa", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] },
+        });
         m.addLayer({
           id: "previa-borda",
           type: "line",
           source: "previa",
-          paint: { "line-color": "#0EA5E9", "line-width": 1.5, "line-dasharray": [2, 1] },
+          paint: {
+            "line-color": "#0EA5E9",
+            "line-width": 1.5,
+            "line-dasharray": [2, 1],
+          },
         });
 
-        m.addSource("territorios-numeros", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        m.addSource("territorios-numeros", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] },
+        });
 
         // O estilo pode não ter fontes: sem rótulo, o resto continua.
         if (m.getStyle().glyphs) {
@@ -424,8 +487,16 @@ export function MapaTerritorios({
             id: "territorios-numero",
             type: "symbol",
             source: "territorios-numeros",
-            layout: { "text-field": ["get", "numero"], "text-size": 14, "text-font": ["Noto Sans Bold"] },
-            paint: { "text-color": VERDE, "text-halo-color": "#FFFFFF", "text-halo-width": 2 },
+            layout: {
+              "text-field": ["get", "numero"],
+              "text-size": 14,
+              "text-font": ["Noto Sans Bold"],
+            },
+            paint: {
+              "text-color": VERDE,
+              "text-halo-color": "#FFFFFF",
+              "text-halo-width": 2,
+            },
           });
           // Título das moradias de irmãos e dos Salões do Reino.
           m.addLayer({
@@ -434,16 +505,33 @@ export function MapaTerritorios({
             source: "casas",
             minzoom: 16,
             filter: ["!=", ["get", "titulo"], ""],
-            layout: { "text-field": ["get", "titulo"], "text-size": 11, "text-offset": [0, -1.2], "text-font": ["Noto Sans Bold"] },
-            paint: { "text-color": VERDE, "text-halo-color": "#FFFFFF", "text-halo-width": 2 },
+            layout: {
+              "text-field": ["get", "titulo"],
+              "text-size": 11,
+              "text-offset": [0, -1.2],
+              "text-font": ["Noto Sans Bold"],
+            },
+            paint: {
+              "text-color": VERDE,
+              "text-halo-color": "#FFFFFF",
+              "text-halo-width": 2,
+            },
           });
           m.addLayer({
             id: "divisoes-nome",
             type: "symbol",
             source: "divisoes",
             minzoom: 15,
-            layout: { "text-field": ["get", "nome"], "text-size": 12, "text-font": ["Noto Sans Bold"] },
-            paint: { "text-color": VERDE, "text-halo-color": "#FFFFFF", "text-halo-width": 2 },
+            layout: {
+              "text-field": ["get", "nome"],
+              "text-size": 12,
+              "text-font": ["Noto Sans Bold"],
+            },
+            paint: {
+              "text-color": VERDE,
+              "text-halo-color": "#FFFFFF",
+              "text-halo-width": 2,
+            },
           });
         }
 
@@ -468,7 +556,12 @@ export function MapaTerritorios({
         m.on("click", "territorios-fundo", (e) => {
           if (modoRef.current !== "lista") return;
           // Toque numa casa ou numa quadra: fica com ela (acima).
-          if (m.queryRenderedFeatures(e.point, { layers: ["casas-fundo", "divisoes-fundo"] }).length) return;
+          if (
+            m.queryRenderedFeatures(e.point, {
+              layers: ["casas-fundo", "divisoes-fundo"],
+            }).length
+          )
+            return;
           const id = e.features?.[0]?.properties?.id as string | undefined;
           if (id) setSelecionado(id);
         });
@@ -503,15 +596,32 @@ export function MapaTerritorios({
               },
             }),
             new td.TerraDrawRectangleMode({
-              styles: { fillColor: DOURADO, fillOpacity: 0.6, outlineColor: VERDE, outlineWidth: 2 },
+              styles: {
+                fillColor: DOURADO,
+                fillOpacity: 0.6,
+                outlineColor: VERDE,
+                outlineWidth: 2,
+              },
             }),
             new td.TerraDrawAngledRectangleMode({
-              styles: { fillColor: DOURADO, fillOpacity: 0.6, outlineColor: VERDE, outlineWidth: 2 },
+              styles: {
+                fillColor: DOURADO,
+                fillOpacity: 0.6,
+                outlineColor: VERDE,
+                outlineWidth: 2,
+              },
             }),
             new td.TerraDrawSelectMode({
               flags: {
                 polygon: {
-                  feature: { draggable: false, coordinates: { midpoints: true, draggable: true, deletable: true } },
+                  feature: {
+                    draggable: false,
+                    coordinates: {
+                      midpoints: true,
+                      draggable: true,
+                      deletable: true,
+                    },
+                  },
                 },
               },
               styles: {
@@ -531,11 +641,18 @@ export function MapaTerritorios({
         // Polígono terminado: passa a editar os vértices.
         d.on("finish", (id, contexto) => {
           // Casa (retângulo): guarda o desenho e apaga o anterior.
-          if (contexto.mode === "rectangle" || contexto.mode === "angled-rectangle" || (contexto.mode === "polygon" && modoRef.current === "casa")) {
+          if (
+            contexto.mode === "rectangle" ||
+            contexto.mode === "angled-rectangle" ||
+            (contexto.mode === "polygon" && modoRef.current === "casa")
+          ) {
             const f = d.getSnapshotFeature(id);
             if (f?.geometry.type === "Polygon") setCasaRascunho(f.geometry as Polygon);
             setDesenhando(false);
-            const outras = d.getSnapshot().filter((x) => x.id !== id).map((x) => x.id!);
+            const outras = d
+              .getSnapshot()
+              .filter((x) => x.id !== id)
+              .map((x) => x.id!);
             if (outras.length) d.removeFeatures(outras);
             return;
           }
@@ -552,9 +669,7 @@ export function MapaTerritorios({
         // Vértice movido, inserido ou apagado.
         d.on("change", () => {
           if (modoRef.current === "casa") return;
-          const f = d
-            .getSnapshot()
-            .find((x) => x.geometry.type === "Polygon" && !x.properties.currentlyDrawing);
+          const f = d.getSnapshot().find((x) => x.geometry.type === "Polygon" && !x.properties.currentlyDrawing);
           if (!f) return;
           if (modoRef.current === "divisao") setDivisaoRascunho(f.geometry as Polygon);
           else setRascunho(f.geometry as Polygon);
@@ -638,7 +753,9 @@ export function MapaTerritorios({
     if (!pronto) return;
     const fonte = mapa.current?.getSource("divisoes") as GeoJSONSource | undefined;
     // A que está sendo editada fica só no desenho.
-    fonte?.setData(colecaoDivisoes(divisoesVisiveis, modo === "divisao" && divisaoNoDesenho ? divisaoSelecionada : null));
+    fonte?.setData(
+      colecaoDivisoes(divisoesVisiveis, modo === "divisao" && divisaoNoDesenho ? divisaoSelecionada : null),
+    );
   }, [pronto, divisoesVisiveis, modo, divisaoSelecionada, divisaoNoDesenho]);
 
   const casasVisiveis = useMemo(() => (selecionado ? imoveis : []), [selecionado, imoveis]);
@@ -653,7 +770,11 @@ export function MapaTerritorios({
     const fonte = mapa.current?.getSource("previa") as GeoJSONSource | undefined;
     fonte?.setData({
       type: "FeatureCollection",
-      features: (previa ?? []).map((c) => ({ type: "Feature", geometry: c.contorno, properties: {} })),
+      features: (previa ?? []).map((c) => ({
+        type: "Feature",
+        geometry: c.contorno,
+        properties: {},
+      })),
     });
   }, [pronto, previa]);
 
@@ -767,7 +888,14 @@ export function MapaTerritorios({
     const m = mapa.current;
     if (!m || !local) return;
     const [o, s, l, n] = local.caixa ?? [];
-    if (local.caixa) m.fitBounds([[o, s], [l, n]], { padding: 20, duration: animar ? 800 : 0 });
+    if (local.caixa)
+      m.fitBounds(
+        [
+          [o, s],
+          [l, n],
+        ],
+        { padding: 20, duration: animar ? 800 : 0 },
+      );
     else m.jumpTo({ center: [local.lon, local.lat], zoom: 13 });
   }
 
@@ -930,12 +1058,17 @@ export function MapaTerritorios({
     estado.status === "erro" && estado.valores
       ? estado.valores
       : modo === "editar" && atual
-        ? { numero: atual.numero, nome: atual.nome ?? "", tipo: atual.tipo, observacoes: atual.observacoes ?? "" }
+        ? {
+            numero: atual.numero,
+            nome: atual.nome ?? "",
+            tipo: atual.tipo,
+            observacoes: atual.observacoes ?? "",
+          }
         : { numero: "", nome: "", tipo: "urbano", observacoes: "" };
 
   return (
     <div className="grid gap-4 md:grid-cols-[1fr_18rem] lg:grid-cols-[1fr_22rem]">
-      <div className="relative h-[60vh] min-h-80 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 md:h-[calc(100dvh-16rem)] md:min-h-[28rem] lg:h-[calc(100dvh-8.5rem)]">
+      <div className="relative h-[60vh] min-h-80 overflow-hidden rounded-3xl bg-slate-100 shadow-sm md:h-[calc(100dvh-16rem)] md:min-h-[28rem] lg:h-[calc(100dvh-8.5rem)]">
         {/* h-full, não absolute: o CSS do MapLibre põe position: relative no container. */}
         <div ref={elemento} className="h-full w-full" />
         {!pronto && !falhaMapa && (
@@ -1087,8 +1220,8 @@ export function MapaTerritorios({
             ) : (
               <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
                 <MapPin className="mt-0.5 size-4 shrink-0" />
-                Sem localização da congregação: o administrador da instalação a define em Instalação, e o mapa passa a abrir
-                no município.
+                Sem localização da congregação: o administrador da instalação a define em Instalação, e o mapa passa a
+                abrir no município.
               </p>
             )}
 
@@ -1106,7 +1239,7 @@ export function MapaTerritorios({
             )}
 
             {atual && (
-              <div className="card space-y-3 p-4">
+              <div className="space-y-3 rounded-2xl bg-white p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="font-semibold">
@@ -1135,7 +1268,11 @@ export function MapaTerritorios({
                   podeEditar={podeEditar}
                 />
                 <div className={podeEditar ? "flex gap-2" : "hidden"}>
-                  <button type="button" onClick={() => editar(atual)} className="btn-secondary flex-1">
+                  <button
+                    type="button"
+                    onClick={() => editar(atual)}
+                    className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-primaria-50 disabled:opacity-60"
+                  >
                     <Pencil className="size-4" /> Editar
                   </button>
                   <button
@@ -1176,7 +1313,7 @@ export function MapaTerritorios({
               </div>
             )}
 
-            <div className="card divide-y divide-slate-100">
+            <div className="divide-y divide-slate-200 overflow-hidden rounded-2xl bg-white shadow-sm">
               {ordenados.length === 0 ? (
                 <p className="p-4 text-sm text-slate-500">
                   {podeEditar
@@ -1207,8 +1344,14 @@ export function MapaTerritorios({
             </div>
           </>
         ) : (
-          <form action={acao} key={`${modo}-${selecionado ?? "novo"}`} className="card space-y-4 p-4">
-            <h2 className="font-semibold">{modo === "novo" ? "Novo território" : `Editar território ${atual?.numero ?? ""}`}</h2>
+          <form
+            action={acao}
+            key={`${modo}-${selecionado ?? "novo"}`}
+            className="space-y-4 rounded-2xl bg-white p-4 shadow-sm"
+          >
+            <h2 className="text-xl font-bold">
+              {modo === "novo" ? "Novo território" : `Editar território ${atual?.numero ?? ""}`}
+            </h2>
             <input type="hidden" name="id" value={modo === "editar" ? (selecionado ?? "") : ""} />
             <input type="hidden" name="limite" value={rascunho ? JSON.stringify(rascunho) : ""} />
 
@@ -1251,7 +1394,11 @@ export function MapaTerritorios({
                     : "Arraste os pontos para ajustar; toque entre dois pontos para criar outro."
                   : "Desenhe o limite no mapa."}
               {!desenhando && (
-                <button type="button" onClick={desenharDoZero} className="mt-2 flex items-center gap-1 font-medium text-primaria-700">
+                <button
+                  type="button"
+                  onClick={desenharDoZero}
+                  className="mt-2 flex items-center gap-1 font-medium text-primaria-700"
+                >
                   <Undo2 className="size-3.5" /> Desenhar de novo
                 </button>
               )}
@@ -1260,7 +1407,11 @@ export function MapaTerritorios({
             {estado.status === "erro" && <p className="text-sm text-red-600">{estado.mensagem}</p>}
 
             <div className="flex gap-2">
-              <button type="button" onClick={cancelar} className="btn-secondary flex-1">
+              <button
+                type="button"
+                onClick={cancelar}
+                className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-primaria-50 disabled:opacity-60"
+              >
                 Cancelar
               </button>
               <button type="submit" disabled={!rascunho || salvando} className="btn-primary flex-1">

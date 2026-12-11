@@ -15,7 +15,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-primaria-600 text-dourado shadow-sm">
             <LogoPena className="size-8" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Baruk</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900">Baruk</h1>
           <p className="mt-1 text-sm text-slate-500">
             Entre com seu e-mail e senha
           </p>

@@ -94,7 +94,7 @@ export function CampoTerritorio({
               setErro(null);
               setAberto(true);
             }}
-            className="text-xs font-medium text-primaria-700 hover:underline"
+            className="rounded-lg bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-800 transition hover:bg-amber-200"
           >
             {info ? "Alterar" : "Designar"}
           </button>

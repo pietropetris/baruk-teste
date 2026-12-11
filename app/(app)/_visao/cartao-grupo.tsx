@@ -8,7 +8,11 @@ import { MenuAcoes } from "./menu-acoes";
 
 const inicial: EdicaoState = { status: "idle" };
 
-export type PessoaEdicao = { id: string; nome: string; relatorio?: RelatorioMes };
+export type PessoaEdicao = {
+  id: string;
+  nome: string;
+  relatorio?: RelatorioMes;
+};
 
 /**
  * Cartão de um grupo na Visão Congregacional do secretário: menu ⋮ com
@@ -43,15 +47,21 @@ export function CartaoGrupoEditavel({
 
   return (
     <section className={`card overflow-hidden ${editando ? "ring-2 ring-primaria-200" : ""}`}>
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/60 px-4 py-3 sm:px-5">
-        <h2 className="font-semibold">{nome}</h2>
+      <header className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5 pb-4">
+        <h2 className="text-xl font-bold">{nome}</h2>
         <span className="flex items-center gap-2">
-          <span className="text-xs text-slate-500">{resumo}</span>
+          <span className="text-sm text-slate-500">{resumo}</span>
           {!editando && pessoas.length > 0 && (
             <span className="-my-1 inline-flex">
               <MenuAcoes
                 rotulo={`Ações de ${nome}`}
-                itens={[{ rotulo: "Editar relatórios do mês", icone: PencilLine, onSelect: () => setEditando(true) }]}
+                itens={[
+                  {
+                    rotulo: "Editar relatórios do mês",
+                    icone: PencilLine,
+                    onSelect: () => setEditando(true),
+                  },
+                ]}
               />
             </span>
           )}
@@ -74,7 +84,7 @@ export function CartaoGrupoEditavel({
                   <th className="px-4 py-2.5 text-right sm:px-5">Estudos</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-200">
                 {pessoas.map((p) => (
                   <tr key={p.id}>
                     <td className="px-4 py-2 font-medium sm:px-5">{p.nome}</td>
@@ -117,7 +127,7 @@ export function CartaoGrupoEditavel({
           {estado.status === "sucesso" && (
             <p
               role="status"
-              className="flex items-center gap-1.5 border-t border-slate-100 px-4 py-2.5 text-sm text-emerald-700 sm:px-5"
+              className="flex items-center gap-1.5 border-t border-slate-200 px-4 py-2.5 text-sm text-emerald-700 sm:px-5"
             >
               <CircleCheck className="size-4 shrink-0" />
               {estado.mensagem}

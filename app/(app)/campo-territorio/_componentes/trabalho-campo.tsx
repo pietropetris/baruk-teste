@@ -1,13 +1,25 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { CircleAlert, CircleCheck, Loader2, MapPin, Save } from "lucide-react";
+import { CircleAlert, CircleCheck, Info, Loader2, MapPin, Save } from "lucide-react";
 import { horaCurta, ROTULO_LOCAL, type Local } from "@/lib/designacoes/campo";
 import { rotuloDia } from "@/lib/designacoes/semana";
 import type { ConfigMapa } from "@/lib/territorios/config";
 import { rotuloUnidade, type TerritorioOpcao } from "@/lib/territorios/tipos";
-import { carregarTerritorioCampo, registrarTrabalho, type CasaCampo, type EstadoCasa, type TerritorioCampo } from "../actions";
-import { chaveTerritorio, copiaDoTerritorio, enfileirar, guardarTerritorio, semConexao } from "@/lib/territorios/offline";
+import {
+  carregarTerritorioCampo,
+  registrarTrabalho,
+  type CasaCampo,
+  type EstadoCasa,
+  type TerritorioCampo,
+} from "../actions";
+import {
+  chaveTerritorio,
+  copiaDoTerritorio,
+  enfileirar,
+  guardarTerritorio,
+  semConexao,
+} from "@/lib/territorios/offline";
 import { BaixarOffline } from "./offline";
 import { BotaoCartao } from "./botao-cartao";
 import { Compartilhar } from "./compartilhar";
@@ -63,7 +75,8 @@ export function TrabalhoCampo({
 
   if (designacoes.length === 0) {
     return (
-      <p className="card p-5 text-sm text-slate-500">
+      <p className="flex items-start gap-3 rounded-2xl bg-slate-200/50 p-4 text-base leading-relaxed text-slate-600">
+        <Info className="mt-0.5 size-5 shrink-0" />
         Você não tem saída de campo com território designado nesta semana nem na anterior.
       </p>
     );
@@ -71,7 +84,7 @@ export function TrabalhoCampo({
 
   return (
     <div className="space-y-4">
-      <ul className="card divide-y divide-slate-100">
+      <ul className="card divide-y divide-slate-200">
         {designacoes.map((d) => (
           <li key={chave(d)} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
             <span>
@@ -89,7 +102,9 @@ export function TrabalhoCampo({
                 </span>
               )}
               {d.trabalho && (
-                <span className={`mt-0.5 flex items-center gap-1 text-xs ${d.trabalho.diferente ? "text-amber-700" : "text-primaria-700"}`}>
+                <span
+                  className={`mt-0.5 flex items-center gap-1 text-xs ${d.trabalho.diferente ? "text-amber-700" : "text-primaria-700"}`}
+                >
                   <CircleCheck className="size-3.5" />
                   {d.trabalho.diferente ? "Registrado: trabalhou outro território" : "Trabalho registrado"}
                 </span>
@@ -112,14 +127,22 @@ export function TrabalhoCampo({
 }
 
 /** Próxima quadra a fazer (pela ordem, depois da dada; volta ao começo), ou nulo se todas estão feitas. */
-function proximaQuadra(divisoes: TerritorioCampo["divisoes"], feitas: string[], depoisDe: string | null): string | null {
+function proximaQuadra(
+  divisoes: TerritorioCampo["divisoes"],
+  feitas: string[],
+  depoisDe: string | null,
+): string | null {
   const ordenadas = [...divisoes].sort((a, b) => a.ordem - b.ordem);
   const i = depoisDe ? ordenadas.findIndex((d) => d.id === depoisDe) : -1;
   const fila = [...ordenadas.slice(i + 1), ...ordenadas.slice(0, Math.max(i + 1, 0))];
   return fila.find((d) => !feitas.includes(d.id))?.id ?? null;
 }
 
-const PROXIMO: Record<string, EstadoCasa | null> = { "": "feito", feito: "nao_encontrado", nao_encontrado: null };
+const PROXIMO: Record<string, EstadoCasa | null> = {
+  "": "feito",
+  feito: "nao_encontrado",
+  nao_encontrado: null,
+};
 
 function Painel({
   d,
@@ -140,7 +163,10 @@ function Painel({
   const [estados, setEstados] = useState<Estados>({});
   const [concluida, setConcluida] = useState(t0?.concluida ?? false);
   const [motivo, setMotivo] = useState(t0?.motivo ?? "");
-  const [mensagem, setMensagem] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [mensagem, setMensagem] = useState<{
+    ok: boolean;
+    texto: string;
+  } | null>(null);
   const [salvando, iniciar] = useTransition();
   const [semInternet, setSemInternet] = useState<string | null>(null);
   const [predioAberto, setPredioAberto] = useState<string | null>(null);
@@ -176,7 +202,9 @@ function Painel({
       setDados(r.territorio);
       const jaFeitas = r.territorio.quadras_feitas ?? [];
       setQuadrasFeitas(jaFeitas);
-      setFocoId((atual) => (atual && jaFeitas.includes(atual) ? proximaQuadra(r.territorio!.divisoes, jaFeitas, atual) : atual));
+      setFocoId((atual) =>
+        atual && jaFeitas.includes(atual) ? proximaQuadra(r.territorio!.divisoes, jaFeitas, atual) : atual,
+      );
       setEstados(Object.fromEntries(r.territorio.casas.filter((c) => c.estado).map((c) => [c.id, c.estado])));
     })();
     return () => {
@@ -190,7 +218,10 @@ function Painel({
 
   // As casas da quadra em trabalho (ou do território todo, sem quadra em foco).
   const marcaveis = useMemo(
-    () => (dados?.casas ?? []).filter((c) => ehMarcavel(c) && !c.nao_visitar && (focoId === null || c.divisao_id === focoId)),
+    () =>
+      (dados?.casas ?? []).filter(
+        (c) => ehMarcavel(c) && !c.nao_visitar && (focoId === null || c.divisao_id === focoId),
+      ),
     [dados, focoId],
   );
   const feitas = marcaveis.filter((c) => estados[c.id] === "feito").length;
@@ -256,11 +287,17 @@ function Painel({
       };
       try {
         const r = await registrarTrabalho(enviado);
-        setMensagem({ ok: r.ok, texto: r.ok && textoOk ? textoOk : r.mensagem });
+        setMensagem({
+          ok: r.ok,
+          texto: r.ok && textoOk ? textoOk : r.mensagem,
+        });
       } catch (e) {
         if (!semConexao(e)) throw e;
         await enfileirar({ tipo: "trabalho", dados: enviado });
-        setMensagem({ ok: true, texto: "Sem internet: o registro ficou guardado no aparelho e será enviado quando a conexão voltar." });
+        setMensagem({
+          ok: true,
+          texto: "Sem internet: o registro ficou guardado no aparelho e será enviado quando a conexão voltar.",
+        });
       }
     });
   }
@@ -273,7 +310,10 @@ function Painel({
   function marcarQuadra(id: string) {
     if (!dados) return;
     if (diferente && motivo.trim().length < 3) {
-      setMensagem({ ok: false, texto: "Escreva o motivo de ter trabalhado outro território ou outra quadra antes de marcar a quadra." });
+      setMensagem({
+        ok: false,
+        texto: "Escreva o motivo de ter trabalhado outro território ou outra quadra antes de marcar a quadra.",
+      });
       return;
     }
     const novas = quadrasFeitas.includes(id) ? quadrasFeitas : [...quadrasFeitas, id];
@@ -363,7 +403,11 @@ function Painel({
                 className="input"
               />
             </label>
-            <button type="button" onClick={voltarAoDesignado} className="text-sm font-medium text-primaria-700 hover:underline">
+            <button
+              type="button"
+              onClick={voltarAoDesignado}
+              className="text-sm font-medium text-primaria-700 hover:underline"
+            >
               Voltar ao território designado
             </button>
           </div>
@@ -415,7 +459,10 @@ function Painel({
         <Compartilhar
           saida={d.saida_id}
           semana={d.semana}
-          divisoes={(d.divisao_id === null ? dados.divisoes : []).map((v) => ({ id: v.id, nome: v.nome }))}
+          divisoes={(d.divisao_id === null ? dados.divisoes : []).map((v) => ({
+            id: v.id,
+            nome: v.nome,
+          }))}
           casasSemMarcar={marcaveis.filter((c) => !estados[c.id]).map((c) => c.id)}
         />
       )}
@@ -423,8 +470,8 @@ function Painel({
       {dados && (
         <div className="card space-y-3 p-4">
           <p className="text-sm text-slate-700">
-            <span className="font-medium">{feitas}</span> feitas · <span className="font-medium">{naoEncontradas}</span> não
-            encontradas · <span className="font-medium">{restantes}</span> sem marcar
+            <span className="font-medium">{feitas}</span> feitas · <span className="font-medium">{naoEncontradas}</span>{" "}
+            não encontradas · <span className="font-medium">{restantes}</span> sem marcar
           </p>
           {dados.divisoes.length > 0 && (
             <p className="text-sm text-slate-700">
@@ -437,8 +484,9 @@ function Painel({
             </p>
           )}
           <p className="text-xs text-slate-500">
-            Toque numa casa para marcar (num prédio, abra-o e toque nas unidades): 1 toque = feito (verde), 2 = não encontrado (âmbar), 3 = limpa. Casas vermelhas
-            são “não visitar”. Para dar a quadra toda como feita, toque na quadra (fora das casas) e confirme: as casas sem marcar continuam pendentes.
+            Toque numa casa para marcar (num prédio, abra-o e toque nas unidades): 1 toque = feito (verde), 2 = não
+            encontrado (âmbar), 3 = limpa. Casas vermelhas são “não visitar”. Para dar a quadra toda como feita, toque
+            na quadra (fora das casas) e confirme: as casas sem marcar continuam pendentes.
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={marcarTodas} disabled={restantes === 0} className="btn-secondary py-1.5">
@@ -477,7 +525,11 @@ function Painel({
               role="alert"
               className={`flex items-start gap-1.5 text-sm ${mensagem.ok ? "text-primaria-700" : "text-red-700"}`}
             >
-              {mensagem.ok ? <CircleCheck className="mt-0.5 size-4 shrink-0" /> : <CircleAlert className="mt-0.5 size-4 shrink-0" />}
+              {mensagem.ok ? (
+                <CircleCheck className="mt-0.5 size-4 shrink-0" />
+              ) : (
+                <CircleAlert className="mt-0.5 size-4 shrink-0" />
+              )}
               {mensagem.texto}
             </p>
           )}
@@ -492,7 +544,9 @@ function Painel({
             Registrar trabalho
           </button>
           {diferente && motivo.trim().length < 3 && (
-            <p className="text-xs text-amber-700">Escreva o motivo de ter trabalhado outro território ou outra quadra.</p>
+            <p className="text-xs text-amber-700">
+              Escreva o motivo de ter trabalhado outro território ou outra quadra.
+            </p>
           )}
         </div>
       )}

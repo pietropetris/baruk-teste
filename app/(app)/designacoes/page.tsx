@@ -10,10 +10,11 @@ import { Cabecalho, RodapeAcoes } from "./_componentes/cabecalho";
 import { BotaoEditarSemana, EdicaoSemana, EdicaoSemanaSe, SoEditando } from "./_componentes/edicao-semana";
 import { EventoSemana } from "./_componentes/evento";
 import { ExportarMeio } from "./_componentes/exportar-meio";
+import { AbasReuniao } from "./_componentes/abas-reuniao";
 import { ResumoApoio } from "./_componentes/resumo-apoio";
 import { ReuniaoMeio } from "./_componentes/reuniao-meio";
 
-export const metadata: Metadata = { title: "Reunião do meio de semana" };
+export const metadata: Metadata = { title: "Reunião" };
 
 const CAMINHO = "/designacoes";
 
@@ -52,21 +53,39 @@ async function Conteudo({
     !semReuniao(dadosUnica.evento) &&
     dadosUnica.partes.some((p) => p.reuniao === "meio_semana" && p.secao !== "apoio");
 
+  const sugerir =
+    podeEditar &&
+    dadosUnica !== null &&
+    !semReuniao(dadosUnica.evento) &&
+    dadosUnica.partes.some((p) => p.reuniao === "meio_semana" && p.secao !== "apoio") &&
+    dadosUnica.partes.some(
+      (p) =>
+        p.reuniao === "meio_semana" && p.secao !== "apoio" && p.tipo !== "discurso_superintendente" && !p.designado_id,
+    );
+
   return (
     <EdicaoSemana>
-    <div className="space-y-5">
-      <Cabecalho
-        titulo="Reunião do meio de semana"
-        caminho={CAMINHO}
-        semana={semana}
-        semanas={quantas}
-      />
-      {listaSemanas(semana, quantas).map((s) => (
-        <Semana key={s} semana={s} varias={quantas > 1} base={base} />
-      ))}
-      {quantas > 1 && <MaisSemanas caminho={CAMINHO} semana={semana} quantas={quantas} />}
-      <RodapeAcoes caminho={CAMINHO} semana={semana} semanas={quantas} antes={editarNaBase ? <BotaoEditarSemana /> : undefined} podeMultiplas={podeEditar} acoes={<ExportarMeio semana={semana} />} />
-    </div>
+      <div className="space-y-5">
+        <Cabecalho
+          titulo="Reunião"
+          caminho={CAMINHO}
+          semana={semana}
+          semanas={quantas}
+          entre={<AbasReuniao aba="meio" semana={semana} sugerir={sugerir} />}
+        />
+        {listaSemanas(semana, quantas).map((s) => (
+          <Semana key={s} semana={s} varias={quantas > 1} base={base} />
+        ))}
+        {quantas > 1 && <MaisSemanas caminho={CAMINHO} semana={semana} quantas={quantas} />}
+        <RodapeAcoes
+          caminho={CAMINHO}
+          semana={semana}
+          semanas={quantas}
+          antes={editarNaBase ? <BotaoEditarSemana /> : undefined}
+          podeMultiplas={podeEditar}
+          acoes={<ExportarMeio semana={semana} />}
+        />
+      </div>
     </EdicaoSemana>
   );
 }
@@ -114,7 +133,7 @@ async function Semana({ semana, varias, base }: { semana: string; varias: boolea
             podeEditar={podeEditar || base.areas.has("fim_semana")}
             horarioMeio={dados.horarioMeio}
             horarioFim={dados.horarioFim}
-          assembleiaData={dados.assembleiaData}
+            assembleiaData={dados.assembleiaData}
             editaMeio={podeEditar}
             editaFim={base.areas.has("fim_semana")}
             parte="edicao"

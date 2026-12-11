@@ -1,5 +1,6 @@
 "use client";
 
+import { LinhaMarcavel } from "../../_visao/linha-marcavel";
 import { useState, useTransition } from "react";
 import { CircleAlert } from "lucide-react";
 import { grupoDaSemana, ordenarGrupos, type GrupoLimpeza } from "@/lib/designacoes/limpeza";
@@ -41,12 +42,15 @@ export function LimpezaSemanas({
 
   return (
     <section className="card overflow-hidden">
-      <ul className="divide-y divide-slate-100 text-sm">
+      <ul className="divide-y divide-slate-200 text-sm">
         {semanas.map((s) => {
           const g = grupoDaSemana(ordem, inicio, mapaExcecoes, s);
           const pelaOrdem = grupoDaSemana(ordem, inicio, new Map(), s).grupo;
           return (
-            <li key={s} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
+            <LinhaMarcavel
+              key={s}
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3.5 sm:px-5"
+            >
               <span className="font-medium text-slate-900">Semana de {rotuloSemana(s)}</span>
               {podeEditar ? (
                 <select
@@ -75,12 +79,12 @@ export function LimpezaSemanas({
                   {g.excecao && <span className="ml-1.5 text-xs text-slate-500">fora do rodízio</span>}
                 </span>
               )}
-            </li>
+            </LinhaMarcavel>
           );
         })}
       </ul>
       {erro && (
-        <p role="alert" className="flex items-center gap-1.5 border-t border-slate-100 px-5 py-3 text-sm text-red-700">
+        <p role="alert" className="flex items-center gap-1.5 border-t border-slate-200 px-5 py-3 text-sm text-red-700">
           <CircleAlert className="size-4 shrink-0" />
           {erro}
         </p>

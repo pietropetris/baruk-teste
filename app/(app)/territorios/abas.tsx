@@ -19,13 +19,33 @@ export type AcessoTerritorios = {
 /** Abas na ordem: Usar em campo, Análise de territórios e Editar territórios (ou Mapa, para quem só vê). */
 export function abasTerritorios(a: AcessoTerritorios): Aba[] {
   const abas: Aba[] = [];
-  if (a.campo) abas.push({ href: "/campo-territorio", rotulo: "Usar em campo", icone: MapPinCheck });
-  if (a.analise) abas.push({ href: "/territorios/analise", rotulo: "Análise de territórios", icone: ChartColumn });
+  if (a.campo)
+    abas.push({
+      href: "/campo-territorio",
+      rotulo: "Usar em campo",
+      icone: MapPinCheck,
+    });
+  if (a.analise)
+    abas.push({
+      href: "/territorios/analise",
+      rotulo: "Análise de territórios",
+      icone: ChartColumn,
+    });
   if (a.mapa) {
     abas.push(
       a.editar
-        ? { href: "/territorios", rotulo: "Editar territórios", icone: Pencil, exato: true }
-        : { href: "/territorios", rotulo: "Mapa dos territórios", icone: IconeMapa, exato: true },
+        ? {
+            href: "/territorios",
+            rotulo: "Editar territórios",
+            icone: Pencil,
+            exato: true,
+          }
+        : {
+            href: "/territorios",
+            rotulo: "Mapa dos territórios",
+            icone: IconeMapa,
+            exato: true,
+          },
     );
   }
   return abas;
@@ -35,4 +55,3 @@ export function AbasTerritorios({ acesso }: { acesso: AcessoTerritorios }) {
   const abas = abasTerritorios(acesso);
   return <AbasArea rotulo="Territórios" principais={abas} pathname={usePathname()} />;
 }
-

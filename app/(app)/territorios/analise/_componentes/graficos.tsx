@@ -28,8 +28,18 @@ export const COR = {
 
 const ESTADOS = [
   { chave: "feitas", rotulo: "Feitas", cor: COR.feito, icone: CircleCheck },
-  { chave: "naoEncontradas", rotulo: "Não encontradas", cor: COR.nao_encontrado, icone: CircleX },
-  { chave: "pendentes", rotulo: "Pendentes", cor: COR.pendente, icone: CircleDashed },
+  {
+    chave: "naoEncontradas",
+    rotulo: "Não encontradas",
+    cor: COR.nao_encontrado,
+    icone: CircleX,
+  },
+  {
+    chave: "pendentes",
+    rotulo: "Pendentes",
+    cor: COR.pendente,
+    icone: CircleDashed,
+  },
 ] as const;
 
 export function Legenda() {
@@ -46,14 +56,24 @@ export function Legenda() {
 }
 
 /** Número grande com legenda (casas feitas, cobertura…). */
-export function Indicador({ valor, rotulo, detalhe, cor }: { valor: string; rotulo: string; detalhe?: string; cor?: string }) {
+export function Indicador({
+  valor,
+  rotulo,
+  detalhe,
+  cor,
+}: {
+  valor: string;
+  rotulo: string;
+  detalhe?: string;
+  cor?: string;
+}) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
+    <div className="rounded-2xl bg-white p-3 shadow-sm sm:p-4">
       <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
         {cor && <span className="size-2.5 rounded-sm" style={{ backgroundColor: cor }} aria-hidden />}
         {rotulo}
       </p>
-      <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums sm:text-3xl">{valor}</p>
+      <p className="mt-1 text-3xl font-bold tracking-tight text-slate-900 tabular-nums sm:text-3xl">{valor}</p>
       {detalhe && <p className="mt-0.5 text-xs text-slate-500">{detalhe}</p>}
     </div>
   );
@@ -65,11 +85,19 @@ export function BarraProporcao({ t }: { t: Totais }) {
   if (total === 0) return <p className="text-sm text-slate-500">Sem casas nos registros escolhidos.</p>;
   return (
     <div className="space-y-2">
-      <div className="flex h-5 gap-0.5 overflow-hidden rounded-md" role="img" aria-label={`${t.feitas} feitas, ${t.naoEncontradas} não encontradas, ${t.pendentes} pendentes`}>
+      <div
+        className="flex h-5 gap-0.5 overflow-hidden rounded-md"
+        role="img"
+        aria-label={`${t.feitas} feitas, ${t.naoEncontradas} não encontradas, ${t.pendentes} pendentes`}
+      >
         {ESTADOS.map((e) => {
           const v = t[e.chave];
           return v > 0 ? (
-            <span key={e.chave} title={`${e.rotulo}: ${v} (${percentual(v, total)}%)`} style={{ width: `${(v / total) * 100}%`, backgroundColor: e.cor }} />
+            <span
+              key={e.chave}
+              title={`${e.rotulo}: ${v} (${percentual(v, total)}%)`}
+              style={{ width: `${(v / total) * 100}%`, backgroundColor: e.cor }}
+            />
           ) : null;
         })}
       </div>
@@ -92,28 +120,49 @@ export function BarrasPorUnidade({ atividades }: { atividades: Atividade[] }) {
             { e: ESTADOS[2], v: a.casas_pendentes },
           ];
           return (
-            <li key={a.atividade_id} className="grid grid-cols-[6.5rem_1fr_3rem] items-center gap-2 text-xs sm:grid-cols-[9rem_1fr_3.5rem]">
-              <span className="truncate text-slate-700" title={`Território ${a.territorio_numero} · ${rotuloAtividade(a)}`}>
+            <li
+              key={a.atividade_id}
+              className="grid grid-cols-[6.5rem_1fr_3rem] items-center gap-2 text-xs sm:grid-cols-[9rem_1fr_3.5rem]"
+            >
+              <span
+                className="truncate text-slate-700"
+                title={`Território ${a.territorio_numero} · ${rotuloAtividade(a)}`}
+              >
                 <span className="font-medium">T{a.territorio_numero}</span> · {rotuloAtividade(a)}
               </span>
               <span
                 className="flex h-4 gap-0.5 overflow-hidden rounded-md bg-slate-100"
-                style={{ width: `${Math.max((a.casas_total / maximo) * 100, 4)}%` }}
+                style={{
+                  width: `${Math.max((a.casas_total / maximo) * 100, 4)}%`,
+                }}
                 role="img"
                 aria-label={`${a.casas_feitas} feitas, ${a.casas_nao_encontradas} não encontradas, ${a.casas_pendentes} pendentes`}
               >
                 {partes.map(({ e, v }) =>
                   v > 0 ? (
-                    <span key={e.chave} title={`${e.rotulo}: ${v}`} style={{ width: `${(v / Math.max(a.casas_total, 1)) * 100}%`, backgroundColor: e.cor }} />
+                    <span
+                      key={e.chave}
+                      title={`${e.rotulo}: ${v}`}
+                      style={{
+                        width: `${(v / Math.max(a.casas_total, 1)) * 100}%`,
+                        backgroundColor: e.cor,
+                      }}
+                    />
                   ) : null,
                 )}
               </span>
-              <span className="text-right text-slate-500 tabular-nums">{percentual(a.casas_feitas, a.casas_total)}%</span>
+              <span className="text-right text-slate-500 tabular-nums">
+                {percentual(a.casas_feitas, a.casas_total)}%
+              </span>
             </li>
           );
         })}
       </ul>
-      {atividades.length > lista.length && <p className="text-xs text-slate-500">Mostrando {lista.length} de {atividades.length}.</p>}
+      {atividades.length > lista.length && (
+        <p className="text-xs text-slate-500">
+          Mostrando {lista.length} de {atividades.length}.
+        </p>
+      )}
       <Legenda />
     </div>
   );
@@ -137,7 +186,8 @@ export function MapaDeCalor({ celulas, metricaInicial = "media" }: { celulas: Ce
   const [metrica, setMetrica] = useState<Metrica>(metricaInicial);
   const valores = celulas.map(VALOR[metrica]);
   const maximo = Math.max(...valores, 0);
-  const formatar = (v: number) => (metrica === "media" ? v.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : String(Math.round(v)));
+  const formatar = (v: number) =>
+    metrica === "media" ? v.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : String(Math.round(v));
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="O que mostrar">
@@ -148,7 +198,9 @@ export function MapaDeCalor({ celulas, metricaInicial = "media" }: { celulas: Ce
             onClick={() => setMetrica(m)}
             aria-pressed={metrica === m}
             className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-              metrica === m ? "border-primaria-600 bg-primaria-50 text-primaria-800" : "border-slate-200 bg-white text-slate-600 hover:border-primaria-300"
+              metrica === m
+                ? "border-primaria-600 bg-primaria-50 text-primaria-800"
+                : "border-slate-200 bg-white text-slate-600 hover:border-primaria-300"
             }`}
           >
             {ROTULO_METRICA[m]}
@@ -181,7 +233,9 @@ export function MapaDeCalor({ celulas, metricaInicial = "media" }: { celulas: Ce
                     className="flex h-10 items-center justify-center rounded-md border border-slate-200 font-medium tabular-nums"
                     style={{
                       backgroundColor:
-                        v > 0 ? `color-mix(in oklab, var(--color-primaria-500) ${Math.round(12 + intensidade * 88)}%, var(--color-white))` : "transparent",
+                        v > 0
+                          ? `color-mix(in oklab, var(--color-primaria-500) ${Math.round(12 + intensidade * 88)}%, var(--color-white))`
+                          : "transparent",
                       color: intensidade > 0.55 ? "#fff" : "var(--color-slate-800)",
                     }}
                   >
@@ -199,7 +253,13 @@ export function MapaDeCalor({ celulas, metricaInicial = "media" }: { celulas: Ce
 }
 
 /** Feriado nacional contra dia comum: média de casas feitas por quadra. */
-export function FeriadoContraComum({ feriado, comum }: { feriado: Totais & { mediaFeitas: number }; comum: Totais & { mediaFeitas: number } }) {
+export function FeriadoContraComum({
+  feriado,
+  comum,
+}: {
+  feriado: Totais & { mediaFeitas: number };
+  comum: Totais & { mediaFeitas: number };
+}) {
   if (feriado.atividades === 0) {
     return (
       <p className="flex items-center gap-2 text-sm text-slate-500">
@@ -218,10 +278,19 @@ export function FeriadoContraComum({ feriado, comum }: { feriado: Totais & { med
         <li key={rotulo} className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-2 text-xs">
           <span className="text-slate-700">{rotulo}</span>
           <span className="h-4 overflow-hidden rounded-md bg-slate-100">
-            <span className="block h-full rounded-md" style={{ width: `${(t.mediaFeitas / maximo) * 100}%`, backgroundColor: "var(--color-primaria-500)" }} />
+            <span
+              className="block h-full rounded-md"
+              style={{
+                width: `${(t.mediaFeitas / maximo) * 100}%`,
+                backgroundColor: "var(--color-primaria-500)",
+              }}
+            />
           </span>
           <span className="text-slate-600 tabular-nums">
-            {t.mediaFeitas.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} casas · {t.atividades} quadra(s)
+            {t.mediaFeitas.toLocaleString("pt-BR", {
+              maximumFractionDigits: 1,
+            })}{" "}
+            casas · {t.atividades} quadra(s)
           </span>
         </li>
       ))}

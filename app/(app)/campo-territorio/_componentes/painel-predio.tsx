@@ -28,7 +28,11 @@ export function PainelPredio({
 }) {
   const unidades = casas
     .filter((c) => c.tipo === "unidade" && c.pai_id === predio.id)
-    .sort((a, b) => (a.numero ?? "").localeCompare(b.numero ?? "", "pt-BR", { numeric: true }));
+    .sort((a, b) =>
+      (a.numero ?? "").localeCompare(b.numero ?? "", "pt-BR", {
+        numeric: true,
+      }),
+    );
   const marcaveis = unidades.filter((u) => !u.nao_visitar);
   const resolvidas = marcaveis.filter((u) => estados[u.id]).length;
 
@@ -36,9 +40,10 @@ export function PainelPredio({
     <div className="card space-y-3 p-4">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="flex items-center gap-2 font-semibold">
+          <h2 className="flex items-center gap-2 text-xl font-bold">
             <Building2 className="size-4 text-slate-500" />
-            {predio.nome ?? "Prédio"}{predio.numero ? ` ${predio.numero}` : ""}
+            {predio.nome ?? "Prédio"}
+            {predio.numero ? ` ${predio.numero}` : ""}
           </h2>
           <p className="text-xs text-slate-500">
             {resolvidas} de {marcaveis.length} unidades marcadas

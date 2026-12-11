@@ -3,12 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getPessoa } from "@/lib/pessoa";
 import { getGruposSupervisionados } from "@/lib/permissoes";
-import {
-  CarregandoVisao,
-  VisaoRelatorios,
-  mesDaUrl,
-  modoDaUrl,
-} from "../_visao/visao-relatorios";
+import { CarregandoVisao, VisaoRelatorios, mesDaUrl, modoDaUrl } from "../_visao/visao-relatorios";
 
 export const metadata: Metadata = { title: "Meu Grupo" };
 
@@ -20,11 +15,7 @@ export default function GrupoPage({ searchParams }: PageProps<"/grupo">) {
   );
 }
 
-async function PainelGrupo({
-  searchParams,
-}: {
-  searchParams: PageProps<"/grupo">["searchParams"];
-}) {
+async function PainelGrupo({ searchParams }: { searchParams: PageProps<"/grupo">["searchParams"] }) {
   const { pessoa } = await getPessoa();
   const grupos = await getGruposSupervisionados();
   if (!pessoa || grupos.length === 0) redirect("/");
