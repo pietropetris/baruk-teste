@@ -64,9 +64,16 @@ Escrito a partir da documentação da Vercel, **ainda não testado de ponta a po
 
 - **Atualizar**: no GitHub do fork, "Sync fork". O push na `main` gera um
   deploy novo, que aplica as migrações novas sozinho.
-- **Configuração do Auth do Supabase** (manual): Site URL e Redirect URLs com o
-  endereço do app (Authentication → URL Configuration); SMTP próprio para os
-  convites em volume.
+- **Configuração do Auth do Supabase**: Site URL e Redirect URLs com o endereço do app
+  (usados nos links de redefinição de senha; sem isso o link abre `localhost`). Automático se
+  `SUPABASE_ACCESS_TOKEN` (token pessoal do Supabase) estiver nas variáveis da Vercel:
+  `scripts/configurar-auth.mjs` roda no build. Sem o token, ajuste em Authentication → URL
+  Configuration. O convite não depende disso quando o SMTP do Baruk está configurado.
+- **E-mail do convite**: com o SMTP do Baruk configurado (`SMTP_*`, ver `.env.example`), o app
+  envia o convite ele mesmo (`lib/acesso.ts`): texto em português, remetente da instalação, sem
+  o limite do e-mail embutido do Supabase e sem editar o modelo no painel. Sem SMTP, usa o
+  e-mail padrão do Supabase (em inglês; o modelo dele precisa apontar para `/auth/confirmar`).
+  O "Esqueci minha senha" do login usa o mesmo caminho.
 - **Lembretes (opcional)**: defina `NOTIFICACOES_SEGREDO` (uma senha longa) nas variáveis
   da Vercel, além dos canais (VAPID para push, SMTP para e-mail). No build seguinte,
   `scripts/migrar.mjs` ativa `pg_cron` e `pg_net` e agenda `/api/notificacoes` sozinho

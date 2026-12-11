@@ -39,22 +39,29 @@ export function SegurancaInstalacao({
   }
 
   return (
-    <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/50 p-3">
-      <p className="flex items-center gap-2 text-sm text-slate-700">
-        <ShieldCheck className="size-4 text-slate-400" />
-        Segundo fator dos anciãos: <strong>{exigido ? "exigido" : "não exigido"}</strong>
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {exigido && (
-          <button type="button" onClick={desligar} disabled={pendente} className="btn-secondary px-3 py-1.5 text-xs">
-            Desligar a exigência
-          </button>
-        )}
-        {temCoordenador && (
-          <button type="button" onClick={redefinir} disabled={pendente} className="btn-secondary px-3 py-1.5 text-xs">
-            Redefinir o 2FA do coordenador
-          </button>
-        )}
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex items-center gap-3 text-sm">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primaria-100 text-primaria-800">
+            <ShieldCheck className="size-5" />
+          </span>
+          <div>
+            <p className="text-xs text-slate-500">Segundo fator dos anciãos</p>
+            <p className="font-medium text-slate-900">{exigido ? "Exigido" : "Não exigido"}</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {exigido && (
+            <button type="button" onClick={desligar} disabled={pendente} className="btn-secondary px-3 py-1.5 text-xs">
+              Desligar a exigência
+            </button>
+          )}
+          {temCoordenador && (
+            <button type="button" onClick={redefinir} disabled={pendente} className="btn-secondary px-3 py-1.5 text-xs">
+              Redefinir o 2FA do coordenador
+            </button>
+          )}
+        </div>
       </div>
       {mensagem && (
         <p

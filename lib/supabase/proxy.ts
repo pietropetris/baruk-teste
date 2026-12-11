@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // /api/notificacoes: chamada pelo pg_cron, protegida pelo próprio segredo
 // (e /api/notificacoes/responder, pela chave assinada de cada notificação).
 // /privacidade e /termos: qualquer pessoa pode ler antes de entrar.
-const ROTAS_PUBLICAS = ["/login", "/auth/confirmar", "/api/notificacoes", "/privacidade", "/termos", "/instalar"];
+const ROTAS_PUBLICAS = ["/login", "/auth/confirmar", "/esqueci-senha", "/api/notificacoes", "/privacidade", "/termos", "/instalar"];
 
 // Renova o token de sessão a cada requisição e redireciona quem não está logado.
 export async function updateSession(request: NextRequest) {

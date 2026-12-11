@@ -5,7 +5,7 @@
   "scripts": {
     "predev": "node scripts/maplibre/copiar-worker.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/migrar.mjs && node scripts/maplibre/copiar-worker.mjs",
+    "prebuild": "node scripts/migrar.mjs && node scripts/configurar-auth.mjs && node scripts/maplibre/copiar-worker.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

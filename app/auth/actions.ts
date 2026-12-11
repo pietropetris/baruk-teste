@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { enviarRedefinicaoDeSenha } from "@/lib/acesso";
 import { createClient } from "@/lib/supabase/server";
 
 export type LoginState = { erro?: string; email?: string };
@@ -35,6 +36,18 @@ export async function entrar(
   }
 
   redirect("/");
+}
+
+export type EsqueciState = { enviado?: boolean; erro?: string; email?: string };
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** "Esqueci minha senha": a resposta é a mesma exista ou não conta com o e-mail. */
+export async function esqueciSenha(_prev: EsqueciState, formData: FormData): Promise<EsqueciState> {
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  if (!EMAIL.test(email)) return { erro: "Informe um e-mail válido.", email };
+  await enviarRedefinicaoDeSenha(email);
+  return { enviado: true, email };
 }
 
 export async function sair() {

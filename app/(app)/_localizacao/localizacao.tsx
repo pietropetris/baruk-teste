@@ -84,34 +84,49 @@ export function LocalizacaoCongregacao({
         </div>
       )}
 
-      <p className="flex items-center gap-2 text-sm">
-        <MapPin className="size-4 shrink-0 text-slate-400" />
-        {atual ? (
-          <span className="font-medium text-slate-800">{atual}</span>
-        ) : (
-          <span className="text-amber-700">Localização não definida</span>
+      <div className={compacto ? "flex flex-wrap items-center justify-between gap-x-3 gap-y-2" : "space-y-4"}>
+        <p className="flex items-center gap-3 text-sm">
+          {compacto && (
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primaria-100 text-primaria-800">
+              <MapPin className="size-5" />
+            </span>
+          )}
+          {!compacto && <MapPin className="size-4 shrink-0 text-slate-400" />}
+          <span>
+            {compacto && <span className="block text-xs text-slate-500">Localização</span>}
+            {atual ? (
+              <span className="font-medium text-slate-800">{atual}</span>
+            ) : (
+              <span className="text-amber-700">Não definida</span>
+            )}
+          </span>
+        </p>
+        {podeEditar && !editando && (
+          <button
+            type="button"
+            onClick={() => setEditando(true)}
+            className={compacto ? "btn-secondary px-3 py-1.5 text-xs" : "btn-secondary"}
+          >
+            <Search className={compacto ? "size-3.5" : "size-4"} />
+            {atual ? "Trocar" : "Definir"}
+            {!compacto && " localização"}
+          </button>
         )}
-      </p>
+      </div>
 
       {estado.status !== "idle" && !editando && <Aviso estado={estado} />}
 
-      {podeEditar &&
-        (editando ? (
-          <FormularioBusca
-            congregacao={congregacao}
-            urlBusca={urlBusca}
-            acao={acao}
-            salvando={salvando}
-            estado={estado}
-            temAtual={Boolean(atual)}
-            fechar={() => setEditando(false)}
-          />
-        ) : (
-          <button type="button" onClick={() => setEditando(true)} className="btn-secondary">
-            <Search className="size-4" />
-            {atual ? "Trocar localização" : "Definir localização"}
-          </button>
-        ))}
+      {podeEditar && editando && (
+        <FormularioBusca
+          congregacao={congregacao}
+          urlBusca={urlBusca}
+          acao={acao}
+          salvando={salvando}
+          estado={estado}
+          temAtual={Boolean(atual)}
+          fechar={() => setEditando(false)}
+        />
+      )}
     </div>
   );
 }

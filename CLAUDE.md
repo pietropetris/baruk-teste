@@ -144,7 +144,7 @@ Para o Baruk poder rodar em qualquer congregação e hospedagem compatível
   - `_visao/` e `_registros/` — componentes compartilhados (pastas privadas);
     `_visao/captura-voz.tsx` é a captura de voz comum aos microfones.
   - `_assistente/` — assistente de voz (microfone flutuante, no layout).
-- `app/login`, `app/auth/confirmar` (link de convite), `app/definir-senha`.
+- `app/login`, `app/esqueci-senha` (pede o link de redefinição; resposta sempre igual, `enviarRedefinicaoDeSenha` em `lib/acesso.ts`), `app/auth/confirmar` (link de convite e de redefinição), `app/definir-senha`.
 - `app/instalar/` — primeiro acesso de uma instalação nova (cria o administrador;
   exige `INSTALACAO_SEGREDO`; some quando já há administrador). `scripts/migrar.mjs`
   aplica as migrações no `prebuild` quando há string de conexão no ambiente.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { CircleAlert, LoaderCircle, Lock, Mail } from "lucide-react";
 import { entrar, type LoginState } from "@/app/auth/actions";
 
@@ -57,6 +58,12 @@ export function LoginForm() {
           />
         </div>
       </div>
+
+      <p className="-mt-2 text-right text-sm">
+        <Link href="/esqueci-senha" className="font-medium text-primaria-700 hover:underline">
+          Esqueci minha senha
+        </Link>
+      </p>
 
       <button type="submit" disabled={pending} className="btn-primary w-full">
         {pending && <LoaderCircle className="size-4 animate-spin" />}

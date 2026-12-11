@@ -78,47 +78,57 @@ async function Instalacao() {
       </Link>
 
       {congregacoes.map((c) => (
-        <section key={c.id} className="card space-y-4 p-5 sm:p-6">
-          <div>
-            <h2 className="text-xl font-bold">{c.nome}</h2>
-            <p className="text-sm text-slate-500">Nº {c.id}</p>
+        <section key={c.id} className="card divide-y divide-slate-200">
+          <div className="flex items-start justify-between gap-3 p-5 sm:px-6">
+            <div>
+              <h2 className="text-xl font-bold">{c.nome}</h2>
+              <p className="text-sm text-slate-500">Nº {c.id}</p>
+            </div>
+            <span className="flex items-center gap-1.5 rounded-full bg-slate-200/70 px-3 py-1 text-xs font-medium text-slate-700">
+              <Users className="size-3.5" />
+              {c.pessoas_ativas} {c.pessoas_ativas === 1 ? "pessoa ativa" : "pessoas ativas"}
+            </span>
           </div>
-          <dl className="space-y-1.5 text-sm text-slate-600">
-            <div className="flex items-start gap-2">
-              <dt className="sr-only">Coordenador</dt>
-              <UserRound className="mt-0.5 size-4 shrink-0 text-slate-400" />
-              <dd>
-                {c.coordenador_nome ? (
-                  <>
-                    Coordenador: <span className="font-medium text-slate-800">{c.coordenador_nome}</span>
-                    <SituacaoLogin email={c.coordenador_email} entrou={c.coordenador_entrou} />
-                  </>
-                ) : (
-                  <span className="text-amber-700">Sem coordenador</span>
-                )}
-              </dd>
-            </div>
-            <div className="flex items-center gap-2">
-              <dt className="sr-only">Pessoas</dt>
-              <Users className="size-4 shrink-0 text-slate-400" />
-              <dd>
-                {c.pessoas_ativas} {c.pessoas_ativas === 1 ? "pessoa ativa" : "pessoas ativas"}
-              </dd>
-            </div>
-          </dl>
-          <LocalizacaoCongregacao
-            congregacao={c.id}
-            atual={c.localizacao_nome}
-            urlBusca={urlBuscaLugares()}
-            podeEditar
-            compacto
-          />
-          <SegurancaInstalacao
-            congregacao={c.id}
-            exigido={exigem2fa.get(c.id) ?? false}
-            temCoordenador={Boolean(c.coordenador_nome)}
-          />
-          <DefinirCoordenador congregacao={c.id} temCoordenador={Boolean(c.coordenador_nome)} />
+          <div className="p-5 sm:px-6">
+            <DefinirCoordenador
+              congregacao={c.id}
+              temCoordenador={Boolean(c.coordenador_nome)}
+              cabecalho={
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primaria-100 text-primaria-800">
+                    <UserRound className="size-5" />
+                  </span>
+                  <div className="min-w-0 text-sm">
+                    <p className="text-xs text-slate-500">Coordenador</p>
+                    {c.coordenador_nome ? (
+                      <>
+                        <p className="truncate font-medium text-slate-900">{c.coordenador_nome}</p>
+                        <SituacaoLogin email={c.coordenador_email} entrou={c.coordenador_entrou} />
+                      </>
+                    ) : (
+                      <p className="font-medium text-amber-700">Sem coordenador</p>
+                    )}
+                  </div>
+                </div>
+              }
+            />
+          </div>
+          <div className="p-5 sm:px-6">
+            <LocalizacaoCongregacao
+              congregacao={c.id}
+              atual={c.localizacao_nome}
+              urlBusca={urlBuscaLugares()}
+              podeEditar
+              compacto
+            />
+          </div>
+          <div className="p-5 sm:px-6">
+            <SegurancaInstalacao
+              congregacao={c.id}
+              exigido={exigem2fa.get(c.id) ?? false}
+              temCoordenador={Boolean(c.coordenador_nome)}
+            />
+          </div>
         </section>
       ))}
 
@@ -192,8 +202,8 @@ type PedidoExclusao = {
 function SituacaoLogin({ email, entrou }: { email: string | null; entrou: boolean | null }) {
   if (!email) return <span className="block text-xs text-slate-400">Sem acesso ao app</span>;
   return (
-    <span className={`flex items-center gap-1 text-xs ${entrou ? "text-emerald-700" : "text-amber-700"}`}>
-      {entrou ? <KeyRound className="size-3.5" /> : <MailCheck className="size-3.5" />}
+    <span className={`flex items-center gap-1 break-all text-xs ${entrou ? "text-emerald-700" : "text-amber-700"}`}>
+      {entrou ? <KeyRound className="size-3.5 shrink-0" /> : <MailCheck className="size-3.5 shrink-0" />}
       {email} · {entrou ? "com acesso" : "convite pendente"}
     </span>
   );

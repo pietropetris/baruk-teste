@@ -1,7 +1,10 @@
 import "server-only";
 import { headers } from "next/headers";
 import { formatarDataHora } from "@/lib/mes";
+import { configEmail } from "@/lib/notificacoes/config";
+import { criarCorreio } from "@/lib/notificacoes/envio";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 import type { EstadoAcesso } from "@/lib/types";
 
 // Logins das pessoas (convite e situação). Usa a chave secreta: só chame
@@ -62,25 +65,90 @@ export async function origemDoApp() {
   return `${protocolo}://${host}`;
 }
 
+const escapar = (t: string) =>
+  t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** Mensagem para o erro do Supabase ao criar o convite (null se não houve erro). */
+function erroDoConvite(error: { status?: number; code?: string; message?: string } | null): string | null {
+  if (!error) return null;
+  console.error("Erro ao convidar:", error.status, error.code, error.message);
+  if (error.code === "email_exists" || error.status === 422) return "Este e-mail já está em uso por outro login.";
+  if (error.status === 429) return "Limite de envio de e-mails atingido. Tente novamente mais tarde.";
+  return "Não foi possível enviar o convite.";
+}
+
+/**
+ * Cria o login convidado. Com SMTP configurado (SMTP_* no ambiente), o Baruk
+ * envia o e-mail, em português e com o remetente da instalação: o Supabase só
+ * gera o link (generateLink) e o texto mora aqui. Sem SMTP, cai no e-mail
+ * padrão do Supabase (inviteUserByEmail; o modelo dele precisa apontar para
+ * /auth/confirmar). Devolve o id do novo login, ou a mensagem de erro.
+ */
+async function criarConvite(
+  pessoa: { nome: string },
+  email: string,
+): Promise<{ usuarioId: string } | { erro: string }> {
+  const admin = createAdminClient();
+  const origem = await origemDoApp();
+  const smtp = configEmail();
+
+  if (!smtp) {
+    const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
+      redirectTo: `${origem}/auth/confirmar`,
+      data: { nome: pessoa.nome },
+    });
+    const erro = erroDoConvite(error);
+    if (erro || !data?.user) return { erro: erro ?? "Não foi possível enviar o convite." };
+    return { usuarioId: data.user.id };
+  }
+
+  const { data, error } = await admin.auth.admin.generateLink({
+    type: "invite",
+    email,
+    options: { data: { nome: pessoa.nome }, redirectTo: `${origem}/auth/confirmar` },
+  });
+  const erro = erroDoConvite(error);
+  if (erro || !data?.user || !data.properties?.hashed_token) {
+    return { erro: erro ?? "Não foi possível gerar o convite." };
+  }
+
+  const link = `${origem}/auth/confirmar?token_hash=${encodeURIComponent(data.properties.hashed_token)}&type=invite`;
+  try {
+    await criarCorreio(smtp).sendMail({
+      from: smtp.remetente,
+      to: email,
+      subject: "Convite para o Baruk",
+      text: `Olá, ${pessoa.nome}!
+
+Você foi convidado para acessar o Baruk, o aplicativo da sua congregação. Abra o link abaixo para definir sua senha e entrar:
+
+${link}
+
+Se você não esperava este convite, ignore esta mensagem.`,
+      html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1e293b;max-width:480px">
+<p>Olá, ${escapar(pessoa.nome)}!</p>
+<p>Você foi convidado para acessar o Baruk, o aplicativo da sua congregação. Toque no botão para definir sua senha e entrar.</p>
+<p><a href="${escapar(link)}" style="display:inline-block;background:#173d35;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none">Aceitar convite</a></p>
+<p style="font-size:12px;color:#64748b">Se você não esperava este convite, ignore esta mensagem.</p>
+</div>`,
+    });
+  } catch (e) {
+    console.error("Erro ao enviar o e-mail do convite:", (e as Error).message);
+    await admin.auth.admin.deleteUser(data.user.id);
+    return { erro: "Não foi possível enviar o e-mail do convite. Confira a configuração de e-mail (SMTP)." };
+  }
+  return { usuarioId: data.user.id };
+}
+
 /**
  * Envia o convite por e-mail e liga o novo login à pessoa (que ainda não pode
  * ter login). Devolve a mensagem de erro, ou null se deu certo.
  */
 export async function enviarConvite(pessoa: { id: string; nome: string }, email: string): Promise<string | null> {
   const admin = createAdminClient();
-  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
-    redirectTo: `${await origemDoApp()}/auth/confirmar`,
-    data: { nome: pessoa.nome },
-  });
-
-  if (error || !data.user) {
-    console.error("Erro ao convidar:", error?.status, error?.code, error?.message);
-    if (error?.code === "email_exists" || error?.status === 422) {
-      return "Este e-mail já está em uso por outro login.";
-    }
-    if (error?.status === 429) return "Limite de envio de e-mails atingido. Tente novamente mais tarde.";
-    return "Não foi possível enviar o convite.";
-  }
+  const convite = await criarConvite(pessoa, email);
+  if ("erro" in convite) return convite.erro;
+  const data = { user: { id: convite.usuarioId } };
 
   // Liga o login à pessoa (só se ninguém tiver ligado outro nesse meio-tempo).
   const { data: ligada, error: erroLigar } = await admin
@@ -97,4 +165,55 @@ export async function enviarConvite(pessoa: { id: string; nome: string }, email:
     return "Não foi possível concluir o convite. Tente novamente.";
   }
   return null;
+}
+
+// Um pedido por e-mail a cada minuto (por instância do servidor): freia quem
+// tenta encher a caixa de alguém. O limite do Supabase vale por cima.
+const ultimoPedidoDeSenha = new Map<string, number>();
+
+/**
+ * Envia o link para redefinir a senha. Não revela se o e-mail tem conta: quem
+ * chama mostra sempre a mesma mensagem. Com SMTP configurado, o e-mail é do
+ * Baruk (português, remetente da instalação); sem SMTP, usa o do Supabase.
+ */
+export async function enviarRedefinicaoDeSenha(email: string): Promise<void> {
+  const agora = Date.now();
+  if (agora - (ultimoPedidoDeSenha.get(email) ?? 0) < 60_000) return;
+  ultimoPedidoDeSenha.set(email, agora);
+  if (ultimoPedidoDeSenha.size > 500) ultimoPedidoDeSenha.clear();
+
+  const origem = await origemDoApp();
+  const smtp = configEmail();
+
+  if (!smtp) {
+    const { error } = await (await createClient()).auth.resetPasswordForEmail(email, {
+      redirectTo: `${origem}/auth/confirmar`,
+    });
+    if (error) console.error("Erro ao pedir redefinição de senha:", error.status, error.code, error.message);
+    return;
+  }
+
+  const { data, error } = await createAdminClient().auth.admin.generateLink({ type: "recovery", email });
+  if (error || !data?.properties?.hashed_token) {
+    // E-mail sem conta é o caso comum (e não deve aparecer para quem pediu).
+    if (error?.code !== "user_not_found") console.error("Erro ao gerar a redefinição:", error?.status, error?.code, error?.message);
+    return;
+  }
+
+  const link = `${origem}/auth/confirmar?token_hash=${encodeURIComponent(data.properties.hashed_token)}&type=recovery`;
+  try {
+    await criarCorreio(smtp).sendMail({
+      from: smtp.remetente,
+      to: email,
+      subject: "Redefinir sua senha do Baruk",
+      text: `Recebemos um pedido para redefinir a sua senha do Baruk. Abra o link abaixo para criar uma nova:\n\n${link}\n\nSe não foi você, ignore esta mensagem: a sua senha continua a mesma.`,
+      html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1e293b;max-width:480px">
+<p>Recebemos um pedido para redefinir a sua senha do Baruk.</p>
+<p><a href="${escapar(link)}" style="display:inline-block;background:#173d35;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none">Criar nova senha</a></p>
+<p style="font-size:12px;color:#64748b">Se não foi você, ignore esta mensagem: a sua senha continua a mesma.</p>
+</div>`,
+    });
+  } catch (e) {
+    console.error("Erro ao enviar o e-mail de redefinição:", (e as Error).message);
+  }
 }

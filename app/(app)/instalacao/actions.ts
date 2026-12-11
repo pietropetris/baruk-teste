@@ -110,6 +110,31 @@ export async function definirCoordenador(_prev: InstalacaoState, formData: FormD
       mensagem: `${nome} é o coordenador. Informe o e-mail dele para enviar o convite.`,
     };
   }
+  // O administrador é o próprio coordenador: usa o login que já tem (um e-mail
+  // não pode ter dois logins), sem convite. Só vale para o e-mail de quem está logado.
+  const { data: logado } = await supabase.auth.getUser();
+  if (logado.user && logado.user.email?.toLowerCase() === email) {
+    const { data: ligada, error: erroLigar } = await createAdminClient()
+      .from("pessoas")
+      .update({ usuario_id: logado.user.id })
+      .eq("id", pessoa.id)
+      .is("usuario_id", null)
+      .select("id")
+      .maybeSingle();
+    if (erroLigar || !ligada) {
+      console.error("Erro ao ligar o login do administrador ao coordenador:", erroLigar);
+      return {
+        status: "erro",
+        mensagem: `${nome} é o coordenador, mas não foi possível ligar o seu login a ele.`,
+        valores,
+      };
+    }
+    refresh();
+    return {
+      status: "sucesso",
+      mensagem: `${nome} é o coordenador e usa o seu login de administrador (${email}). Nenhum convite foi necessário.`,
+    };
+  }
   const erroConvite = await enviarConvite(pessoa, email);
   if (erroConvite) {
     return {
