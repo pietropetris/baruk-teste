@@ -67,12 +67,20 @@ Escrito a partir da documentação da Vercel, **ainda não testado de ponta a po
 - **Configuração do Auth do Supabase** (manual): Site URL e Redirect URLs com o
   endereço do app (Authentication → URL Configuration); SMTP próprio para os
   convites em volume.
+- **Lembretes (opcional)**: defina `NOTIFICACOES_SEGREDO` (uma senha longa) nas variáveis
+  da Vercel, além dos canais (VAPID para push, SMTP para e-mail). No build seguinte,
+  `scripts/migrar.mjs` ativa `pg_cron` e `pg_net` e agenda `/api/notificacoes` sozinho
+  (só em produção; fora da Vercel, informe `BARUK_APP_URL`). Se falhar, vira aviso no
+  log e o build segue; aí ative as extensões no Supabase e rode `agendar_notificacoes`
+  à mão (`docs/notificacoes.md`).
 - Opcionais (IA, e-mail, notificações, mapa): ver `.env.example`.
 - **Limites dos planos gratuitos**: o Supabase pausa o projeto após cerca de
   uma semana sem atividade, e o plano Hobby da Vercel é de uso não comercial.
   O Baruk não gera receita, mas leia os termos de cada plano.
-- Backup automático e manter o projeto ativo: ainda não incluídos no pacote
-  (ver [roadmap.md](roadmap.md)). Modelo de backup em `docs/backup/`.
+- **Backup**: `npm run backup:criar` cria o repositório privado de backup, a rotina
+  diária e os segredos (ver `docs/backup/LEIAME.md`). O Google Drive é opcional e
+  manual. Manter o projeto do Supabase ativo ainda não está no pacote
+  (ver [roadmap.md](roadmap.md)).
 
 ## Mais tarde: site próprio com a página de instalação
 

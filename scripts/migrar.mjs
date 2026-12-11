@@ -13,6 +13,11 @@
 // POSTGRES_URL_NON_POOLING (a integração Vercel + Supabase cria esta),
 // DATABASE_URL_NON_POOLING, DATABASE_URL.
 //
+// Lembretes (opcional): com NOTIFICACOES_SEGREDO definido e o endereço do app
+// (BARUK_APP_URL ou, na Vercel, VERCEL_PROJECT_PRODUCTION_URL), tenta ativar as
+// extensões pg_cron e pg_net e agendar a rota /api/notificacoes. Falhas aqui
+// só viram aviso: nunca derrubam o build. Só no ambiente de produção.
+//
 // Atenção: use a conexão DIRETA (porta 5432) ou o pooler em modo "session".
 // O pooler em modo "transaction" (6543) não aceita travas de sessão.
 
@@ -58,6 +63,36 @@ async function arquivos() {
   });
 }
 
+/** Endereço público do app, sem barra no fim (null se não der para saber). */
+function enderecoDoApp() {
+  const informado = process.env.BARUK_APP_URL?.trim();
+  if (informado) return informado.replace(/\/+$/, "");
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  return vercel ? `https://${vercel.replace(/^https?:\/\//, "").replace(/\/+$/, "")}` : null;
+}
+
+async function agendarLembretes(cliente) {
+  const segredo = process.env.NOTIFICACOES_SEGREDO?.trim();
+  if (!segredo) return log("Lembretes: sem NOTIFICACOES_SEGREDO, agendamento não configurado.");
+  if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production") {
+    return log("Lembretes: fora da produção, agendamento ignorado.");
+  }
+  const endereco = enderecoDoApp();
+  if (!endereco) return log("Lembretes: sem BARUK_APP_URL nem endereço da Vercel, agendamento ignorado.");
+
+  try {
+    await cliente.query("create extension if not exists pg_cron");
+    await cliente.query("create extension if not exists pg_net with schema extensions");
+    await cliente.query("select public.agendar_notificacoes($1, $2)", [`${endereco}/api/notificacoes`, segredo]);
+    log(`Lembretes agendados (${endereco}/api/notificacoes).`);
+  } catch (erro) {
+    log(
+      `AVISO: não foi possível agendar os lembretes (${erro.message}). Ative pg_cron e pg_net no Supabase e rode ` +
+        "public.agendar_notificacoes à mão (docs/notificacoes.md).",
+    );
+  }
+}
+
 async function main() {
   const origem = urlDoBanco();
   if (!origem) {
@@ -69,6 +104,16 @@ async function main() {
   await cliente.connect();
   try {
     await cliente.query("select pg_advisory_lock($1)", [TRAVA]);
+    await aplicar(cliente, origem);
+    await agendarLembretes(cliente);
+  } finally {
+    await cliente.query("select pg_advisory_unlock($1)", [TRAVA]).catch(() => {});
+    await cliente.end();
+  }
+}
+
+async function aplicar(cliente, origem) {
+  {
 
     // Mesmo formato da CLI, para as duas conviverem.
     await cliente.query("create schema if not exists supabase_migrations");
@@ -108,9 +153,6 @@ async function main() {
       }
     }
     log("Migrações aplicadas.");
-  } finally {
-    await cliente.query("select pg_advisory_unlock($1)", [TRAVA]).catch(() => {});
-    await cliente.end();
   }
 }
 

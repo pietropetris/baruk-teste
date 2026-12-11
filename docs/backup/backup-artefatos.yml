@@ -1,0 +1,65 @@
+# Modelo da rotina de backup do Baruk (GitHub Actions).
+#
+# NÃO usar neste repositório (que será público): copie este arquivo para
+# .github/workflows/backup.yml de um repositório PRIVADO, só de backup.
+# Passo a passo e restauração: docs/backup/LEIAME.md.
+#
+# Variante SEM Google Drive: o .7z (com senha) fica como artefato do próprio
+# GitHub Actions por 30 dias. Mais simples, mas a cópia mora no mesmo GitHub.
+# Todo dia copia o banco (estrutura, dados e logins) e compacta num .7z com senha.
+#
+# Segredos do repositório (Settings → Secrets and variables → Actions):
+#   SUPABASE_DB_URL  endereço do Session pooler do banco, com a senha
+#   BACKUP_SENHA     senha do arquivo .7z (guarde fora do PC!)
+
+name: Backup do Baruk
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # todo dia às 03:00 de Brasília (06:00 UTC)
+  workflow_dispatch: # botão "Run workflow" para rodar na hora
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    # Versão fixa do sistema: evita surpresas quando o GitHub troca o "latest".
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: supabase/setup-cli@v1
+        with:
+          # Versão fixa: "latest" consulta a API do GitHub sem login e pode falhar por limite de requisições.
+          version: 3.6.0
+
+      - name: Copiar o banco
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          mkdir backup
+          # Estrutura (tabelas, funções, RLS), dados (inclui os logins em
+          # auth.users) e papéis do banco.
+          supabase db dump --db-url "$DB_URL" -f backup/estrutura.sql
+          supabase db dump --db-url "$DB_URL" --data-only -f backup/dados.sql
+          supabase db dump --db-url "$DB_URL" --role-only -f backup/papeis.sql
+          ls -l backup
+
+      - name: Compactar com senha
+        env:
+          SENHA: ${{ secrets.BACKUP_SENHA }}
+        run: |
+          command -v 7z || sudo apt-get install -y p7zip-full
+          nome="baruk-$(TZ=America/Sao_Paulo date +%Y-%m-%d_%H%M).7z"
+          # -mhe=on também esconde os nomes dos arquivos sem a senha.
+          7z a -t7z -mhe=on -p"$SENHA" "$nome" ./backup/*.sql > /dev/null
+          echo "ARQUIVO=$nome" >> "$GITHUB_ENV"
+          rm -rf backup
+
+      - name: Guardar no GitHub (artefato, 30 dias)
+        uses: actions/upload-artifact@v4
+        with:
+          name: baruk-backup
+          path: baruk-*.7z
+          retention-days: 30
+          if-no-files-found: error

@@ -9,6 +9,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "backup:criar": "node scripts/criar-backup.mjs",
     "migrar": "node scripts/migrar.mjs"
   },
   "dependencies": {

@@ -9,7 +9,25 @@ O backup tem dados sensíveis (nomes, endereços, relatórios, logins): só a
 congregação (ou quem ela autorizar) deve ter acesso ao repositório, ao Drive e
 à senha.
 
-## Configurar (uma vez)
+## Jeito rápido (script)
+
+`scripts/criar-backup.mjs` faz os passos 1, 3 e 4 abaixo sozinho, com a CLI do
+GitHub (`gh`, já logada com `gh auth login`): cria o repositório **privado**
+(e confere que ficou privado), grava a rotina, grava os segredos
+(`SUPABASE_DB_URL`, uma `BACKUP_SENHA` gerada na hora e mostrada uma única vez,
+e `RCLONE_CONF` se houver Drive) e dispara o primeiro backup.
+
+```bash
+npm run backup:criar                              # backup como artefato do GitHub, 30 dias
+npm run backup:criar -- --drive caminho/rclone.conf   # com Google Drive
+```
+
+Sem `--drive`, usa `backup-artefatos.yml` (sem Google Drive; a cópia fica no
+próprio GitHub). O Google Drive continua manual, no passo 2: a autorização é feita
+no navegador pelo `rclone config`. Rodar de novo atualiza a rotina; `--nova-senha`
+gera outra senha.
+
+## Configurar (uma vez, à mão)
 
 1. **Repositório privado.** No GitHub, crie um repositório novo, por exemplo
    `baruk-backup`, marcado como **Private**. Nele, use *Add file → Create new
