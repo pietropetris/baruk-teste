@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CircleAlert } from "lucide-react";
 import { LogoPena } from "@/app/logo-pena";
+import { LinkSupabase } from "./link-supabase";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Entrar" };
@@ -21,6 +22,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           </p>
         </div>
 
+        <LinkSupabase />
         <Suspense>
           <AvisoLink searchParams={searchParams} />
         </Suspense>

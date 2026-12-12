@@ -1,10 +1,10 @@
 "use client";
 
 import { useActionState, useRef } from "react";
-import { CircleAlert, CircleCheck, KeyRound, LoaderCircle, Mail, MailCheck, Send, UserX } from "lucide-react";
+import { CircleAlert, CircleCheck, KeyRound, LoaderCircle, Mail, MailCheck, RotateCw, Send, UserX } from "lucide-react";
 import type { EstadoAcesso } from "@/lib/types";
 import { LinkConvite } from "../../_visao/link-convite";
-import { convidarPessoa, removerAcesso, type AcessoState } from "./acesso-actions";
+import { convidarPessoa, reenviarConvitePessoa, removerAcesso, type AcessoState } from "./acesso-actions";
 
 const initialState: AcessoState = { status: "idle" };
 
@@ -26,7 +26,8 @@ export function AcessoApp({
   const [convite, convidarAction, convidando] = useActionState(convidarPessoa, initialState);
   const [remocao, removerAction, removendo] = useActionState(removerAcesso, initialState);
   const formRemocao = useRef<HTMLFormElement>(null);
-  const aviso = remocao.status !== "idle" ? remocao : convite;
+  const [reenvio, reenviarAction, reenviando] = useActionState(reenviarConvitePessoa, initialState);
+  const aviso = reenvio.status !== "idle" ? reenvio : remocao.status !== "idle" ? remocao : convite;
 
   function remover(pergunta: string) {
     if (confirm(pergunta)) formRemocao.current?.requestSubmit();
@@ -87,6 +88,16 @@ export function AcessoApp({
           <button type="submit" disabled={convidando} className="btn-primary">
             {convidando ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
             {convidando ? "Enviando…" : "Convidar para o app"}
+          </button>
+        </form>
+      )}
+
+      {estado.tipo === "convite-pendente" && (
+        <form action={reenviarAction}>
+          <input type="hidden" name="pessoa_id" value={pessoaId} />
+          <button type="submit" disabled={reenviando} className="btn-secondary px-3 py-1.5 text-xs">
+            {reenviando ? <LoaderCircle className="size-3.5 animate-spin" /> : <RotateCw className="size-3.5" />}
+            Reenviar convite
           </button>
         </form>
       )}

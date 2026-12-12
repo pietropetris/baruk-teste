@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ConfigEmail } from "@/lib/notificacoes/config";
 import { cifrar, cofreDisponivel, decifrar } from "./cofre";
@@ -11,6 +12,8 @@ const CHAVE = "email";
 /** O SMTP guardado no banco; null se não há, se a chave mudou ou se o cofre está indisponível. */
 export async function lerEmailGuardado(): Promise<ConfigEmail | null> {
   if (!cofreDisponivel()) return null;
+  // Leitura do banco em tempo de requisição: fora da pré-renderização (cacheComponents).
+  await io();
   const { data, error } = await createAdminClient()
     .from("integracoes_config")
     .select("valor_cifrado")
@@ -29,6 +32,7 @@ export async function lerEmailGuardado(): Promise<ConfigEmail | null> {
 
 /** Há algo guardado, mesmo que não abra? (a tela avisa quando não abre) */
 export async function emailGuardadoExiste(): Promise<boolean> {
+  await io();
   const { data } = await createAdminClient().from("integracoes_config").select("chave").eq("chave", CHAVE).maybeSingle();
   return Boolean(data);
 }

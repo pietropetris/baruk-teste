@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { enviarConvite } from "@/lib/acesso";
+import { enviarConvite, reenviarConvite } from "@/lib/acesso";
 import { funcaoDaAcao } from "@/lib/permissoes";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -77,6 +77,19 @@ export async function convidarPessoa(_prev: AcessoState, formData: FormData): Pr
     return { status: "sucesso", mensagem: `Convite criado para ${email}.`, link: convite.link };
   }
   return { status: "sucesso", mensagem: `Convite enviado para ${email}.` };
+}
+
+/** Reenvia o convite de quem ainda não entrou (cria um link novo; o antigo deixa de valer). */
+export async function reenviarConvitePessoa(_prev: AcessoState, formData: FormData): Promise<AcessoState> {
+  const r = await carregar(String(formData.get("pessoa_id") ?? ""));
+  if ("erro" in r) return { status: "erro", mensagem: r.erro };
+
+  const convite = await reenviarConvite(r.pessoa);
+  if ("erro" in convite) return { status: "erro", mensagem: convite.erro };
+
+  refresh();
+  if (convite.link) return { status: "sucesso", mensagem: "Convite refeito.", link: convite.link };
+  return { status: "sucesso", mensagem: "Convite reenviado." };
 }
 
 /**

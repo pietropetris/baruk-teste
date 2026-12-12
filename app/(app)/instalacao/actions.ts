@@ -1,9 +1,9 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { enviarConvite } from "@/lib/acesso";
+import { enviarConvite, reenviarConvite } from "@/lib/acesso";
 import { redefinirSegundoFator } from "@/lib/doisfatores";
-import { mensagemDoBanco } from "@/lib/permissoes";
+import { ehAdminInstalacao, mensagemDoBanco } from "@/lib/permissoes";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -156,6 +156,33 @@ export async function definirCoordenador(_prev: InstalacaoState, formData: FormD
     status: "sucesso",
     mensagem: `${nome} é o coordenador. Convite enviado para ${email}.`,
   };
+}
+
+/** Reenvia o convite do coordenador, se ele ainda não entrou (cria um link novo; o antigo deixa de valer). */
+export async function reenviarConviteCoordenador(_prev: InstalacaoState, formData: FormData): Promise<InstalacaoState> {
+  const congregacao = Number(formData.get("congregacao") ?? "");
+  if (!Number.isInteger(congregacao) || congregacao <= 0) return { status: "erro", mensagem: "Congregação inválida." };
+  if (!(await ehAdminInstalacao())) return { status: "erro", mensagem: "Só o administrador da instalação pode fazer isso." };
+
+  // Quem é o coordenador vem da função do administrador (não lê dados da congregação).
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("congregacoes_da_instalacao");
+  const linha = ((data ?? []) as { id: number; coordenador_id: string | null }[]).find((c) => c.id === congregacao);
+  if (!linha?.coordenador_id) return { status: "erro", mensagem: "Esta congregação não tem coordenador." };
+
+  const { data: pessoa } = await createAdminClient()
+    .from("pessoas")
+    .select("id, nome, usuario_id")
+    .eq("id", linha.coordenador_id)
+    .eq("congregacao_id", congregacao)
+    .maybeSingle<{ id: string; nome: string; usuario_id: string | null }>();
+  if (!pessoa) return { status: "erro", mensagem: "Coordenador não encontrado." };
+
+  const convite = await reenviarConvite(pessoa);
+  if ("erro" in convite) return { status: "erro", mensagem: convite.erro };
+  refresh();
+  if (convite.link) return { status: "sucesso", mensagem: "Convite refeito.", link: convite.link };
+  return { status: "sucesso", mensagem: "Convite reenviado." };
 }
 
 /** Responde um pedido de exclusão de dados (concluído ou recusado). */

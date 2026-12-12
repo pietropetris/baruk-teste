@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState, useState, type ReactNode } from "react";
-import { CircleAlert, CircleCheck, LoaderCircle, Plus, Send, TriangleAlert, UserCog } from "lucide-react";
+import { CircleAlert, CircleCheck, LoaderCircle, Plus, RotateCw, Send, TriangleAlert, UserCog } from "lucide-react";
 import { LinkConvite } from "../_visao/link-convite";
-import { criarCongregacao, definirCoordenador, type InstalacaoState } from "./actions";
+import { criarCongregacao, definirCoordenador, reenviarConviteCoordenador, type InstalacaoState } from "./actions";
 
 const inicial: InstalacaoState = { status: "idle" };
 
@@ -184,6 +184,21 @@ export function DefinirCoordenador({
         </div>
       </form>
     </div>
+  );
+}
+
+/** "Reenviar convite" do coordenador que ainda não entrou. */
+export function ReenviarConvite({ congregacao }: { congregacao: number }) {
+  const [state, formAction, pending] = useActionState(reenviarConviteCoordenador, inicial);
+  return (
+    <form action={formAction} className="mt-3 space-y-3">
+      <input type="hidden" name="congregacao" value={congregacao} />
+      <button type="submit" disabled={pending} className="btn-secondary px-3 py-1.5 text-xs">
+        {pending ? <LoaderCircle className="size-3.5 animate-spin" /> : <RotateCw className="size-3.5" />}
+        Reenviar convite
+      </button>
+      <Aviso state={state} />
+    </form>
   );
 }
 

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { formatarData } from "@/lib/mes";
 import { lerConfigEmail } from "@/lib/notificacoes/config";
 import { exigirAdminInstalacao } from "@/lib/permissoes";
-import { DefinirCoordenador, NovaCongregacao } from "./formularios";
+import { DefinirCoordenador, NovaCongregacao, ReenviarConvite } from "./formularios";
 import { ResponderPedido } from "./pedidos-exclusao";
 import { SegurancaInstalacao } from "./seguranca-instalacao";
 import { LocalizacaoCongregacao } from "../_localizacao/localizacao";
@@ -126,6 +126,7 @@ async function Instalacao() {
                 </div>
               }
             />
+            {c.coordenador_email && !c.coordenador_entrou && <ReenviarConvite congregacao={c.id} />}
           </div>
           <div className="p-5 sm:px-6">
             <LocalizacaoCongregacao

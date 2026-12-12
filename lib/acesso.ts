@@ -162,6 +162,34 @@ export async function enviarConvite(pessoa: { id: string; nome: string }, email:
   return { link: convite.link };
 }
 
+/**
+ * Reenvia o convite de quem ainda não entrou: o login pendente é apagado e um
+ * convite novo é criado para o mesmo e-mail (o link antigo deixa de valer).
+ * Só vale para convite pendente: quem já acessou não é tocado (use "Esqueci minha
+ * senha"). Quem chama já conferiu a permissão sobre a pessoa.
+ */
+export async function reenviarConvite(pessoa: {
+  id: string;
+  nome: string;
+  usuario_id: string | null;
+}): Promise<ResultadoConvite> {
+  if (!pessoa.usuario_id) return { erro: "Esta pessoa não tem convite pendente." };
+  const admin = createAdminClient();
+  const { data, error } = await admin.auth.admin.getUserById(pessoa.usuario_id);
+  if (error || !data.user?.email) return { erro: "Não foi possível consultar o convite." };
+  if (data.user.last_sign_in_at) {
+    return { erro: "Esta pessoa já acessou o app. Se perdeu a senha, use “Esqueci minha senha” no login." };
+  }
+
+  // Apagar o login zera pessoas.usuario_id (on delete set null).
+  const { error: erroApagar } = await admin.auth.admin.deleteUser(pessoa.usuario_id);
+  if (erroApagar) {
+    console.error("Erro ao refazer o convite:", erroApagar.status, erroApagar.message);
+    return { erro: "Não foi possível reenviar o convite." };
+  }
+  return enviarConvite({ id: pessoa.id, nome: pessoa.nome }, data.user.email);
+}
+
 // Um pedido por e-mail a cada minuto (por instância do servidor): freia quem
 // tenta encher a caixa de alguém. O limite do Supabase vale por cima.
 const ultimoPedidoDeSenha = new Map<string, number>();
