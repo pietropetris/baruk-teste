@@ -3,7 +3,7 @@ import { deslocarMes, paraData, rotuloMes } from "@/lib/mes";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Funcao } from "@/lib/types";
 import { AVISOS, COLUNAS_PREFERENCIAS, escolhasDe, type DefinicaoAviso, type LinhaPreferencias } from "./avisos";
-import { configEmail, configPush } from "./config";
+import { lerConfigEmail, configPush } from "./config";
 import { criarEntrega } from "./entrega";
 import type { Aviso } from "./envio";
 
@@ -46,7 +46,7 @@ export async function enviarLembretes(
 
   const doDia = AVISOS.filter((a) => a.dia === dia);
   const push = configPush();
-  const email = configEmail();
+  const email = await lerConfigEmail();
   if (doDia.length === 0 || (!push && !email)) return resultado;
 
   const admin = createAdminClient();

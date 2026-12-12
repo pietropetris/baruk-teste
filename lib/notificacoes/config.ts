@@ -9,7 +9,10 @@ import "server-only";
 //   SMTP_SERVIDOR / SMTP_PORTA       servidor de e-mail (ex.: o do cPanel,
 //   SMTP_USUARIO / SMTP_SENHA        porta 465 com SSL)
 //   SMTP_REMETENTE                   ex.: "Baruk <baruk@seudominio.com.br>"
+//   (o SMTP também pode ser guardado pelo painel, cifrado no banco: lerConfigEmail)
 //   NOTIFICACOES_SEGREDO             senha da rota de envio (pg_cron)
+
+import { lerEmailGuardado } from "@/lib/integracoes/email-guardado";
 
 const texto = (nome: string) => process.env[nome]?.trim() || null;
 
@@ -30,7 +33,8 @@ export function configPush(): ConfigPush | null {
   return { chavePublica, chavePrivada, contato: contato.startsWith("mailto:") ? contato : `mailto:${contato}` };
 }
 
-export function configEmail(): ConfigEmail | null {
+/** O SMTP das variáveis de ambiente (SMTP_*). */
+export function configEmailAmbiente(): ConfigEmail | null {
   const servidor = texto("SMTP_SERVIDOR");
   const usuario = texto("SMTP_USUARIO");
   const senha = texto("SMTP_SENHA");
@@ -40,9 +44,17 @@ export function configEmail(): ConfigEmail | null {
   return { servidor, porta, usuario, senha, remetente };
 }
 
+/**
+ * O SMTP em uso: o que o administrador guardou pelo painel (cifrado no banco) e,
+ * se não houver, o das variáveis de ambiente.
+ */
+export async function lerConfigEmail(): Promise<ConfigEmail | null> {
+  return (await lerEmailGuardado()) ?? configEmailAmbiente();
+}
+
 /** Canais disponíveis nesta instalação (as telas só mostram o que existe). */
-export function canaisNotificacao() {
-  return { push: configPush() !== null, email: configEmail() !== null };
+export async function lerCanais() {
+  return { push: configPush() !== null, email: (await lerConfigEmail()) !== null };
 }
 
 export function segredoNotificacoes(): string | null {

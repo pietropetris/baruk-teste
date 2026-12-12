@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Como o Baruk usa seus dados" };
 
 // Política de privacidade. Ao mudar o que o app guarda ou envia, atualize o
 // texto e a data abaixo.
-const ULTIMA_ALTERACAO = "18/11/2026";
+const ULTIMA_ALTERACAO = "11/12/2026";
 
 export default function PrivacidadePage() {
   return (
@@ -171,8 +171,9 @@ export default function PrivacidadePage() {
           </li>
           <li>
             <strong>Notificações e e-mails:</strong> os avisos passam pelo serviço de envio do navegador (Google,
-            Apple ou Mozilla) ou pelo e-mail configurado pela instalação, que também envia os convites. O texto
-            dos avisos é mínimo e não leva dados de outras pessoas.
+            Apple ou Mozilla) ou pelo e-mail configurado pela instalação, que também envia os convites e os links de redefinição de
+            senha. A senha desse servidor de e-mail, quando informada pelo administrador no painel, fica cifrada no
+            banco. O texto dos avisos é mínimo e não leva dados de outras pessoas.
           </li>
           <li>
             <strong>Mapas:</strong> na área de Territórios, as imagens do mapa vêm de um serviço de mapas escolhido

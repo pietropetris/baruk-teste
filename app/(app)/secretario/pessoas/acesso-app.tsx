@@ -3,6 +3,7 @@
 import { useActionState, useRef } from "react";
 import { CircleAlert, CircleCheck, KeyRound, LoaderCircle, Mail, MailCheck, Send, UserX } from "lucide-react";
 import type { EstadoAcesso } from "@/lib/types";
+import { LinkConvite } from "../../_visao/link-convite";
 import { convidarPessoa, removerAcesso, type AcessoState } from "./acesso-actions";
 
 const initialState: AcessoState = { status: "idle" };
@@ -130,6 +131,7 @@ export function AcessoApp({
           {aviso.mensagem}
         </p>
       )}
+      {aviso.status === "sucesso" && aviso.link && <LinkConvite link={aviso.link} />}
     </div>
   );
 }

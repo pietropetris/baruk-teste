@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { getPessoa } from "@/lib/pessoa";
 import type { FuncaoServo } from "@/lib/types";
-import { canaisNotificacao } from "./config";
+import { lerCanais } from "./config";
 import { LEMBRETES, papelLembrete } from "./funcoes";
 
 /**
@@ -29,7 +29,7 @@ export const getServos = cache(async (): Promise<FuncaoServo[]> => {
  * Contato de Manutenção (aba Manutenção).
  */
 export const getAreaLembretes = cache(async (): Promise<{ funcoes: boolean; manutencao: boolean } | null> => {
-  const canais = canaisNotificacao();
+  const canais = await lerCanais();
   if (!canais.push && !canais.email) return null;
   const { pessoa } = await getPessoa();
   if (!pessoa) return null;

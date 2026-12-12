@@ -1,4 +1,4 @@
-import { canaisNotificacao, configPush } from "@/lib/notificacoes/config";
+import { lerCanais, configPush } from "@/lib/notificacoes/config";
 import { getPessoa } from "@/lib/pessoa";
 import { GerenciarNotificacoes } from "./gerenciar";
 
@@ -8,7 +8,7 @@ import { GerenciarNotificacoes } from "./gerenciar";
  * não recebe lembretes).
  */
 export async function SecaoNotificacoes() {
-  const canais = canaisNotificacao();
+  const canais = await lerCanais();
   if (!canais.push && !canais.email) return null;
 
   const { supabase, pessoa } = await getPessoa();

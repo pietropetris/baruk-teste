@@ -5,7 +5,7 @@ import { resolverComando } from "@/lib/comandos/resolver";
 import type { RespostaAssistente } from "@/lib/comandos/tipos";
 import { assistenteDisponivel, ErroComando, interpretarComandoFalado } from "@/lib/ia/comandos";
 import { anoDeServico, dataAtual, diaDaSemana, mesesAbertos, rotuloMes } from "@/lib/mes";
-import { canaisNotificacao } from "@/lib/notificacoes/config";
+import { lerCanais } from "@/lib/notificacoes/config";
 import { getAcessos, getGruposSupervisionados, veTodosRegistros } from "@/lib/permissoes";
 import { getPessoa } from "@/lib/pessoa";
 import { servicoIntegral } from "@/lib/types";
@@ -53,7 +53,7 @@ export async function interpretarPedido(
   if (acessos.secretario) papeis.add("secretario");
   if (veTodosRegistros(pessoa)) papeis.add("comissao");
   if (acessos.superintendente) papeis.add("superintendente");
-  const canais = canaisNotificacao();
+  const canais = await lerCanais();
   const ctx = { papeis, notificacoes: canais.push || canais.email };
 
   const hoje = dataAtual();

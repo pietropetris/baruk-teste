@@ -5,7 +5,7 @@ import { grupoDaSemana, type GrupoLimpeza } from "@/lib/designacoes/limpeza";
 import { diaDaSemana, rotuloSemana, somarDias, segundaDe } from "@/lib/designacoes/semana";
 import { ROTULO_PARTE, type TipoParte } from "@/lib/designacoes/tipos";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { configEmail, configPush } from "./config";
+import { lerConfigEmail, configPush } from "./config";
 import { criarEntrega, type Contagem } from "./entrega";
 import type { Aviso } from "./envio";
 
@@ -80,7 +80,7 @@ export type ResultadoAgenda = Contagem;
 export async function enviarAgenda(instante: Date, origem: string): Promise<ResultadoAgenda> {
   const resultado: Contagem = { avisos: 0, push: 0, email: 0, falhas: 0, inscricoesExpiradas: 0 };
   const push = configPush();
-  const email = configEmail();
+  const email = await lerConfigEmail();
   if (!push && !email) return resultado;
 
   const { data: hoje, hora } = emBrasilia(instante);

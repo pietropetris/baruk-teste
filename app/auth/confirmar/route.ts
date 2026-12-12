@@ -12,6 +12,18 @@ export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const tokenHash = searchParams.get("token_hash");
   const tipo = searchParams.get("type") as EmailOtpType | null;
+  const codigo = searchParams.get("code");
+
+  // Fluxo PKCE (e-mail padrão do Supabase, quando o Baruk não envia o e-mail):
+  // o Supabase valida o link e volta com ?code=. Funciona no mesmo navegador
+  // em que o pedido foi feito; o tipo vem do redirectTo.
+  if (codigo) {
+    const supabase = await createClient();
+    const { error } = await supabase.auth.exchangeCodeForSession(codigo);
+    if (!error) redirect(tipo === "invite" || tipo === "recovery" ? "/definir-senha" : "/");
+    console.error("Código de e-mail inválido:", error.status, error.code, error.message);
+    redirect("/login?erro=link");
+  }
 
   if (tokenHash && tipo && TIPOS.includes(tipo)) {
     const supabase = await createClient();

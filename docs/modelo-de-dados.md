@@ -61,6 +61,9 @@ Detalhes do módulo; regras gerais no [CLAUDE.md](../CLAUDE.md).
   `notificacoes_preferencias.eventos_lembretes` (até 3 antecedências, 0–180 dias) no lugar de `eventos_dias_antes`; migração 044: `eventos_horas` (hora de cada lembrete) no lugar de `hora_eventos`.
   `notificacoes_preferencias` ganhou as escolhas de eventos, designações e
   silêncio/pausa; `notificacoes_enviadas` passa a ser legível pela própria pessoa.
+- `integracoes_config` — configuração das integrações (hoje só `email`: o SMTP que o administrador informa
+  em Integrações), cifrada pelo servidor (AES-256-GCM, chave derivada de `INSTALACAO_SEGREDO`,
+  `lib/integracoes/cofre.ts`); fechada: sem policy nem grant, só a chave secreta acessa (migração 058).
 - `manutencao_lembretes` — manutenções do Salão do Contato de Manutenção (objeto, serviço,
   vencimento, data do lembrete, origem `congresso`/`personalizado`, fase, conclusão); só o
   contato da congregação lê e mexe (migração 039). `lembretes_funcao` ganhou `mes`

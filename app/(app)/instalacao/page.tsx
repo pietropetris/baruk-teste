@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { ChevronRight, Info, KeyRound, MailCheck, Plug, Trash2, UserRound, Users } from "lucide-react";
+import { ChevronRight, Info, KeyRound, Mail, MailCheck, Plug, Trash2, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import { formatarData } from "@/lib/mes";
+import { lerConfigEmail } from "@/lib/notificacoes/config";
 import { exigirAdminInstalacao } from "@/lib/permissoes";
 import { DefinirCoordenador, NovaCongregacao } from "./formularios";
 import { ResponderPedido } from "./pedidos-exclusao";
@@ -36,6 +37,7 @@ async function Instalacao() {
   const { data, error } = await supabase.rpc("congregacoes_da_instalacao");
   if (error) throw new Error(`Erro ao carregar as congregações: ${error.message}`);
   const congregacoes = (data ?? []) as CongregacaoInstalacao[];
+  const temEmail = (await lerConfigEmail()) !== null;
   // Só se cada congregação exige o 2FA (migração 045); nenhum dado dela.
   const { data: dados2fa } = await supabase.rpc("congregacoes_2fa");
   const exigem2fa = new Map(
@@ -67,6 +69,18 @@ async function Instalacao() {
         Como administrador da instalação, você cria as congregações e define o coordenador de cada uma. Ele designa o
         secretário e as demais funções. Os dados das congregações não aparecem aqui.
       </p>
+
+      {!temEmail && (
+        <p className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <Mail className="mt-0.5 size-4 shrink-0" />
+          <span>
+            O e-mail ainda não está configurado: convites, redefinição de senha e lembretes não saem por e-mail.{" "}
+            <Link href="/instalacao/integracoes" className="font-semibold underline">
+              Configurar agora
+            </Link>
+          </span>
+        </p>
+      )}
 
       <Link
         href="/instalacao/integracoes"

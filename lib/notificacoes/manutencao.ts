@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { configEmail, configPush } from "./config";
+import { lerConfigEmail, configPush } from "./config";
 import { criarEntrega, type Contagem } from "./entrega";
 import type { Aviso } from "./envio";
 import { relogio } from "./funcoes";
@@ -61,7 +61,7 @@ export async function enviarManutencao(instante: Date, origem: string): Promise<
   }
 
   const push = configPush();
-  const email = configEmail();
+  const email = await lerConfigEmail();
   if ((!push && !email) || hora < HORA_AVISO) return resultado;
 
   const ids = lista.map((c) => c.id);

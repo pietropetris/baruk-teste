@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { ChevronRight, Mail, Smartphone, type LucideIcon } from "lucide-react";
-import { canaisNotificacao } from "@/lib/notificacoes/config";
+import { lerCanais } from "@/lib/notificacoes/config";
 import { getPessoa } from "@/lib/pessoa";
 
 async function carregar() {
-  const canais = canaisNotificacao();
+  const canais = await lerCanais();
   const { supabase, pessoa } = await getPessoa();
   if (!pessoa) return null;
   const [aparelhos, preferencia] = await Promise.all([

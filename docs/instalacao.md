@@ -69,11 +69,19 @@ Escrito a partir da documentação da Vercel, **ainda não testado de ponta a po
   `SUPABASE_ACCESS_TOKEN` (token pessoal do Supabase) estiver nas variáveis da Vercel:
   `scripts/configurar-auth.mjs` roda no build. Sem o token, ajuste em Authentication → URL
   Configuration. O convite não depende disso quando o SMTP do Baruk está configurado.
-- **E-mail do convite**: com o SMTP do Baruk configurado (`SMTP_*`, ver `.env.example`), o app
-  envia o convite ele mesmo (`lib/acesso.ts`): texto em português, remetente da instalação, sem
-  o limite do e-mail embutido do Supabase e sem editar o modelo no painel. Sem SMTP, usa o
-  e-mail padrão do Supabase (em inglês; o modelo dele precisa apontar para `/auth/confirmar`).
-  O "Esqueci minha senha" do login usa o mesmo caminho.
+- **E-mail pelo painel**: em `/instalacao/integracoes` (e no aviso do topo de `/instalacao`) o administrador
+  escolhe Gmail, Brevo, Resend ou outro servidor, segue o passo a passo, e o Baruk manda um e-mail de teste
+  para ele antes de guardar. Os dados ficam cifrados no banco (`integracoes_config`, chave derivada de
+  `INSTALACAO_SEGREDO`; trocar essa senha obriga a informar de novo) e valem na hora, sem novo deploy. O que
+  vem do painel tem prioridade sobre as variáveis `SMTP_*`.
+- **E-mail do convite**: com o e-mail do Baruk configurado (painel de Integrações ou `SMTP_*`), o app
+  envia o convite ele mesmo (`lib/acesso.ts`): texto em português, remetente da instalação, sem o
+  limite do e-mail embutido do Supabase e sem editar o modelo no painel. **Sem e-mail configurado,
+  nenhum e-mail sai**: ao convidar (coordenador em `/instalacao`, pessoa em Pessoas), a tela mostra o
+  **link do convite para copiar** e mandar à pessoa (WhatsApp, por exemplo). O e-mail embutido do
+  Supabase não é usado no convite: só entrega a endereços da equipe do projeto.
+  O "Esqueci minha senha" do login, sem e-mail do Baruk, cai no e-mail padrão do Supabase (fluxo
+  PKCE: abra o link no mesmo navegador do pedido); para outras pessoas, configure o e-mail.
 - **Lembretes (opcional)**: defina `NOTIFICACOES_SEGREDO` (uma senha longa) nas variáveis
   da Vercel, além dos canais (VAPID para push, SMTP para e-mail). No build seguinte,
   `scripts/migrar.mjs` ativa `pg_cron` e `pg_net` e agenda `/api/notificacoes` sozinho

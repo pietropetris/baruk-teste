@@ -1,6 +1,6 @@
 import "server-only";
 import { getServos } from "@/lib/notificacoes/servos";
-import { canaisNotificacao } from "@/lib/notificacoes/config";
+import { lerCanais } from "@/lib/notificacoes/config";
 import {
   LEMBRETES,
   cicloAtual,
@@ -20,7 +20,7 @@ import type { ItemLembrete } from "./gerenciar";
  * nenhum canal de notificação configurado, sem cadastro ou sem lembretes.
  */
 export async function carregarLembretes(): Promise<ItemLembrete[] | null> {
-  const canais = canaisNotificacao();
+  const canais = await lerCanais();
   if (!canais.push && !canais.email) return null;
 
   const { supabase, pessoa } = await getPessoa();

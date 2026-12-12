@@ -11,6 +11,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export type AcessoState = {
   status: "idle" | "sucesso" | "erro";
   mensagem?: string;
+  /** Link do convite para copiar (só quando o e-mail do Baruk não está configurado). */
+  link?: string;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -67,10 +69,13 @@ export async function convidarPessoa(_prev: AcessoState, formData: FormData): Pr
       mensagem: "Reative o cadastro antes de convidar.",
     };
 
-  const erro = await enviarConvite(pessoa, email);
-  if (erro) return { status: "erro", mensagem: erro };
+  const convite = await enviarConvite(pessoa, email);
+  if ("erro" in convite) return { status: "erro", mensagem: convite.erro };
 
   refresh();
+  if (convite.link) {
+    return { status: "sucesso", mensagem: `Convite criado para ${email}.`, link: convite.link };
+  }
   return { status: "sucesso", mensagem: `Convite enviado para ${email}.` };
 }
 

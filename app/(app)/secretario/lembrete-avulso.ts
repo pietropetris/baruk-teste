@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { mesAtual, mesValido, ultimoMesFechado } from "@/lib/mes";
-import { canaisNotificacao } from "@/lib/notificacoes/config";
+import { lerCanais } from "@/lib/notificacoes/config";
 import { dispararLembreteAvulso } from "@/lib/notificacoes/avulso";
 import { getPessoa } from "@/lib/pessoa";
 import { ehSecretario } from "@/lib/permissoes";
@@ -20,7 +20,7 @@ export async function lembrarPendentes(_anterior: EstadoAvulso, formData: FormDa
       mensagem: "Só dá para lembrar do último mês fechado ou do mês em andamento.",
     };
   }
-  const canais = canaisNotificacao();
+  const canais = await lerCanais();
   if (!canais.push && !canais.email) {
     return {
       status: "erro",

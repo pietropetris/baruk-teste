@@ -3,8 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Bell, ChevronLeft, Mail, MessageCircle, Plug, Sparkles, type LucideIcon } from "lucide-react";
 import { configIA } from "@/lib/ia/config";
-import { configEmail, configPush } from "@/lib/notificacoes/config";
+import { cofreDisponivel } from "@/lib/integracoes/cofre";
+import { emailGuardadoExiste, lerEmailGuardado } from "@/lib/integracoes/email-guardado";
+import { configEmailAmbiente, configPush } from "@/lib/notificacoes/config";
 import { exigirAdminInstalacao } from "@/lib/permissoes";
+import { EmailForm } from "./email-form";
 
 export const metadata: Metadata = { title: "Integrações" };
 
@@ -40,7 +43,10 @@ async function Integracoes() {
   await exigirAdminInstalacao();
 
   const ia = configIA();
-  const email = configEmail();
+  const guardado = await lerEmailGuardado();
+  const guardadoIlegivel = !guardado && cofreDisponivel() && (await emailGuardadoExiste());
+  const email = guardado ?? configEmailAmbiente();
+  const origemEmail = guardado ? "painel" : email ? "ambiente" : "nenhum";
   const push = configPush();
 
   const integracoes: Integracao[] = [
@@ -71,7 +77,7 @@ async function Integracoes() {
       icone: Mail,
       estado: email ? "ligada" : "desligada",
       detalhe: email
-        ? `Servidor: ${email.servidor}:${email.porta} · remetente: ${email.remetente}`
+        ? `Servidor: ${email.servidor}:${email.porta} · remetente: ${email.remetente} · ${origemEmail === "painel" ? "informado pelo painel" : "vem das variáveis de ambiente"}`
         : "Sem SMTP; ninguém recebe lembretes por e-mail.",
       descricao: "Disparo dos lembretes por e-mail (relatório, funções, eventos, designações e manutenção).",
       variaveis: ["SMTP_SERVIDOR", "SMTP_PORTA", "SMTP_USUARIO", "SMTP_SENHA", "SMTP_REMETENTE"],
@@ -115,9 +121,8 @@ async function Integracoes() {
       </div>
 
       <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
-        Esqueleto do painel: por enquanto as credenciais são definidas nas variáveis de ambiente da hospedagem (veja o
-        arquivo <code>.env.example</code>) e esta tela só mostra o que está ligado. Conectar e trocar credenciais por
-        aqui virá numa próxima etapa.
+        O e-mail já pode ser configurado por aqui. As demais integrações ainda usam as variáveis de ambiente da
+        hospedagem (veja o arquivo <code>.env.example</code>); esta tela mostra o que está ligado.
       </p>
 
       {integracoes.map((i) => (
@@ -138,9 +143,13 @@ async function Integracoes() {
               Variáveis: <span className="font-mono">{i.variaveis.join(", ")}</span>
             </p>
           )}
-          <button type="button" disabled className="btn-secondary" title="Em breve">
-            {i.estado === "ligada" ? "Alterar credenciais" : "Conectar"} (em breve)
-          </button>
+          {i.id === "email" ? (
+            <EmailForm origem={origemEmail} podeGuardar={cofreDisponivel()} guardadoIlegivel={guardadoIlegivel} />
+          ) : (
+            <button type="button" disabled className="btn-secondary" title="Em breve">
+              {i.estado === "ligada" ? "Alterar credenciais" : "Conectar"} (em breve)
+            </button>
+          )}
         </section>
       ))}
     </div>

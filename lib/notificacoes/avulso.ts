@@ -1,7 +1,7 @@
 import "server-only";
 import { dataAtual, deslocarMes, paraData, rotuloMes } from "@/lib/mes";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { configEmail, configPush } from "./config";
+import { lerConfigEmail, configPush } from "./config";
 import { criarEntrega, type Contagem } from "./entrega";
 import type { Aviso } from "./envio";
 
@@ -28,7 +28,7 @@ export async function dispararLembreteAvulso(
 ): Promise<ResultadoAvulso> {
   const hoje = dataAtual();
   const push = configPush();
-  const email = configEmail();
+  const email = await lerConfigEmail();
   const admin = createAdminClient();
 
   const [pessoasRes, relatoriosRes, inscricoesRes, preferenciasRes, enviadasRes] = await Promise.all([

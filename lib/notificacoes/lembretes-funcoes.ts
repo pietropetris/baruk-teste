@@ -1,7 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Funcao, FuncaoServo } from "@/lib/types";
-import { configEmail, configPush } from "./config";
+import { lerConfigEmail, configPush } from "./config";
 import { criarEntrega, type Contagem } from "./entrega";
 import type { Aviso } from "./envio";
 import {
@@ -60,7 +60,7 @@ export async function enviarLembretesFuncoes(instante: Date, origem: string): Pr
     inscricoesExpiradas: 0,
   };
   const push = configPush();
-  const email = configEmail();
+  const email = await lerConfigEmail();
   if (!push && !email) return resultado;
 
   const admin = createAdminClient();

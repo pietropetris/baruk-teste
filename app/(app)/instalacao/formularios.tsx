@@ -2,6 +2,7 @@
 
 import { useActionState, useState, type ReactNode } from "react";
 import { CircleAlert, CircleCheck, LoaderCircle, Plus, Send, TriangleAlert, UserCog } from "lucide-react";
+import { LinkConvite } from "../_visao/link-convite";
 import { criarCongregacao, definirCoordenador, type InstalacaoState } from "./actions";
 
 const inicial: InstalacaoState = { status: "idle" };
@@ -190,12 +191,15 @@ function Aviso({ state }: { state: InstalacaoState }) {
   if (state.status !== "erro" && state.status !== "sucesso") return null;
   const erro = state.status === "erro";
   return (
-    <p
-      role={erro ? "alert" : "status"}
-      className={`flex items-start gap-1.5 text-sm ${erro ? "text-red-700" : "text-emerald-700"}`}
-    >
-      {erro ? <CircleAlert className="mt-0.5 size-4 shrink-0" /> : <CircleCheck className="mt-0.5 size-4 shrink-0" />}
-      {state.mensagem}
-    </p>
+    <div className="space-y-3">
+      <p
+        role={erro ? "alert" : "status"}
+        className={`flex items-start gap-1.5 text-sm ${erro ? "text-red-700" : "text-emerald-700"}`}
+      >
+        {erro ? <CircleAlert className="mt-0.5 size-4 shrink-0" /> : <CircleCheck className="mt-0.5 size-4 shrink-0" />}
+        {state.mensagem}
+      </p>
+      {!erro && state.link && <LinkConvite link={state.link} />}
+    </div>
   );
 }

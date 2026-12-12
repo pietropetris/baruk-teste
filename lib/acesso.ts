@@ -1,7 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { formatarDataHora } from "@/lib/mes";
-import { configEmail } from "@/lib/notificacoes/config";
+import { lerConfigEmail } from "@/lib/notificacoes/config";
 import { criarCorreio } from "@/lib/notificacoes/envio";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -78,29 +78,20 @@ function erroDoConvite(error: { status?: number; code?: string; message?: string
 }
 
 /**
- * Cria o login convidado. Com SMTP configurado (SMTP_* no ambiente), o Baruk
- * envia o e-mail, em português e com o remetente da instalação: o Supabase só
- * gera o link (generateLink) e o texto mora aqui. Sem SMTP, cai no e-mail
- * padrão do Supabase (inviteUserByEmail; o modelo dele precisa apontar para
- * /auth/confirmar). Devolve o id do novo login, ou a mensagem de erro.
+ * Cria o login convidado. O Supabase só gera o link (generateLink); o texto do
+ * e-mail mora aqui. Com SMTP configurado (painel de Integrações ou SMTP_* no
+ * ambiente), o Baruk envia o e-mail, em português e com o remetente da
+ * instalação. Sem SMTP, nada é enviado: o link volta para quem convidou copiar
+ * e mandar à pessoa (o e-mail embutido do Supabase só entrega à equipe do
+ * projeto). Devolve o id do novo login (e o link, sem SMTP), ou a mensagem de erro.
  */
 async function criarConvite(
   pessoa: { nome: string },
   email: string,
-): Promise<{ usuarioId: string } | { erro: string }> {
+): Promise<{ usuarioId: string; link: string | null } | { erro: string }> {
   const admin = createAdminClient();
   const origem = await origemDoApp();
-  const smtp = configEmail();
-
-  if (!smtp) {
-    const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
-      redirectTo: `${origem}/auth/confirmar`,
-      data: { nome: pessoa.nome },
-    });
-    const erro = erroDoConvite(error);
-    if (erro || !data?.user) return { erro: erro ?? "Não foi possível enviar o convite." };
-    return { usuarioId: data.user.id };
-  }
+  const smtp = await lerConfigEmail();
 
   const { data, error } = await admin.auth.admin.generateLink({
     type: "invite",
@@ -113,6 +104,7 @@ async function criarConvite(
   }
 
   const link = `${origem}/auth/confirmar?token_hash=${encodeURIComponent(data.properties.hashed_token)}&type=invite`;
+  if (!smtp) return { usuarioId: data.user.id, link };
   try {
     await criarCorreio(smtp).sendMail({
       from: smtp.remetente,
@@ -137,17 +129,20 @@ Se você não esperava este convite, ignore esta mensagem.`,
     await admin.auth.admin.deleteUser(data.user.id);
     return { erro: "Não foi possível enviar o e-mail do convite. Confira a configuração de e-mail (SMTP)." };
   }
-  return { usuarioId: data.user.id };
+  return { usuarioId: data.user.id, link: null };
 }
 
+export type ResultadoConvite = { erro: string } | { link: string | null };
+
 /**
- * Envia o convite por e-mail e liga o novo login à pessoa (que ainda não pode
- * ter login). Devolve a mensagem de erro, ou null se deu certo.
+ * Cria o convite e liga o novo login à pessoa (que ainda não pode ter login).
+ * Devolve o erro, ou o link para copiar (só quando o e-mail do Baruk não está
+ * configurado; com e-mail, o convite já foi enviado e o link é null).
  */
-export async function enviarConvite(pessoa: { id: string; nome: string }, email: string): Promise<string | null> {
+export async function enviarConvite(pessoa: { id: string; nome: string }, email: string): Promise<ResultadoConvite> {
   const admin = createAdminClient();
   const convite = await criarConvite(pessoa, email);
-  if ("erro" in convite) return convite.erro;
+  if ("erro" in convite) return { erro: convite.erro };
   const data = { user: { id: convite.usuarioId } };
 
   // Liga o login à pessoa (só se ninguém tiver ligado outro nesse meio-tempo).
@@ -162,9 +157,9 @@ export async function enviarConvite(pessoa: { id: string; nome: string }, email:
   if (erroLigar || !ligada) {
     console.error("Erro ao ligar login à pessoa:", erroLigar);
     await admin.auth.admin.deleteUser(data.user.id);
-    return "Não foi possível concluir o convite. Tente novamente.";
+    return { erro: "Não foi possível concluir o convite. Tente novamente." };
   }
-  return null;
+  return { link: convite.link };
 }
 
 // Um pedido por e-mail a cada minuto (por instância do servidor): freia quem
@@ -183,11 +178,11 @@ export async function enviarRedefinicaoDeSenha(email: string): Promise<void> {
   if (ultimoPedidoDeSenha.size > 500) ultimoPedidoDeSenha.clear();
 
   const origem = await origemDoApp();
-  const smtp = configEmail();
+  const smtp = await lerConfigEmail();
 
   if (!smtp) {
     const { error } = await (await createClient()).auth.resetPasswordForEmail(email, {
-      redirectTo: `${origem}/auth/confirmar`,
+      redirectTo: `${origem}/auth/confirmar?type=recovery`,
     });
     if (error) console.error("Erro ao pedir redefinição de senha:", error.status, error.code, error.message);
     return;

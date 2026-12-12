@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { configEmail } from "./config";
+import { lerConfigEmail } from "./config";
 import { criarCorreio, enviarEmail } from "./envio";
 
 // Aviso por e-mail aos administradores da instalação quando chega um pedido
@@ -8,7 +8,7 @@ import { criarCorreio, enviarEmail } from "./envio";
 // leva nome nem dados de quem pediu (eles ficam na página Instalação).
 
 export async function avisarAdministradoresExclusao(origem: string): Promise<void> {
-  const config = configEmail();
+  const config = await lerConfigEmail();
   if (!config) return;
 
   const admin = createAdminClient();

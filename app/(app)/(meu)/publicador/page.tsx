@@ -5,7 +5,7 @@ import { CalendarDays, CircleCheck, CircleDashed } from "lucide-react";
 import { getPessoa } from "@/lib/pessoa";
 import { deslocarMes, formatarDataHora, mesEmAndamento, mesesAbertos, paraData, rotuloMesTitulo } from "@/lib/mes";
 import { servicoIntegral, SIGLA_SERVICO, type Relatorio } from "@/lib/types";
-import { canaisNotificacao } from "@/lib/notificacoes/config";
+import { lerCanais } from "@/lib/notificacoes/config";
 import { relatorioFaladoDisponivel } from "@/lib/ia/relatorio-falado";
 import { RelatorioForm } from "./relatorio-form";
 import { Horas } from "../../_visao/horas";
@@ -45,7 +45,7 @@ async function PainelPublicador({ searchParams }: { searchParams: PageProps<"/pu
 
   // Convite para ativar os lembretes: só se a instalação tem notificações e a
   // pessoa ainda não ativou nenhuma (aparelho ou e-mail).
-  const canais = canaisNotificacao();
+  const canais = await lerCanais();
   let convidarLembretes = false;
   if (canais.push || canais.email) {
     const [aparelhos, preferencia] = await Promise.all([

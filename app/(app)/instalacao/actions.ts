@@ -15,6 +15,8 @@ export type InstalacaoState = {
   mensagem?: string;
   /** Valores enviados, devolvidos em erro ou confirmação (o React limpa o formulário). */
   valores?: Record<string, string>;
+  /** Link do convite para copiar (só quando o e-mail do Baruk não está configurado). */
+  link?: string;
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -135,12 +137,19 @@ export async function definirCoordenador(_prev: InstalacaoState, formData: FormD
       mensagem: `${nome} é o coordenador e usa o seu login de administrador (${email}). Nenhum convite foi necessário.`,
     };
   }
-  const erroConvite = await enviarConvite(pessoa, email);
-  if (erroConvite) {
+  const convite = await enviarConvite(pessoa, email);
+  if ("erro" in convite) {
     return {
       status: "erro",
-      mensagem: `${nome} é o coordenador, mas o convite falhou: ${erroConvite}`,
+      mensagem: `${nome} é o coordenador, mas o convite falhou: ${convite.erro}`,
       valores,
+    };
+  }
+  if (convite.link) {
+    return {
+      status: "sucesso",
+      mensagem: `${nome} é o coordenador. Convite criado para ${email}.`,
+      link: convite.link,
     };
   }
   return {
