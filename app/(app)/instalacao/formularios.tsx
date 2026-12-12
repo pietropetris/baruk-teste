@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState, useState, type ReactNode } from "react";
-import { CircleAlert, CircleCheck, LoaderCircle, Plus, RotateCw, Send, TriangleAlert, UserCog } from "lucide-react";
+import { CircleAlert, CircleCheck, KeyRound, LoaderCircle, Plus, RotateCw, Send, TriangleAlert, UserCog } from "lucide-react";
 import { LinkConvite } from "../_visao/link-convite";
-import { criarCongregacao, definirCoordenador, reenviarConviteCoordenador, type InstalacaoState } from "./actions";
+import { criarCongregacao, definirCoordenador, reenviarConviteCoordenador, usarMeuLogin, type InstalacaoState } from "./actions";
 
 const inicial: InstalacaoState = { status: "idle" };
 
@@ -82,10 +82,13 @@ export function NovaCongregacao() {
 export function DefinirCoordenador({
   congregacao,
   temCoordenador,
+  nomeAtual,
   cabecalho,
 }: {
   congregacao: number;
   temCoordenador: boolean;
+  /** Já vem no formulário, para só informar o e-mail do convite. */
+  nomeAtual?: string;
   /** Quem é o coordenador hoje; o botão de trocar fica ao lado. */
   cabecalho: ReactNode;
 }) {
@@ -134,7 +137,7 @@ export function DefinirCoordenador({
               name="nome"
               required
               maxLength={120}
-              defaultValue={v?.nome}
+              defaultValue={v?.nome ?? nomeAtual}
               className="input"
             />
           </div>
@@ -197,6 +200,24 @@ export function ReenviarConvite({ congregacao }: { congregacao: number }) {
         {pending ? <LoaderCircle className="size-3.5 animate-spin" /> : <RotateCw className="size-3.5" />}
         Reenviar convite
       </button>
+      <Aviso state={state} />
+    </form>
+  );
+}
+
+/** Para o coordenador sem acesso: o administrador que é ele usa a própria conta. */
+export function UsarMeuLogin({ congregacao }: { congregacao: number }) {
+  const [state, formAction, pending] = useActionState(usarMeuLogin, inicial);
+  return (
+    <form action={formAction} className="mt-3 space-y-3">
+      <input type="hidden" name="congregacao" value={congregacao} />
+      <button type="submit" disabled={pending} className="btn-secondary px-3 py-1.5 text-xs">
+        {pending ? <LoaderCircle className="size-3.5 animate-spin" /> : <KeyRound className="size-3.5" />}
+        Sou eu: usar minha conta
+      </button>
+      <p className="text-xs text-slate-500">
+        Se o coordenador é outra pessoa, toque em “Trocar” e informe o e-mail para enviar o convite.
+      </p>
       <Aviso state={state} />
     </form>
   );

@@ -132,31 +132,58 @@ Se você não esperava este convite, ignore esta mensagem.`,
   return { usuarioId: data.user.id, link: null };
 }
 
-export type ResultadoConvite = { erro: string } | { link: string | null };
+export type ResultadoConvite = { erro: string } | { link: string | null; jaTinhaLogin?: true };
+
+/**
+ * Login de um administrador da instalação com este e-mail que ainda não está
+ * ligado a nenhuma pessoa (ou null). Ele usa o Baruk com a mesma conta.
+ */
+async function loginDeAdministrador(email: string): Promise<string | null> {
+  const admin = createAdminClient();
+  const { data: administradores } = await admin.from("administradores").select("usuario_id");
+  for (const { usuario_id } of (administradores ?? []) as { usuario_id: string }[]) {
+    const { data } = await admin.auth.admin.getUserById(usuario_id);
+    if (data.user?.email?.toLowerCase() !== email.toLowerCase()) continue;
+    const { data: ligada } = await admin.from("pessoas").select("id").eq("usuario_id", usuario_id).maybeSingle();
+    return ligada ? null : usuario_id;
+  }
+  return null;
+}
+
+/** Liga um login a uma pessoa que ainda não tem (false se não conseguiu). */
+export async function ligarLogin(pessoaId: string, usuarioId: string): Promise<boolean> {
+  const { data, error } = await createAdminClient()
+    .from("pessoas")
+    .update({ usuario_id: usuarioId })
+    .eq("id", pessoaId)
+    .is("usuario_id", null)
+    .select("id")
+    .maybeSingle();
+  if (error) console.error("Erro ao ligar login à pessoa:", error.code, error.message);
+  return Boolean(data);
+}
 
 /**
  * Cria o convite e liga o novo login à pessoa (que ainda não pode ter login).
  * Devolve o erro, ou o link para copiar (só quando o e-mail do Baruk não está
- * configurado; com e-mail, o convite já foi enviado e o link é null).
+ * configurado; com e-mail, o convite já foi enviado e o link é null). Se o
+ * e-mail é o de um administrador da instalação, liga o login que já existe
+ * (jaTinhaLogin): um e-mail não pode ter dois logins.
  */
 export async function enviarConvite(pessoa: { id: string; nome: string }, email: string): Promise<ResultadoConvite> {
-  const admin = createAdminClient();
+  const existente = await loginDeAdministrador(email);
+  if (existente) {
+    // Este login nunca é apagado aqui, nem se a ligação falhar.
+    if (await ligarLogin(pessoa.id, existente)) return { link: null, jaTinhaLogin: true };
+    return { erro: "Não foi possível ligar o login à pessoa. Tente novamente." };
+  }
+
   const convite = await criarConvite(pessoa, email);
   if ("erro" in convite) return { erro: convite.erro };
-  const data = { user: { id: convite.usuarioId } };
 
   // Liga o login à pessoa (só se ninguém tiver ligado outro nesse meio-tempo).
-  const { data: ligada, error: erroLigar } = await admin
-    .from("pessoas")
-    .update({ usuario_id: data.user.id })
-    .eq("id", pessoa.id)
-    .is("usuario_id", null)
-    .select("id")
-    .maybeSingle();
-
-  if (erroLigar || !ligada) {
-    console.error("Erro ao ligar login à pessoa:", erroLigar);
-    await admin.auth.admin.deleteUser(data.user.id);
+  if (!(await ligarLogin(pessoa.id, convite.usuarioId))) {
+    await createAdminClient().auth.admin.deleteUser(convite.usuarioId);
     return { erro: "Não foi possível concluir o convite. Tente novamente." };
   }
   return { link: convite.link };

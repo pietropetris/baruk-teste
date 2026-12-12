@@ -206,7 +206,10 @@ Leia o arquivo do módulo **antes** de mexer nele (e atualize-o junto com o cód
     cria congregações e define o coordenador pelo nome (usa o cadastro ativo
     com esse nome ou cria um de ancião) e o convida por e-mail. **Não lê os
     dados das congregações**: só nome, número, coordenador e quantas pessoas
-    ativas (`congregacoes_da_instalacao`). Pode não ter cadastro em congregação
+    ativas (`congregacoes_da_instalacao`). A mesma conta pode ser também a de
+    uma pessoa da congregação (botão "Sou eu: usar minha conta", ou convite
+    para o e-mail do administrador, que só liga o login); aí vê os dados pela
+    função da pessoa. Pode não ter cadastro em congregação
     (a página inicial dele é `/instalacao`).
   - **Coordenador** (aba Funções da Visão Congregacional, ou `/administracao` se não
     for secretário): designa secretário e SS

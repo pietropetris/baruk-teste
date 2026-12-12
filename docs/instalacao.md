@@ -102,3 +102,14 @@ Escrito a partir da documentação da Vercel, **ainda não testado de ponta a po
 O botão é só um link para o repositório; o mesmo link serve em qualquer site.
 Se o repositório mudar de dono ou de nome, atualize `repository-url` (e
 `envLink`) no link.
+
+## Uma conta só para o administrador
+
+O administrador da instalação usa o Baruk com a mesma conta (um e-mail só):
+
+- Se ele é o coordenador e o cadastro está sem acesso, em `/instalacao` toque em
+  **Sou eu: usar minha conta**.
+- Convidar o e-mail dele (em `/instalacao` ou na ficha da pessoa) só liga o login
+  que já existe, sem convite.
+- **Remover acesso** dessa pessoa apenas desliga o login: a conta de administrador
+  nunca é apagada.

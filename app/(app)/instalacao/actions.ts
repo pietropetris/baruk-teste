@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { enviarConvite, reenviarConvite } from "@/lib/acesso";
+import { enviarConvite, ligarLogin, reenviarConvite } from "@/lib/acesso";
 import { redefinirSegundoFator } from "@/lib/doisfatores";
 import { ehAdminInstalacao, mensagemDoBanco } from "@/lib/permissoes";
 import { createClient } from "@/lib/supabase/server";
@@ -112,37 +112,18 @@ export async function definirCoordenador(_prev: InstalacaoState, formData: FormD
       mensagem: `${nome} é o coordenador. Informe o e-mail dele para enviar o convite.`,
     };
   }
-  // O administrador é o próprio coordenador: usa o login que já tem (um e-mail
-  // não pode ter dois logins), sem convite. Só vale para o e-mail de quem está logado.
-  const { data: logado } = await supabase.auth.getUser();
-  if (logado.user && logado.user.email?.toLowerCase() === email) {
-    const { data: ligada, error: erroLigar } = await createAdminClient()
-      .from("pessoas")
-      .update({ usuario_id: logado.user.id })
-      .eq("id", pessoa.id)
-      .is("usuario_id", null)
-      .select("id")
-      .maybeSingle();
-    if (erroLigar || !ligada) {
-      console.error("Erro ao ligar o login do administrador ao coordenador:", erroLigar);
-      return {
-        status: "erro",
-        mensagem: `${nome} é o coordenador, mas não foi possível ligar o seu login a ele.`,
-        valores,
-      };
-    }
-    refresh();
-    return {
-      status: "sucesso",
-      mensagem: `${nome} é o coordenador e usa o seu login de administrador (${email}). Nenhum convite foi necessário.`,
-    };
-  }
   const convite = await enviarConvite(pessoa, email);
   if ("erro" in convite) {
     return {
       status: "erro",
       mensagem: `${nome} é o coordenador, mas o convite falhou: ${convite.erro}`,
       valores,
+    };
+  }
+  if (convite.jaTinhaLogin) {
+    return {
+      status: "sucesso",
+      mensagem: `${nome} é o coordenador e usa o login de ${email}. Nenhum convite foi necessário.`,
     };
   }
   if (convite.link) {
@@ -183,6 +164,25 @@ export async function reenviarConviteCoordenador(_prev: InstalacaoState, formDat
   refresh();
   if (convite.link) return { status: "sucesso", mensagem: "Convite refeito.", link: convite.link };
   return { status: "sucesso", mensagem: "Convite reenviado." };
+}
+
+/** Liga o login de quem está logado (o administrador) ao coordenador que ainda não tem acesso. */
+export async function usarMeuLogin(_prev: InstalacaoState, formData: FormData): Promise<InstalacaoState> {
+  const congregacao = Number(formData.get("congregacao") ?? "");
+  if (!Number.isInteger(congregacao) || congregacao <= 0) return { status: "erro", mensagem: "Congregação inválida." };
+  if (!(await ehAdminInstalacao())) return { status: "erro", mensagem: "Só o administrador da instalação pode fazer isso." };
+
+  const supabase = await createClient();
+  const { data: logado } = await supabase.auth.getUser();
+  const { data } = await supabase.rpc("congregacoes_da_instalacao");
+  const linha = ((data ?? []) as { id: number; coordenador_id: string | null }[]).find((c) => c.id === congregacao);
+  if (!logado.user || !linha?.coordenador_id) return { status: "erro", mensagem: "Esta congregação não tem coordenador." };
+
+  if (!(await ligarLogin(linha.coordenador_id, logado.user.id))) {
+    return { status: "erro", mensagem: "Não foi possível ligar o seu login. Ele pode já estar ligado a outro cadastro." };
+  }
+  refresh();
+  return { status: "sucesso", mensagem: "Pronto: o seu login agora é o do coordenador." };
 }
 
 /** Responde um pedido de exclusão de dados (concluído ou recusado). */

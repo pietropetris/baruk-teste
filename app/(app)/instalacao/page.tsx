@@ -5,7 +5,8 @@ import Link from "next/link";
 import { formatarData } from "@/lib/mes";
 import { lerConfigEmail } from "@/lib/notificacoes/config";
 import { exigirAdminInstalacao } from "@/lib/permissoes";
-import { DefinirCoordenador, NovaCongregacao, ReenviarConvite } from "./formularios";
+import { getPessoa } from "@/lib/pessoa";
+import { DefinirCoordenador, NovaCongregacao, ReenviarConvite, UsarMeuLogin } from "./formularios";
 import { ResponderPedido } from "./pedidos-exclusao";
 import { SegurancaInstalacao } from "./seguranca-instalacao";
 import { LocalizacaoCongregacao } from "../_localizacao/localizacao";
@@ -34,6 +35,7 @@ type CongregacaoInstalacao = {
 
 async function Instalacao() {
   const { supabase } = await exigirAdminInstalacao();
+  const { pessoa: minhaPessoa } = await getPessoa();
   const { data, error } = await supabase.rpc("congregacoes_da_instalacao");
   if (error) throw new Error(`Erro ao carregar as congregações: ${error.message}`);
   const congregacoes = (data ?? []) as CongregacaoInstalacao[];
@@ -107,6 +109,7 @@ async function Instalacao() {
             <DefinirCoordenador
               congregacao={c.id}
               temCoordenador={Boolean(c.coordenador_nome)}
+              nomeAtual={c.coordenador_email ? undefined : (c.coordenador_nome ?? undefined)}
               cabecalho={
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primaria-100 text-primaria-800">
@@ -127,6 +130,7 @@ async function Instalacao() {
               }
             />
             {c.coordenador_email && !c.coordenador_entrou && <ReenviarConvite congregacao={c.id} />}
+            {c.coordenador_id && !c.coordenador_email && !minhaPessoa && <UsarMeuLogin congregacao={c.id} />}
           </div>
           <div className="p-5 sm:px-6">
             <LocalizacaoCongregacao

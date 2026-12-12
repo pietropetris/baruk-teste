@@ -73,6 +73,9 @@ export async function convidarPessoa(_prev: AcessoState, formData: FormData): Pr
   if ("erro" in convite) return { status: "erro", mensagem: convite.erro };
 
   refresh();
+  if (convite.jaTinhaLogin) {
+    return { status: "sucesso", mensagem: `${email} já tem login no Baruk: o acesso foi liberado, sem convite.` };
+  }
   if (convite.link) {
     return { status: "sucesso", mensagem: `Convite criado para ${email}.`, link: convite.link };
   }
@@ -115,10 +118,24 @@ export async function removerAcesso(_prev: AcessoState, formData: FormData): Pro
     };
   }
 
+  const admin = createAdminClient();
+  // O login do administrador da instalação nunca é apagado (a instalação
+  // ficaria sem administrador): só é desligado da pessoa.
+  const { data: administrador, error: erroAdmin } = await admin
+    .from("administradores")
+    .select("usuario_id")
+    .eq("usuario_id", pessoa.usuario_id)
+    .maybeSingle();
+  if (erroAdmin) {
+    console.error("Erro ao conferir administrador:", erroAdmin.code, erroAdmin.message);
+    return { status: "erro", mensagem: "Não foi possível remover o acesso." };
+  }
   // Apagar o login zera pessoas.usuario_id (on delete set null).
-  const { error } = await createAdminClient().auth.admin.deleteUser(pessoa.usuario_id);
+  const { error } = administrador
+    ? await admin.from("pessoas").update({ usuario_id: null }).eq("id", pessoa.id)
+    : await admin.auth.admin.deleteUser(pessoa.usuario_id);
   if (error) {
-    console.error("Erro ao remover acesso:", error.status, error.code, error.message);
+    console.error("Erro ao remover acesso:", error.code, error.message);
     return { status: "erro", mensagem: "Não foi possível remover o acesso." };
   }
 
